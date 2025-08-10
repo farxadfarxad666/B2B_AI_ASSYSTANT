@@ -1,0 +1,41 @@
+from sqlalchemy import create_engine
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
+from sqlalchemy.orm import DeclarativeBase
+from typing import AsyncGenerator
+import structlog
+
+logger = structlog.get_logger()
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class BaseDatabase:
+    def __init__(self, database_url: str):
+        self.database_url = database_url
+        self.engine = create_async_engine(
+            database_url,
+            echo=False,
+            pool_pre_ping=True,
+            pool_recycle=3600,
+        )
+        self.async_session_maker = async_sessionmaker(
+            bind=self.engine,
+            class_=AsyncSession,
+            expire_on_commit=False
+        )
+    
+    async def get_session(self) -> AsyncGenerator[AsyncSession, None]:
+        async with self.async_session_maker() as session:
+            try:
+                yield session
+            except Exception as e:
+                await session.rollback()
+                logger.error("Database session error", error=str(e))
+                raise
+            finally:
+                await session.close()
+    
+    async def close(self):
+        await self.engine.dispose()

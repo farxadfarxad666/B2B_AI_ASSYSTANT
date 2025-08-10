@@ -1,33 +1,49 @@
-"""
-Configuration settings for the AI Data Analyst Assistant
-"""
-
-from decouple import config
+from pydantic_settings import BaseSettings
 from typing import Optional
 
-class Settings:
-    """Application settings"""
+
+class Settings(BaseSettings):
+    # Application
+    app_name: str = "AI Data Analyst Assistant"
+    app_version: str = "1.0.0"
+    debug: bool = False
     
-    # API Configuration
-    API_HOST: str = config("API_HOST", default="0.0.0.0")
-    API_PORT: int = config("API_PORT", default=8000, cast=int)
-    DEBUG: bool = config("DEBUG", default=True, cast=bool)
+    # Internal Database (Neon) - for application metadata
+    internal_database_url: str
     
-    # Database Configuration (to be implemented)
-    DATABASE_URL: Optional[str] = config("DATABASE_URL", default=None)
-    POSTGRES_HOST: Optional[str] = config("POSTGRES_HOST", default=None)
-    POSTGRES_PORT: Optional[int] = config("POSTGRES_PORT", default=5432, cast=int)
-    POSTGRES_USER: Optional[str] = config("POSTGRES_USER", default=None)
-    POSTGRES_PASSWORD: Optional[str] = config("POSTGRES_PASSWORD", default=None)
-    POSTGRES_DB: Optional[str] = config("POSTGRES_DB", default=None)
+    # Redis
+    redis_url: str = "redis://localhost:6379"
     
-    # AI/LLM Configuration (to be implemented)
-    OPENAI_API_KEY: Optional[str] = config("OPENAI_API_KEY", default=None)
-    ANTHROPIC_API_KEY: Optional[str] = config("ANTHROPIC_API_KEY", default=None)
+    # Celery
+    celery_broker_url: str = "redis://localhost:6379/0"
+    celery_result_backend: str = "redis://localhost:6379/0"
     
     # Security
-    SECRET_KEY: str = config("SECRET_KEY", default="your-secret-key-here")
-    ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    secret_key: str
+    algorithm: str = "HS256"
+    access_token_expire_minutes: int = 30
+    refresh_token_expire_days: int = 30
+    
+    # Encryption key for customer database credentials
+    encryption_key: str
+    
+    # LLM Configuration
+    openai_api_key: Optional[str] = None
+    anthropic_api_key: Optional[str] = None
+    
+    # File Storage
+    minio_endpoint: Optional[str] = None
+    minio_access_key: Optional[str] = None
+    minio_secret_key: Optional[str] = None
+    minio_bucket_name: str = "ai-analyst-exports"
+    
+    # Query Limits
+    max_query_timeout: int = 300  # 5 minutes
+    max_result_rows: int = 10000
+    max_query_complexity_score: int = 100
+    
+    class Config:
+        env_file = ".env"
+
 
 settings = Settings()
