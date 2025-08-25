@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from uuid import UUID, uuid4
 from typing import Optional
 from shared.constants import UserRole
@@ -29,22 +29,22 @@ class User:
         self.role = role
         self.is_active = is_active
         self.last_login = last_login
-        self.created_at = created_at or datetime.utcnow()
-        self.updated_at = updated_at or datetime.utcnow()
+        self.created_at = created_at or datetime.now(timezone.utc)
+        self.updated_at = updated_at or datetime.now(timezone.utc)
     
     def deactivate(self):
         """Deactivate user."""
         self.is_active = False
-        self.updated_at = datetime.utcnow()
+        self.updated_at = datetime.now(timezone.utc)
     
     def change_role(self, new_role: UserRole):
         """Change user role."""
         self.role = new_role
-        self.updated_at = datetime.utcnow()
+        self.updated_at = datetime.now(timezone.utc)
     
     def record_login(self):
         """Record user login."""
-        self.last_login = datetime.utcnow()
+        self.last_login = datetime.now(timezone.utc)
     
     def can_access_tenant(self, tenant_id: UUID) -> bool:
         """Check if user can access specific tenant."""
@@ -57,4 +57,4 @@ class User:
     def change_password(self, new_password: str, secret_word: str):
         """Change user password."""
         self.password = Password.create_from_plain(new_password, secret_word)
-        self.updated_at = datetime.utcnow()
+        self.updated_at = datetime.now(timezone.utc)

@@ -75,7 +75,7 @@ class RefreshTokenRepository:
     async def get_active_tokens_for_user(self, user_id: UUID) -> List[RefreshToken]:
         """Get all active (non-revoked, non-expired) refresh tokens for a user."""
         try:
-            current_time = datetime.utcnow()
+            current_time = datetime.now()
             query = select(RefreshTokenModel).where(
                 RefreshTokenModel.user_id == user_id,
                 RefreshTokenModel.is_revoked == False,
@@ -115,7 +115,7 @@ class RefreshTokenRepository:
     async def delete_expired_tokens(self) -> int:
         """Delete all expired refresh tokens."""
         try:
-            current_time = datetime.utcnow()
+            current_time = datetime.now()
             query = delete(RefreshTokenModel).where(
                 RefreshTokenModel.expires_at <= current_time
             )

@@ -27,6 +27,18 @@ class RegisterRequest(BaseModel):
     role: Optional[str] = "viewer"
 
 
+class RegisterWithOrganizationRequest(BaseModel):
+    # User details
+    email: EmailStr
+    password: str = Field(..., min_length=8, description="Password must be at least 8 characters")
+    full_name: str
+    role: Optional[str] = "viewer"
+    
+    # Organization details
+    organization_name: str = Field(..., min_length=1, max_length=255, description="Organization name")
+    organization_description: Optional[str] = Field(None, max_length=500, description="Organization description")
+
+
 class RefreshTokenRequest(BaseModel):
     refresh_token: str
 

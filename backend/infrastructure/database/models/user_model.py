@@ -14,14 +14,13 @@ class UserModel(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     tenant_id = Column(UUID(as_uuid=True), ForeignKey("tenants.id"), nullable=False)
     email = Column(String(255), nullable=False, unique=True, index=True)
-    hashed_password = Column(String(128), nullable=False)  # SHA-512 hash length
-    password_salt = Column(String(64), nullable=False)     # Salt for password hashing
+    hashed_password = Column(String(255), nullable=False)
     full_name = Column(String(255), nullable=True)
-    role = Column(String(50), nullable=False, default="viewer")
+    role = Column(String(50), nullable=False, default="user")
     is_active = Column(Boolean, default=True, index=True)
     last_login = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=datetime.now, nullable=False)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now, nullable=False)
     
     # Relationships
     tenant = relationship("TenantModel", backref="users")

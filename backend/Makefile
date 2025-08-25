@@ -1,6 +1,6 @@
 # Backend Makefile for AI Data Analyst Assistant
 
-.PHONY: help install install-dev venv venv-dev clean test test-cov lint format run run-dev docker-build docker-run docker-stop migrate migrate-dev
+.PHONY: help install install-dev venv venv-dev clean test test-cov lint format run run-dev docker-build docker-run docker-stop migrate migrate-dev build up down logs
 
 # Variables
 PYTHON = python3
@@ -114,4 +114,20 @@ setup: install ## Setup production environment
 	@echo "Production environment setup complete"
 
 setup-dev: install-dev ## Setup development environment
-	@echo "Development environment setup complete" 
+	@echo "Development environment setup complete"
+
+build: ## Build Docker Compose services
+	@echo "Building Docker Compose services..."
+	docker-compose build
+
+up: ## Start services with Docker Compose
+	@echo "Starting services with Docker Compose..."
+	docker-compose up -d
+
+down: ## Stop services with Docker Compose
+	@echo "Stopping services with Docker Compose..."
+	docker-compose down
+
+logs: ## View Docker Compose logs (follow mode)
+	@echo "Viewing Docker Compose logs..."
+	docker-compose logs -f 

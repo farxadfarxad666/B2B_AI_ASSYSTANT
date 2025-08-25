@@ -88,10 +88,17 @@ class LoginUseCase:
             # Find user by email
             user = await self.user_repository.find_by_email(email)
             if not user:
+                logger.error("User not found", email=email)
                 raise AIAnalystException("Invalid email or password")
+            
+            logger.info("User found, verifying password", 
+                       email=email, 
+                       has_password=bool(user.password),
+                       secret_key=settings.secret_key[:20] + "...")
             
             # Verify password
             if not user.verify_password(password, settings.secret_key):
+                logger.error("Password verification failed", email=email)
                 raise AIAnalystException("Invalid email or password")
             
             # Check if user is active
@@ -112,7 +119,7 @@ class LoginUseCase:
             
             # Create tokens
             access_token = self.jwt_service.create_access_token(jwt_payload)
-            refresh_token, refresh_token_entity = await self.jwt_service.create_refresh_token(jwt_payload)
+            refresh_token = await self.jwt_service.create_refresh_token(jwt_payload)
             
             logger.info("User logged in successfully", user_id=user.id, email=email)
             

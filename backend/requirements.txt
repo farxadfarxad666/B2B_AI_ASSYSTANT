@@ -1,7 +1,7 @@
 # FastAPI and core dependencies
 fastapi>=0.104.0,<0.105.0
 uvicorn[standard]>=0.24.0,<0.25.0
-pydantic>=2.5.0,<3.0.0
+pydantic[email]>=2.5.0,<3.0.0
 pydantic-settings>=2.1.0,<3.0.0
 
 # Database connections
@@ -23,10 +23,12 @@ redis>=4.5.2,<5.0.0
 openai==1.3.7
 anthropic==0.7.8
 
-# Data processing
+# Data processing and visualization
 pandas>=2.0.0,<2.2.0
 numpy>=1.24.0,<1.26.0
+plotly>=5.17.0,<5.18.0
 openpyxl>=3.1.0,<3.2.0
+kaleido>=0.2.1,<0.3.0
 
 # Authentication and security
 python-jose[cryptography]==3.3.0

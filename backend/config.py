@@ -42,8 +42,16 @@ class Settings(BaseSettings):
     max_result_rows: int = 10000
     max_query_complexity_score: int = 100
     
+    # n8n Webhook Configuration
+    n8n_webhook_url: str = "https://riadsultanov.app.n8n.cloud/webhook/296540a4-aca7-4c6a-a5a8-384decc4b624"
+    n8n_webhook_token: Optional[str] = None
+    webhook_enabled: bool = True
+    webhook_retry_count: int = 3
+    webhook_timeout: int = 30
+    
     class Config:
         env_file = ".env"
+        extra = "ignore"  # Ignore extra fields from environment
 
 
 settings = Settings()

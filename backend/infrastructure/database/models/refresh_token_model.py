@@ -13,12 +13,13 @@ class RefreshTokenModel(Base):
     
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    jti = Column(String(36), unique=True, nullable=False, index=True)  # JWT ID
+    jti = Column(String(255), nullable=False, unique=True, index=True)
+    token = Column(String(255), nullable=False, unique=True)
     expires_at = Column(DateTime, nullable=False, index=True)
     is_revoked = Column(Boolean, default=False, nullable=False, index=True)
     revoked_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=datetime.now, nullable=False)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now, nullable=False)
     
     # Relationship
     user = relationship("UserModel", back_populates="refresh_tokens")

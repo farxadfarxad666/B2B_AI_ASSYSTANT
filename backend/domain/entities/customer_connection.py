@@ -11,8 +11,16 @@ class CustomerConnection:
         self,
         tenant_id: UUID,
         name: str,
+        connection_type: str,
         database_type: DatabaseType,
-        encrypted_credentials: str,
+        host: str,
+        port: int,
+        database_name: str,
+        username: str,
+        password: str,
+        schema_name: Optional[str] = None,
+        ssl_mode: str = "prefer",
+        encrypted_credentials: Optional[str] = None,
         is_active: bool = True,
         status: str = "active",
         id: Optional[UUID] = None,
@@ -24,7 +32,15 @@ class CustomerConnection:
         self.id = id or uuid4()
         self.tenant_id = tenant_id
         self.name = name
+        self.connection_type = connection_type
         self.database_type = database_type
+        self.host = host
+        self.port = port
+        self.database_name = database_name
+        self.username = username
+        self.password = password
+        self.schema_name = schema_name
+        self.ssl_mode = ssl_mode
         self.encrypted_credentials = encrypted_credentials
         self.is_active = is_active
         self.status = status

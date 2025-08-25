@@ -37,5 +37,15 @@ class BaseDatabase:
             finally:
                 await session.close()
     
-    async def close(self):
+    async def connect(self):
+        """Initialize database connection pool."""
+        logger.info("Database connection pool initialized", database="internal")
+    
+    async def disconnect(self):
+        """Close database connection pool."""
         await self.engine.dispose()
+        logger.info("Database connection pool closed", database="internal")
+    
+    async def close(self):
+        """Alias for disconnect method."""
+        await self.disconnect()

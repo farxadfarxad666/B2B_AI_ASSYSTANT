@@ -2,9 +2,8 @@ from datetime import datetime, timedelta
 from typing import Optional, Dict, Any
 from uuid import UUID
 from jose import JWTError, jwt
-from domain.entities.refresh_token import RefreshToken
 from domain.value_objects.jwt_payload import JWTPayload
-from infrastructure.repositories.refresh_token_repository import RefreshTokenRepository
+from infrastructure.repositories.redis_token_repository import RedisTokenRepository
 from config import settings
 import structlog
 
@@ -12,10 +11,10 @@ logger = structlog.get_logger()
 
 
 class JWTService:
-    """Service for JWT token management with access/refresh tokens and JTI revocation."""
+    """Service for JWT token management with Redis-based token storage."""
     
-    def __init__(self, refresh_token_repository: RefreshTokenRepository):
-        self.refresh_token_repository = refresh_token_repository
+    def __init__(self, redis_token_repository: RedisTokenRepository = None):
+        self.redis_token_repository = redis_token_repository or RedisTokenRepository()
         self.secret_key = settings.secret_key
         self.algorithm = settings.algorithm
         self.access_token_expire_minutes = settings.access_token_expire_minutes
@@ -35,28 +34,26 @@ class JWTService:
             logger.error("Failed to create access token", user_id=payload.user_id, error=str(e))
             raise
     
-    async def create_refresh_token(self, payload: JWTPayload) -> tuple[str, RefreshToken]:
-        """Create a JWT refresh token and store it in the database."""
+    async def create_refresh_token(self, payload: JWTPayload) -> str:
+        """Create a JWT refresh token and store it in Redis."""
         # Create refresh token payload with long expiration
         refresh_payload = payload.create_refresh_token_payload(self.refresh_token_expire_days)
         token_data = refresh_payload.to_dict()
         
         try:
-            # Create the refresh token entity
-            refresh_token_entity = RefreshToken.create_for_user(
-                user_id=payload.user_id,
-                jti=refresh_payload.jti,
-                expires_in_days=self.refresh_token_expire_days
-            )
-            
-            # Store in database
-            await self.refresh_token_repository.create(refresh_token_entity)
-            
             # Create the JWT
             encoded_jwt = jwt.encode(token_data, self.secret_key, algorithm=self.algorithm)
             
+            # Store in Redis
+            expires_in_seconds = self.refresh_token_expire_days * 24 * 60 * 60
+            await self.redis_token_repository.store_refresh_token(
+                jti=refresh_payload.jti,
+                user_id=payload.user_id,
+                expires_in_seconds=expires_in_seconds
+            )
+            
             logger.info("Refresh token created", user_id=payload.user_id, jti=refresh_payload.jti)
-            return encoded_jwt, refresh_token_entity
+            return encoded_jwt
             
         except Exception as e:
             logger.error("Failed to create refresh token", user_id=payload.user_id, error=str(e))
@@ -75,7 +72,7 @@ class JWTService:
             payload = JWTPayload.from_dict(payload_dict)
             
             # Check if token is expired (jose library handles this, but explicit check)
-            if payload.expires_at and datetime.utcnow() > payload.expires_at:
+            if payload.expires_at and datetime.now() > payload.expires_at:
                 logger.warning("Access token expired", user_id=payload.user_id, jti=payload.jti)
                 return None
             
@@ -100,14 +97,14 @@ class JWTService:
             
             payload = JWTPayload.from_dict(payload_dict)
             
-            # Check if token exists in database and is valid
-            refresh_token_entity = await self.refresh_token_repository.get_by_jti(payload.jti)
-            if not refresh_token_entity:
-                logger.warning("Refresh token not found in database", jti=payload.jti)
+            # Check if token exists in Redis and is not revoked
+            token_data = await self.redis_token_repository.get_token(payload.jti)
+            if not token_data:
+                logger.warning("Refresh token not found in Redis", jti=payload.jti)
                 return None
             
-            if not refresh_token_entity.is_valid():
-                logger.warning("Refresh token is revoked or expired", jti=payload.jti)
+            if await self.redis_token_repository.is_token_revoked(payload.jti):
+                logger.warning("Refresh token is revoked", jti=payload.jti)
                 return None
             
             return payload
@@ -144,16 +141,15 @@ class JWTService:
     async def revoke_refresh_token(self, jti: str) -> bool:
         """Revoke a refresh token by its JTI."""
         try:
-            refresh_token_entity = await self.refresh_token_repository.get_by_jti(jti)
-            if not refresh_token_entity:
-                logger.warning("Attempted to revoke non-existent refresh token", jti=jti)
-                return False
+            # Revoke token in Redis (keep revoked status for 30 days)
+            success = await self.redis_token_repository.revoke_token(jti, ttl_seconds=30 * 24 * 60 * 60)
             
-            refresh_token_entity.revoke()
-            await self.refresh_token_repository.update(refresh_token_entity)
-            
-            logger.info("Refresh token revoked", jti=jti)
-            return True
+            if success:
+                logger.info("Refresh token revoked", jti=jti)
+            else:
+                logger.warning("Failed to revoke refresh token", jti=jti)
+                
+            return success
             
         except Exception as e:
             logger.error("Failed to revoke refresh token", jti=jti, error=str(e))
@@ -162,14 +158,14 @@ class JWTService:
     async def revoke_all_user_tokens(self, user_id: UUID) -> bool:
         """Revoke all refresh tokens for a user."""
         try:
-            user_tokens = await self.refresh_token_repository.get_active_tokens_for_user(user_id)
+            success = await self.redis_token_repository.revoke_all_user_tokens(user_id)
             
-            for token in user_tokens:
-                token.revoke()
-                await self.refresh_token_repository.update(token)
+            if success:
+                logger.info("All user tokens revoked", user_id=user_id)
+            else:
+                logger.warning("Failed to revoke all user tokens", user_id=user_id)
             
-            logger.info("All user tokens revoked", user_id=user_id, count=len(user_tokens))
-            return True
+            return success
             
         except Exception as e:
             logger.error("Failed to revoke all user tokens", user_id=user_id, error=str(e))
@@ -191,3 +187,29 @@ class JWTService:
         access_token = self.create_access_token(payload)
         # Note: This is a simplified version - in real usage, you'd await the refresh token creation
         return access_token, ""  # Placeholder for refresh token
+    
+    def decode_access_token(self, token: str) -> dict:
+        """Decode access token and return payload dict."""
+        try:
+            payload = jwt.decode(token, self.secret_key, algorithms=[self.algorithm])
+            return payload
+        except JWTError:
+            raise ValueError("Invalid token")
+
+
+# Create a global instance for dependency injection
+# Note: This is a simplified instance creation for compatibility
+# In production, you'd use proper dependency injection
+class _SimpleJWTService:
+    def __init__(self):
+        self.secret_key = settings.secret_key
+        self.algorithm = settings.algorithm
+    
+    def decode_access_token(self, token: str) -> dict:
+        try:
+            payload = jwt.decode(token, self.secret_key, algorithms=[self.algorithm])
+            return payload
+        except JWTError:
+            raise ValueError("Invalid token")
+
+jwt_service = _SimpleJWTService()

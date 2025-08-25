@@ -42,7 +42,7 @@ class Query:
         self.llm_cost = llm_cost
         self.cached = cached
         self.error_message = error_message
-        self.created_at = created_at or datetime.utcnow()
+        self.created_at = created_at or datetime.now()
         self.completed_at = completed_at
     
     def start_processing(self):
@@ -57,18 +57,18 @@ class Query:
         self.result_storage_url = result_storage_url
         self.row_count = row_count
         self.execution_time_ms = execution_time_ms
-        self.completed_at = datetime.utcnow()
+        self.completed_at = datetime.now()
     
     def fail(self, error_message: str):
         """Mark query as failed."""
         self.status = QueryStatus.FAILED
         self.error_message = error_message
-        self.completed_at = datetime.utcnow()
+        self.completed_at = datetime.now()
     
     def cancel(self):
         """Cancel query execution."""
         self.status = QueryStatus.CANCELLED
-        self.completed_at = datetime.utcnow()
+        self.completed_at = datetime.now()
     
     def set_llm_usage(self, tokens_used: int, cost: float):
         """Set LLM usage metrics."""

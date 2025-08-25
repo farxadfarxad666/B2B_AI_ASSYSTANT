@@ -43,7 +43,6 @@ class UserRepository:
                 tenant_id=user.tenant_id,
                 email=user.email,
                 hashed_password=user.password.hashed_password,
-                password_salt=user.password.salt,
                 full_name=user.full_name,
                 role=user.role.value,
                 is_active=user.is_active,
@@ -110,15 +109,18 @@ class UserRepository:
     async def update(self, user: User) -> User:
         """Update an existing user."""
         try:
+            # Convert timezone-aware datetimes to naive for PostgreSQL TIMESTAMP WITHOUT TIME ZONE
+            last_login = user.last_login.replace(tzinfo=None) if user.last_login and user.last_login.tzinfo else user.last_login
+            updated_at = user.updated_at.replace(tzinfo=None) if user.updated_at and user.updated_at.tzinfo else user.updated_at
+            
             query = update(UserModel).where(UserModel.id == user.id).values(
                 email=user.email,
                 hashed_password=user.password.hashed_password,
-                password_salt=user.password.salt,
                 full_name=user.full_name,
                 role=user.role.value,
                 is_active=user.is_active,
-                last_login=user.last_login,
-                updated_at=user.updated_at
+                last_login=last_login,
+                updated_at=updated_at
             )
             
             await self.session.execute(query)
@@ -151,7 +153,7 @@ class UserRepository:
     
     def _to_domain_entity(self, db_user: UserModel) -> User:
         """Convert database model to domain entity."""
-        password = Password.create_from_hash(db_user.hashed_password, db_user.password_salt)
+        password = Password.create_from_hash(db_user.hashed_password, "")
         
         return User(
             id=db_user.id,

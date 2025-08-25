@@ -2,7 +2,6 @@
 
 -- Create extensions
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-CREATE EXTENSION IF NOT EXISTS "pgvector";
 
 -- Create database if it doesn't exist
 -- Note: This will be handled by the docker-compose environment variables

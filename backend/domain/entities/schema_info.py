@@ -18,11 +18,11 @@ class SchemaInfo:
         self.connection_id = connection_id
         self.name = name
         self.scanned_at = scanned_at
-        self.created_at = created_at or datetime.utcnow()
+        self.created_at = created_at or datetime.now()
     
     def mark_as_scanned(self):
         """Mark schema as scanned."""
-        self.scanned_at = datetime.utcnow()
+        self.scanned_at = datetime.now()
 
 
 class TableInfo:
@@ -45,19 +45,19 @@ class TableInfo:
         self.row_count = row_count
         self.description = description
         self.sample_data = sample_data
-        self.created_at = created_at or datetime.utcnow()
-        self.updated_at = updated_at or datetime.utcnow()
+        self.created_at = created_at or datetime.now()
+        self.updated_at = updated_at or datetime.now()
     
     def update_stats(self, row_count: int, sample_data: str):
         """Update table statistics."""
         self.row_count = row_count
         self.sample_data = sample_data
-        self.updated_at = datetime.utcnow()
+        self.updated_at = datetime.now()
     
     def set_description(self, description: str):
         """Set table description."""
         self.description = description
-        self.updated_at = datetime.utcnow()
+        self.updated_at = datetime.now()
 
 
 class ColumnInfo:
@@ -87,7 +87,7 @@ class ColumnInfo:
         self.pii_tag = pii_tag
         self.description = description
         self.sample_values = sample_values
-        self.created_at = created_at or datetime.utcnow()
+        self.created_at = created_at or datetime.now()
     
     def classify_as_pii(self, pii_tag: str):
         """Classify column as containing PII data."""

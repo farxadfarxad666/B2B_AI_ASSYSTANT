@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from infrastructure.database.internal_db import get_internal_db
 from infrastructure.repositories.user_repository import UserRepository
 from infrastructure.repositories.tenant_repository import TenantRepository
-from infrastructure.repositories.refresh_token_repository import RefreshTokenRepository
+from infrastructure.repositories.redis_token_repository import RedisTokenRepository
 from services.jwt_service import JWTService
 from application.use_cases.auth_use_cases import (
     RegisterUserUseCase,
@@ -16,7 +16,7 @@ from application.use_cases.auth_use_cases import (
     VerifyTokenUseCase
 )
 from presentation.schemas.auth_schemas import (
-    LoginRequest, LoginResponse, RegisterRequest, UserResponse,
+    LoginRequest, LoginResponse, RegisterRequest, RegisterWithOrganizationRequest, UserResponse,
     RefreshTokenRequest, RefreshTokenResponse, ChangePasswordRequest,
     LogoutRequest
 )
@@ -32,10 +32,10 @@ auth_router = APIRouter(prefix="/auth", tags=["authentication"])
 security = HTTPBearer()
 
 
-async def get_jwt_service(db: AsyncSession = Depends(get_internal_db)) -> JWTService:
+async def get_jwt_service() -> JWTService:
     """Dependency to get JWT service."""
-    refresh_token_repo = RefreshTokenRepository(db)
-    return JWTService(refresh_token_repo)
+    redis_token_repo = RedisTokenRepository()
+    return JWTService(redis_token_repo)
 
 
 async def get_current_user(
@@ -66,7 +66,7 @@ async def login(
     """Authenticate user and return access and refresh tokens."""
     try:
         user_repo = UserRepository(db)
-        jwt_service = JWTService(RefreshTokenRepository(db))
+        jwt_service = JWTService(RedisTokenRepository())
         
         login_use_case = LoginUseCase(user_repo, jwt_service)
         result = await login_use_case.execute(request.email, request.password)
@@ -136,14 +136,106 @@ async def register(
         )
 
 
+@auth_router.post("/register-with-organization", response_model=LoginResponse)
+async def register_with_organization(
+    request: RegisterWithOrganizationRequest,
+    db: AsyncSession = Depends(get_internal_db)
+):
+    """Register a new user and create organization in one step."""
+    try:
+        user_repo = UserRepository(db)
+        tenant_repo = TenantRepository(db)
+        
+        # First, check if organization name already exists
+        existing_org = await tenant_repo.get_by_name(request.organization_name)
+        if existing_org:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Organization with this name already exists"
+            )
+        
+        # Check if user already exists
+        existing_user = await user_repo.get_by_email(request.email)
+        if existing_user:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="User with this email already exists"
+            )
+        
+        # Create organization first
+        from domain.entities.tenant import Tenant
+        organization = Tenant.create(
+            name=request.organization_name,
+            description=request.organization_description
+        )
+        
+        created_org = await tenant_repo.create(organization)
+        
+        # Set the user as the owner of the organization
+        created_org.created_by = created_org.id  # Will be updated after user creation
+        
+        # Create user with the new organization
+        register_use_case = RegisterUserUseCase(user_repo, tenant_repo)
+        user = await register_use_case.execute(
+            tenant_id=created_org.id,
+            email=request.email,
+            password=request.password,
+            full_name=request.full_name,
+            role=UserRole.ADMIN  # First user in org should be admin
+        )
+        
+        # Update organization to show this user as creator
+        created_org.created_by = user.id
+        await tenant_repo.update(created_org)
+        
+        # Auto-login the user
+        login_use_case = LoginUseCase(user_repo, tenant_repo)
+        login_result = await login_use_case.execute(
+            email=request.email,
+            password=request.password
+        )
+        
+        logger.info("User registered with new organization", 
+                   user_id=user.id, 
+                   tenant_id=created_org.id,
+                   org_name=request.organization_name)
+        
+        return LoginResponse(
+            access_token=login_result.access_token,
+            refresh_token=login_result.refresh_token,
+            token_type="bearer",
+            user_id=user.id,
+            tenant_id=user.tenant_id,
+            email=user.email,
+            full_name=user.full_name,
+            role=user.role.value
+        )
+        
+    except HTTPException:
+        raise
+    except AIAnalystException as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+    except Exception as e:
+        logger.error("Registration with organization failed", 
+                    email=request.email, 
+                    org_name=request.organization_name, 
+                    error=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Registration failed"
+        )
+
+
 @auth_router.post("/refresh", response_model=RefreshTokenResponse)
 async def refresh_token(
     request: RefreshTokenRequest,
-    db: AsyncSession = Depends(get_internal_db)
+    jwt_service: JWTService = Depends(get_jwt_service)
 ):
     """Refresh access token using refresh token."""
     try:
-        jwt_service = JWTService(RefreshTokenRepository(db))
         
         refresh_use_case = RefreshTokenUseCase(jwt_service)
         result = await refresh_use_case.execute(request.refresh_token)
@@ -170,11 +262,10 @@ async def refresh_token(
 @auth_router.post("/logout")
 async def logout(
     request: LogoutRequest,
-    db: AsyncSession = Depends(get_internal_db)
+    jwt_service: JWTService = Depends(get_jwt_service)
 ):
     """Logout user by revoking refresh token."""
     try:
-        jwt_service = JWTService(RefreshTokenRepository(db))
         
         logout_use_case = LogoutUseCase(jwt_service)
         success = await logout_use_case.execute(request.refresh_token)
@@ -189,11 +280,10 @@ async def logout(
 @auth_router.post("/logout-all")
 async def logout_all_devices(
     current_user: JWTPayload = Depends(get_current_user),
-    db: AsyncSession = Depends(get_internal_db)
+    jwt_service: JWTService = Depends(get_jwt_service)
 ):
     """Logout user from all devices."""
     try:
-        jwt_service = JWTService(RefreshTokenRepository(db))
         
         logout_all_use_case = LogoutAllDevicesUseCase(jwt_service)
         success = await logout_all_use_case.execute(current_user.user_id)
@@ -217,12 +307,12 @@ async def logout_all_devices(
 async def change_password(
     request: ChangePasswordRequest,
     current_user: JWTPayload = Depends(get_current_user),
-    db: AsyncSession = Depends(get_internal_db)
+    db: AsyncSession = Depends(get_internal_db),
+    jwt_service: JWTService = Depends(get_jwt_service)
 ):
     """Change user password."""
     try:
         user_repo = UserRepository(db)
-        jwt_service = JWTService(RefreshTokenRepository(db))
         
         change_password_use_case = ChangePasswordUseCase(user_repo, jwt_service)
         success = await change_password_use_case.execute(

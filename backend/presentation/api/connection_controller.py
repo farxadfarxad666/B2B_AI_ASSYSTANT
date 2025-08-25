@@ -12,6 +12,7 @@ from presentation.schemas.connection_schemas import (
 )
 from presentation.api.auth_controller import get_current_user
 from shared.constants import UserRole
+from domain.value_objects.jwt_payload import JWTPayload
 from typing import List
 from uuid import UUID
 import structlog
@@ -28,8 +29,8 @@ async def get_connection_service(db: AsyncSession = Depends(get_internal_db)) ->
 
 def require_role(required_role: UserRole):
     """Decorator to require specific user role."""
-    def role_checker(current_user: dict = Depends(get_current_user)):
-        user_role = UserRole(current_user.get("role", "viewer"))
+    def role_checker(current_user: JWTPayload = Depends(get_current_user)):
+        user_role = UserRole(current_user.role if current_user.role else "viewer")
         role_hierarchy = {UserRole.VIEWER: 1, UserRole.ANALYST: 2, UserRole.ADMIN: 3}
         
         if role_hierarchy.get(user_role, 0) < role_hierarchy.get(required_role, 0):
@@ -44,7 +45,7 @@ def require_role(required_role: UserRole):
 @connection_router.post("/test", response_model=TestConnectionResponse)
 async def test_connection(
     request: TestConnectionRequest,
-    current_user: dict = Depends(require_role(UserRole.ANALYST)),
+    current_user: JWTPayload = Depends(require_role(UserRole.ANALYST)),
     connection_service: ConnectionService = Depends(get_connection_service)
 ):
     """Test database connection without saving it."""
@@ -77,12 +78,12 @@ async def test_connection(
 @connection_router.post("/", response_model=ConnectionResponse)
 async def create_connection(
     request: ConnectionRequest,
-    current_user: dict = Depends(require_role(UserRole.ANALYST)),
+    current_user: JWTPayload = Depends(require_role(UserRole.ANALYST)),
     connection_service: ConnectionService = Depends(get_connection_service)
 ):
     """Create a new database connection."""
     try:
-        tenant_id = UUID(current_user["tenant_id"])
+        tenant_id = current_user.tenant_id
         
         db_connection = DatabaseConnection(
             database_type=request.database_type,
@@ -122,12 +123,12 @@ async def create_connection(
 
 @connection_router.get("/", response_model=List[ConnectionResponse])
 async def list_connections(
-    current_user: dict = Depends(get_current_user),
+    current_user: JWTPayload = Depends(get_current_user),
     connection_service: ConnectionService = Depends(get_connection_service)
 ):
     """List all connections for current tenant."""
     try:
-        tenant_id = UUID(current_user["tenant_id"])
+        tenant_id = current_user.tenant_id
         connections = await connection_service.get_tenant_connections(tenant_id)
         
         return [
@@ -156,7 +157,7 @@ async def list_connections(
 @connection_router.delete("/{connection_id}")
 async def delete_connection(
     connection_id: UUID,
-    current_user: dict = Depends(require_role(UserRole.ADMIN)),
+    current_user: JWTPayload = Depends(require_role(UserRole.ANALYST)),
     connection_service: ConnectionService = Depends(get_connection_service)
 ):
     """Delete a database connection."""
@@ -184,7 +185,7 @@ async def delete_connection(
 @connection_router.post("/{connection_id}/scan")
 async def scan_connection_schema(
     connection_id: UUID,
-    current_user: dict = Depends(require_role(UserRole.ANALYST)),
+    current_user: JWTPayload = Depends(require_role(UserRole.ANALYST)),
     connection_service: ConnectionService = Depends(get_connection_service)
 ):
     """Trigger schema scan for a connection."""

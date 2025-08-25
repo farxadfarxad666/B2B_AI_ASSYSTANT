@@ -2,8 +2,10 @@ from fastapi import APIRouter, Depends, HTTPException, status, Query as FastAPIQ
 from sqlalchemy.ext.asyncio import AsyncSession
 from infrastructure.database.internal_db import get_internal_db
 from infrastructure.repositories.query_repository import QueryRepository
+from infrastructure.repositories.connection_repository import ConnectionRepository
 from infrastructure.external_services.llm_service import LLMService
 from services.query_service import QueryService
+from services.visualization_service import ChartType
 from presentation.schemas.query_schemas import (
     QueryRequest, 
     QueryResponse, 
@@ -23,8 +25,9 @@ query_router = APIRouter(prefix="/queries", tags=["queries"])
 async def get_query_service(db: AsyncSession = Depends(get_internal_db)) -> QueryService:
     """Dependency to get query service."""
     query_repo = QueryRepository(db)
+    connection_repo = ConnectionRepository(db)
     llm_service = LLMService()
-    return QueryService(query_repo, llm_service)
+    return QueryService(query_repo, llm_service, connection_repo)
 
 
 @query_router.post("/ask", response_model=QueryResponse)
@@ -49,7 +52,7 @@ async def ask_question(
             id=query_id,
             question=request.question,
             status=QueryStatus.PENDING.value,
-            created_at=datetime.utcnow(),
+            created_at=datetime.now(),
             message="Query submitted for processing. Check back for results."
         )
         
@@ -219,4 +222,74 @@ async def export_query_result(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to export query result"
+        )
+
+
+@query_router.post("/{query_id}/visualize")
+async def create_visualization(
+    query_id: UUID,
+    current_user: dict = Depends(get_current_user),
+    query_service: QueryService = Depends(get_query_service),
+    chart_type: str = None,
+    x_column: str = None,
+    y_column: str = None,
+    title: str = None
+):
+    """Create a visualization from query results."""
+    try:
+        user_id = UUID(current_user["user_id"])
+        
+        # Validate chart type
+        chart_type_enum = None
+        if chart_type:
+            try:
+                chart_type_enum = ChartType(chart_type.lower())
+            except ValueError:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Invalid chart type: {chart_type}"
+                )
+        
+        # Create visualization
+        visualization = await query_service.create_visualization(
+            query_id=query_id,
+            chart_type=chart_type_enum,
+            x_column=x_column,
+            y_column=y_column,
+            title=title
+        )
+        
+        return visualization
+        
+    except Exception as e:
+        logger.error("Create visualization failed", query_id=query_id, error=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to create visualization"
+        )
+
+
+@query_router.post("/dashboard")
+async def create_dashboard(
+    query_ids: List[UUID],
+    current_user: dict = Depends(get_current_user),
+    query_service: QueryService = Depends(get_query_service)
+):
+    """Create a multi-chart dashboard from multiple queries."""
+    try:
+        if not query_ids:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="At least one query ID is required"
+            )
+        
+        dashboard = await query_service.create_dashboard(query_ids)
+        
+        return dashboard
+        
+    except Exception as e:
+        logger.error("Create dashboard failed", query_ids=query_ids, error=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to create dashboard"
         )

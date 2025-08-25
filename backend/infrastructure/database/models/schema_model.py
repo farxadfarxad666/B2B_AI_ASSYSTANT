@@ -12,10 +12,10 @@ class SchemaModel(Base):
     __tablename__ = "schemas"
     
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    connection_id = Column(UUID(as_uuid=True), ForeignKey("customer_connections.id"), nullable=False)
+    connection_id = Column(UUID(as_uuid=True), ForeignKey("database_connections.id"), nullable=False)
     name = Column(String(255), nullable=False)
     scanned_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.now)
     
     connection = relationship("ConnectionModel", backref="schemas")
 
@@ -31,8 +31,8 @@ class TableModel(Base):
     row_count = Column(Integer, nullable=True)
     description = Column(Text, nullable=True)
     sample_data = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
     
     schema = relationship("SchemaModel", backref="tables")
 
@@ -52,6 +52,6 @@ class ColumnModel(Base):
     pii_tag = Column(String(50), nullable=True)
     description = Column(Text, nullable=True)
     sample_values = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.now)
     
     table = relationship("TableModel", backref="columns")

@@ -10,7 +10,10 @@ DDD-based architecture with:
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from presentation.api import auth_router, connection_router, query_router
+from contextlib import asynccontextmanager
+from presentation.api import auth_router, connection_router, query_router, tenant_router
+from presentation.api.admin_controller import router as admin_router
+from routes.webhook_router import router as webhook_router
 from config import settings
 import structlog
 
@@ -35,12 +38,33 @@ structlog.configure(
 
 logger = structlog.get_logger()
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan with async context manager."""
+    # Startup
+    logger.info("AI Data Analyst Assistant starting up", version=settings.app_version)
+    
+    # Initialize database connection pool
+    from infrastructure.database.internal_db import internal_db
+    await internal_db.connect()
+    
+    yield
+    
+    # Shutdown
+    from infrastructure.database.customer_db import customer_db_manager
+    from infrastructure.database.internal_db import internal_db
+    
+    await customer_db_manager.close_all()
+    await internal_db.disconnect()
+    logger.info("AI Data Analyst Assistant shutting down")
+
 # Initialize FastAPI app
 app = FastAPI(
     title=settings.app_name,
     description="Backend API for AI-powered data analysis and insights",
     version=settings.app_version,
-    debug=settings.debug
+    debug=settings.debug,
+    lifespan=lifespan
 )
 
 # Configure CORS
@@ -56,6 +80,9 @@ app.add_middleware(
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(connection_router, prefix="/api/v1")
 app.include_router(query_router, prefix="/api/v1")
+app.include_router(tenant_router, prefix="/api/v1/tenants")
+app.include_router(admin_router)
+app.include_router(webhook_router, prefix="/api/v1")
 
 @app.get("/")
 async def root():
@@ -70,15 +97,3 @@ async def root():
 async def health_check():
     """Health check endpoint"""
     return {"status": "healthy", "version": settings.app_version}
-
-@app.on_event("startup")
-async def startup_event():
-    """Application startup event."""
-    logger.info("AI Data Analyst Assistant starting up", version=settings.app_version)
-
-@app.on_event("shutdown")
-async def shutdown_event():
-    """Application shutdown event."""
-    from infrastructure.database.customer_db import customer_db_manager
-    await customer_db_manager.close_all()
-    logger.info("AI Data Analyst Assistant shutting down")

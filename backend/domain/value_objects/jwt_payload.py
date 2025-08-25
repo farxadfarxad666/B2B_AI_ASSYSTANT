@@ -23,7 +23,7 @@ class JWTPayload:
         self.email = email
         self.role = role
         self.jti = jti or str(uuid.uuid4())
-        self.issued_at = issued_at or datetime.utcnow()
+        self.issued_at = issued_at or datetime.now()
         self.expires_at = expires_at
         self.token_type = token_type
     
@@ -61,7 +61,7 @@ class JWTPayload:
             tenant_id=self.tenant_id,
             email=self.email,
             role=self.role,
-            expires_at=datetime.utcnow() + timedelta(minutes=expires_in_minutes),
+            expires_at=datetime.now() + timedelta(minutes=expires_in_minutes),
             token_type="access"
         )
     
@@ -72,6 +72,6 @@ class JWTPayload:
             tenant_id=self.tenant_id,
             email=self.email,
             role=self.role,
-            expires_at=datetime.utcnow() + timedelta(days=expires_in_days),
+            expires_at=datetime.now() + timedelta(days=expires_in_days),
             token_type="refresh"
         )

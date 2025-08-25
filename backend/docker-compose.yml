@@ -9,15 +9,16 @@ services:
       - "8000:8000"
     environment:
       - DEBUG=true
-      - INTERNAL_DATABASE_URL=postgresql://postgres:password@postgres:5432/ai_analyst
+      - INTERNAL_DATABASE_URL=postgresql+asyncpg://postgres:password@postgres:5432/ai_analyst
       - REDIS_URL=redis://redis:6379
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
       - SECRET_KEY=your-secret-key-here
-      - ENCRYPTION_KEY=your-encryption-key-here
+      - ENCRYPTION_KEY=m5ubjM1NyiBA2_1VxSylBhWfY3wIhOMB72wrXeTuvsk=
       - OPENAI_API_KEY=${OPENAI_API_KEY}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
     volumes:
+      - .:/app
       - ./logs:/app/logs
       - ./uploads:/app/uploads
       - ./exports:/app/exports
@@ -77,18 +78,19 @@ services:
   celery-worker:
     build: .
     container_name: ai-celery-worker
-    command: celery -A tasks.celery worker --loglevel=info
+    command: celery -A celery_app worker --loglevel=info
     environment:
       - DEBUG=true
-      - INTERNAL_DATABASE_URL=postgresql://postgres:password@postgres:5432/ai_analyst
+      - INTERNAL_DATABASE_URL=postgresql+asyncpg://postgres:password@postgres:5432/ai_analyst
       - REDIS_URL=redis://redis:6379
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
       - SECRET_KEY=your-secret-key-here
-      - ENCRYPTION_KEY=your-encryption-key-here
+      - ENCRYPTION_KEY=m5ubjM1NyiBA2_1VxSylBhWfY3wIhOMB72wrXeTuvsk=
       - OPENAI_API_KEY=${OPENAI_API_KEY}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
     volumes:
+      - .:/app
       - ./logs:/app/logs
       - ./uploads:/app/uploads
       - ./exports:/app/exports
@@ -103,19 +105,21 @@ services:
   celery-beat:
     build: .
     container_name: ai-celery-beat
-    command: celery -A tasks.celery beat --loglevel=info
+    command: celery -A celery_app beat --loglevel=info --schedule=/tmp/celerybeat-schedule
     environment:
       - DEBUG=true
-      - INTERNAL_DATABASE_URL=postgresql://postgres:password@postgres:5432/ai_analyst
+      - INTERNAL_DATABASE_URL=postgresql+asyncpg://postgres:password@postgres:5432/ai_analyst
       - REDIS_URL=redis://redis:6379
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
       - SECRET_KEY=your-secret-key-here
-      - ENCRYPTION_KEY=your-encryption-key-here
+      - ENCRYPTION_KEY=m5ubjM1NyiBA2_1VxSylBhWfY3wIhOMB72wrXeTuvsk=
       - OPENAI_API_KEY=${OPENAI_API_KEY}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
     volumes:
+      - .:/app
       - ./logs:/app/logs
+      - celery_beat_data:/tmp
     depends_on:
       - postgres
       - redis
@@ -151,6 +155,8 @@ volumes:
   redis_data:
     driver: local
   minio_data:
+    driver: local
+  celery_beat_data:
     driver: local
 
 networks:
