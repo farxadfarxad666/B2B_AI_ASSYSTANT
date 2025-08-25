@@ -30,7 +30,12 @@ import {
   Trash2, 
   Eye,
   Filter,
-  RefreshCw
+  RefreshCw,
+  Users,
+  Mail,
+  Calendar,
+  Shield,
+  AlertCircle
 } from 'lucide-react';
 import { adminService } from '../../services/admin';
 import { format } from 'date-fns';
@@ -198,69 +203,92 @@ export const UserManagement: React.FC = () => {
 
   const getRoleBadgeVariant = (role: string) => {
     switch (role) {
-      case 'admin': return 'destructive';
-      case 'analyst': return 'default';
-      case 'user': return 'secondary';
+      case 'super_admin': return 'destructive';
+      case 'admin': return 'default';
+      case 'analyst': return 'secondary';
+      case 'user': return 'outline';
       default: return 'outline';
+    }
+  };
+
+  const getRoleIcon = (role: string) => {
+    switch (role) {
+      case 'super_admin': return <Shield className="h-3 w-3" />;
+      case 'admin': return <Shield className="h-3 w-3" />;
+      default: return null;
     }
   };
 
   return (
     <div className="space-y-6">
-      {/* Header */}
+      {/* Enhanced Header */}
       <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight">User Management</h2>
-          <p className="text-muted-foreground">
-            Manage system users and their permissions
-          </p>
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 bg-gradient-to-r from-blue-500 to-purple-600 rounded-xl flex items-center justify-center shadow-lg">
+            <Users className="h-6 w-6 text-white" />
+          </div>
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight text-gray-900">User Management</h2>
+            <p className="text-gray-600">
+              Manage system users and their permissions
+            </p>
+          </div>
         </div>
         <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
           <DialogTrigger asChild>
-            <Button className="flex items-center gap-2">
+            <Button className="flex items-center gap-2 shadow-lg">
               <UserPlus className="h-4 w-4" />
               Add User
             </Button>
           </DialogTrigger>
-          <DialogContent className="sm:max-w-[425px]">
+          <DialogContent className="sm:max-w-[500px]">
             <DialogHeader>
-              <DialogTitle>Create New User</DialogTitle>
+              <DialogTitle className="flex items-center gap-2">
+                <UserPlus className="h-5 w-5 text-blue-600" />
+                Create New User
+              </DialogTitle>
               <DialogDescription>
-                Add a new user to the system with specified role and tenant.
+                Add a new user to the system with specified role and organization.
               </DialogDescription>
             </DialogHeader>
-            <div className="grid gap-4 py-4">
+            <div className="grid gap-6 py-4">
               <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="email" className="text-right">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  className="col-span-3"
-                  value={createForm.email}
-                  onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })}
-                />
+                <Label htmlFor="email" className="text-right font-medium">Email</Label>
+                <div className="col-span-3 relative">
+                  <Mail className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+                  <Input
+                    id="email"
+                    type="email"
+                    className="pl-10"
+                    placeholder="user@company.com"
+                    value={createForm.email}
+                    onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })}
+                  />
+                </div>
               </div>
               <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="full_name" className="text-right">Full Name</Label>
+                <Label htmlFor="full_name" className="text-right font-medium">Full Name</Label>
                 <Input
                   id="full_name"
                   className="col-span-3"
+                  placeholder="John Doe"
                   value={createForm.full_name}
                   onChange={(e) => setCreateForm({ ...createForm, full_name: e.target.value })}
                 />
               </div>
               <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="password" className="text-right">Password</Label>
+                <Label htmlFor="password" className="text-right font-medium">Password</Label>
                 <Input
                   id="password"
                   type="password"
                   className="col-span-3"
+                  placeholder="Secure password"
                   value={createForm.password}
                   onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })}
                 />
               </div>
               <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="role" className="text-right">Role</Label>
+                <Label htmlFor="role" className="text-right font-medium">Role</Label>
                 <Select value={createForm.role} onValueChange={(value) => setCreateForm({ ...createForm, role: value })}>
                   <SelectTrigger className="col-span-3">
                     <SelectValue />
@@ -273,10 +301,10 @@ export const UserManagement: React.FC = () => {
                 </Select>
               </div>
               <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="tenant" className="text-right">Tenant</Label>
+                <Label htmlFor="tenant" className="text-right font-medium">Organization</Label>
                 <Select value={createForm.tenant_id} onValueChange={(value) => setCreateForm({ ...createForm, tenant_id: value })}>
                   <SelectTrigger className="col-span-3">
-                    <SelectValue placeholder="Select tenant" />
+                    <SelectValue placeholder="Select organization" />
                   </SelectTrigger>
                   <SelectContent>
                     {tenants.map((tenant) => (
@@ -288,40 +316,47 @@ export const UserManagement: React.FC = () => {
                 </Select>
               </div>
               <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="is_active" className="text-right">Active</Label>
-                <Switch
-                  id="is_active"
-                  checked={createForm.is_active}
-                  onCheckedChange={(checked) => setCreateForm({ ...createForm, is_active: checked })}
-                />
+                <Label htmlFor="is_active" className="text-right font-medium">Active</Label>
+                <div className="col-span-3">
+                  <Switch
+                    id="is_active"
+                    checked={createForm.is_active}
+                    onCheckedChange={(checked) => setCreateForm({ ...createForm, is_active: checked })}
+                  />
+                </div>
               </div>
             </div>
             <DialogFooter>
-              <Button type="submit" onClick={handleCreateUser}>Create User</Button>
+              <Button variant="outline" onClick={() => setShowCreateDialog(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" onClick={handleCreateUser}>
+                Create User
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
       </div>
 
-      {/* Filters */}
-      <Card>
+      {/* Enhanced Filters */}
+      <Card className="bg-white/90 backdrop-blur-sm shadow-lg border border-gray-200/50">
         <CardContent className="pt-6">
           <div className="flex items-center gap-4">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
               <Input
                 placeholder="Search users by email or name..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-9"
+                className="pl-10"
               />
             </div>
             <Select value={selectedTenant} onValueChange={setSelectedTenant}>
               <SelectTrigger className="w-[200px]">
-                <SelectValue placeholder="All tenants" />
+                <SelectValue placeholder="All organizations" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All tenants</SelectItem>
+                <SelectItem value="">All organizations</SelectItem>
                 {tenants.map((tenant) => (
                   <SelectItem key={tenant.id} value={tenant.id}>
                     {tenant.name}
@@ -339,72 +374,106 @@ export const UserManagement: React.FC = () => {
                 <SelectItem value="false">Inactive only</SelectItem>
               </SelectContent>
             </Select>
-            <Button variant="outline" size="sm" onClick={loadUsers}>
+            <Button variant="outline" size="sm" onClick={loadUsers} className="shadow-md">
               <RefreshCw className="h-4 w-4" />
             </Button>
           </div>
         </CardContent>
       </Card>
 
-      {/* Users Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Users ({totalUsers})</CardTitle>
+      {/* Enhanced Users Table */}
+      <Card className="bg-white/90 backdrop-blur-sm shadow-xl border border-gray-200/50">
+        <CardHeader className="bg-gradient-to-r from-blue-50 to-purple-50 border-b border-gray-200/50">
+          <CardTitle className="flex items-center gap-3 text-xl">
+            <Users className="h-6 w-6 text-blue-600" />
+            Users ({totalUsers})
+          </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-0">
           {loading ? (
-            <div className="flex items-center justify-center h-32">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+            <div className="flex items-center justify-center h-64">
+              <div className="text-center">
+                <div className="w-12 h-12 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-4"></div>
+                <p className="text-gray-600 font-medium">Loading users...</p>
+              </div>
             </div>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Tenant</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Last Login</TableHead>
-                  <TableHead>Created</TableHead>
-                  <TableHead>Actions</TableHead>
+                  <TableHead className="font-semibold">User</TableHead>
+                  <TableHead className="font-semibold">Role</TableHead>
+                  <TableHead className="font-semibold">Organization</TableHead>
+                  <TableHead className="font-semibold">Status</TableHead>
+                  <TableHead className="font-semibold">Last Login</TableHead>
+                  <TableHead className="font-semibold">Created</TableHead>
+                  <TableHead className="font-semibold text-center">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {users.map((user) => (
-                  <TableRow key={user.id}>
-                    <TableCell className="font-medium">{user.email}</TableCell>
-                    <TableCell>{user.full_name || '-'}</TableCell>
+                  <TableRow key={user.id} className="hover:bg-blue-50/50">
                     <TableCell>
-                      <Badge variant={getRoleBadgeVariant(user.role)}>
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center text-white font-semibold text-sm">
+                          {user.full_name?.charAt(0) || user.email.charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                          <div className="font-medium text-gray-900">{user.email}</div>
+                          {user.full_name && (
+                            <div className="text-sm text-gray-600">{user.full_name}</div>
+                          )}
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={getRoleBadgeVariant(user.role)} className="flex items-center gap-1 w-fit">
+                        {getRoleIcon(user.role)}
                         {user.role}
                       </Badge>
                     </TableCell>
                     <TableCell>
                       {user.tenant ? (
-                        <span className="flex items-center gap-2">
-                          {user.tenant.name}
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium">{user.tenant.name}</span>
                           {!user.tenant.is_active && (
                             <Badge variant="outline" className="text-xs">Inactive</Badge>
                           )}
-                        </span>
-                      ) : '-'}
+                        </div>
+                      ) : (
+                        <span className="text-gray-400">No organization</span>
+                      )}
                     </TableCell>
                     <TableCell>
-                      <Badge variant={user.is_active ? 'default' : 'secondary'}>
+                      <Badge variant={user.is_active ? 'success' : 'secondary'} className="flex items-center gap-1 w-fit">
+                        {user.is_active ? (
+                          <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                        ) : (
+                          <AlertCircle className="h-3 w-3" />
+                        )}
                         {user.is_active ? 'Active' : 'Inactive'}
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      {user.last_login ? format(new Date(user.last_login), 'MMM dd, yyyy') : 'Never'}
-                    </TableCell>
-                    <TableCell>{format(new Date(user.created_at), 'MMM dd, yyyy')}</TableCell>
-                    <TableCell>
                       <div className="flex items-center gap-2">
+                        <Calendar className="h-4 w-4 text-gray-400" />
+                        <span className="text-sm">
+                          {user.last_login ? format(new Date(user.last_login), 'MMM dd, yyyy') : 'Never'}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <span className="text-sm text-gray-600">
+                        {format(new Date(user.created_at), 'MMM dd, yyyy')}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center justify-center gap-2">
                         <Button
                           variant="ghost"
                           size="sm"
                           onClick={() => openEditDialog(user)}
+                          className="hover:bg-blue-100 hover:text-blue-700"
                         >
                           <Edit className="h-4 w-4" />
                         </Button>
@@ -412,7 +481,7 @@ export const UserManagement: React.FC = () => {
                           variant="ghost"
                           size="sm"
                           onClick={() => handleDeleteUser(user.id)}
-                          className="text-red-600 hover:text-red-900"
+                          className="hover:bg-red-100 hover:text-red-700"
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -428,26 +497,32 @@ export const UserManagement: React.FC = () => {
 
       {/* Edit User Dialog */}
       <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
-        <DialogContent className="sm:max-w-[425px]">
+        <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>Edit User</DialogTitle>
+            <DialogTitle className="flex items-center gap-2">
+              <Edit className="h-5 w-5 text-blue-600" />
+              Edit User
+            </DialogTitle>
             <DialogDescription>
               Update user information and permissions.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-4 py-4">
+          <div className="grid gap-6 py-4">
             <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="edit_email" className="text-right">Email</Label>
-              <Input
-                id="edit_email"
-                type="email"
-                className="col-span-3"
-                value={editForm.email || ''}
-                onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
-              />
+              <Label htmlFor="edit_email" className="text-right font-medium">Email</Label>
+              <div className="col-span-3 relative">
+                <Mail className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+                <Input
+                  id="edit_email"
+                  type="email"
+                  className="pl-10"
+                  value={editForm.email || ''}
+                  onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                />
+              </div>
             </div>
             <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="edit_full_name" className="text-right">Full Name</Label>
+              <Label htmlFor="edit_full_name" className="text-right font-medium">Full Name</Label>
               <Input
                 id="edit_full_name"
                 className="col-span-3"
@@ -456,7 +531,7 @@ export const UserManagement: React.FC = () => {
               />
             </div>
             <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="edit_password" className="text-right">Password</Label>
+              <Label htmlFor="edit_password" className="text-right font-medium">Password</Label>
               <Input
                 id="edit_password"
                 type="password"
@@ -467,7 +542,7 @@ export const UserManagement: React.FC = () => {
               />
             </div>
             <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="edit_role" className="text-right">Role</Label>
+              <Label htmlFor="edit_role" className="text-right font-medium">Role</Label>
               <Select value={editForm.role || ''} onValueChange={(value) => setEditForm({ ...editForm, role: value })}>
                 <SelectTrigger className="col-span-3">
                   <SelectValue />
@@ -480,7 +555,7 @@ export const UserManagement: React.FC = () => {
               </Select>
             </div>
             <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="edit_tenant" className="text-right">Tenant</Label>
+              <Label htmlFor="edit_tenant" className="text-right font-medium">Organization</Label>
               <Select value={editForm.tenant_id || ''} onValueChange={(value) => setEditForm({ ...editForm, tenant_id: value })}>
                 <SelectTrigger className="col-span-3">
                   <SelectValue />
@@ -495,45 +570,61 @@ export const UserManagement: React.FC = () => {
               </Select>
             </div>
             <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="edit_is_active" className="text-right">Active</Label>
-              <Switch
-                id="edit_is_active"
-                checked={editForm.is_active || false}
-                onCheckedChange={(checked) => setEditForm({ ...editForm, is_active: checked })}
-              />
+              <Label htmlFor="edit_is_active" className="text-right font-medium">Active</Label>
+              <div className="col-span-3">
+                <Switch
+                  id="edit_is_active"
+                  checked={editForm.is_active || false}
+                  onCheckedChange={(checked) => setEditForm({ ...editForm, is_active: checked })}
+                />
+              </div>
             </div>
           </div>
           <DialogFooter>
-            <Button type="submit" onClick={handleEditUser}>Update User</Button>
+            <Button variant="outline" onClick={() => setShowEditDialog(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" onClick={handleEditUser}>
+              Update User
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Pagination */}
+      {/* Enhanced Pagination */}
       {totalUsers > limit && (
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-muted-foreground">
-            Showing {currentPage * limit + 1} to {Math.min((currentPage + 1) * limit, totalUsers)} of {totalUsers} users
-          </p>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setCurrentPage(Math.max(0, currentPage - 1))}
-              disabled={currentPage === 0}
-            >
-              Previous
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setCurrentPage(currentPage + 1)}
-              disabled={(currentPage + 1) * limit >= totalUsers}
-            >
-              Next
-            </Button>
-          </div>
-        </div>
+        <Card className="bg-white/90 backdrop-blur-sm shadow-lg border border-gray-200/50">
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-gray-600 font-medium">
+                Showing {currentPage * limit + 1} to {Math.min((currentPage + 1) * limit, totalUsers)} of {totalUsers} users
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(Math.max(0, currentPage - 1))}
+                  disabled={currentPage === 0}
+                  className="shadow-md"
+                >
+                  Previous
+                </Button>
+                <div className="px-3 py-1 bg-blue-100 text-blue-800 rounded-lg text-sm font-medium">
+                  Page {currentPage + 1}
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(currentPage + 1)}
+                  disabled={(currentPage + 1) * limit >= totalUsers}
+                  className="shadow-md"
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       )}
     </div>
   );

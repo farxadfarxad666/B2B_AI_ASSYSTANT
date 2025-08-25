@@ -30,7 +30,11 @@ import {
   Edit, 
   Trash2, 
   RefreshCw,
-  Building2
+  Building2,
+  Crown,
+  Star,
+  Zap,
+  AlertCircle
 } from 'lucide-react';
 import { adminService, AdminTenant } from '../../services/admin';
 import { format } from 'date-fns';
@@ -123,7 +127,7 @@ export const TenantManagement: React.FC = () => {
   };
 
   const handleDeleteTenant = async (tenantId: string) => {
-    if (!confirm('Are you sure you want to delete this tenant? This will also remove all associated users and data.')) return;
+    if (!confirm('Are you sure you want to delete this organization? This will also remove all associated users and data.')) return;
     
     try {
       await adminService.deleteTenant(tenantId);
@@ -147,59 +151,78 @@ export const TenantManagement: React.FC = () => {
 
   const getPlanBadgeVariant = (plan: string) => {
     switch (plan) {
-      case 'enterprise': return 'default';
-      case 'pro': return 'secondary';
+      case 'enterprise': return 'destructive';
+      case 'pro': return 'default';
       case 'basic': return 'outline';
       default: return 'outline';
     }
   };
 
+  const getPlanIcon = (plan: string) => {
+    switch (plan) {
+      case 'enterprise': return <Crown className="h-3 w-3" />;
+      case 'pro': return <Star className="h-3 w-3" />;
+      case 'basic': return <Zap className="h-3 w-3" />;
+      default: return null;
+    }
+  };
+
   return (
     <div className="space-y-6">
-      {/* Header */}
+      {/* Enhanced Header */}
       <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight">Tenant Management</h2>
-          <p className="text-muted-foreground">
-            Manage organizations and their subscription plans
-          </p>
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 bg-gradient-to-r from-green-500 to-emerald-600 rounded-xl flex items-center justify-center shadow-lg">
+            <Building2 className="h-6 w-6 text-white" />
+          </div>
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight text-gray-900">Organization Management</h2>
+            <p className="text-gray-600">
+              Manage organizations and their subscription plans
+            </p>
+          </div>
         </div>
         <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
           <DialogTrigger asChild>
-            <Button className="flex items-center gap-2">
+            <Button className="flex items-center gap-2 shadow-lg">
               <Plus className="h-4 w-4" />
-              Add Tenant
+              Add Organization
             </Button>
           </DialogTrigger>
           <DialogContent className="sm:max-w-[500px]">
             <DialogHeader>
-              <DialogTitle>Create New Tenant</DialogTitle>
+              <DialogTitle className="flex items-center gap-2">
+                <Building2 className="h-5 w-5 text-green-600" />
+                Create New Organization
+              </DialogTitle>
               <DialogDescription>
                 Add a new organization to the system.
               </DialogDescription>
             </DialogHeader>
-            <div className="grid gap-4 py-4">
+            <div className="grid gap-6 py-4">
               <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="name" className="text-right">Name</Label>
+                <Label htmlFor="name" className="text-right font-medium">Name</Label>
                 <Input
                   id="name"
                   className="col-span-3"
+                  placeholder="Acme Corporation"
                   value={createForm.name}
                   onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
                 />
               </div>
               <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="description" className="text-right">Description</Label>
+                <Label htmlFor="description" className="text-right font-medium">Description</Label>
                 <Textarea
                   id="description"
                   className="col-span-3"
                   rows={3}
+                  placeholder="Brief description of the organization..."
                   value={createForm.description}
                   onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
                 />
               </div>
               <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="plan" className="text-right">Plan</Label>
+                <Label htmlFor="plan" className="text-right font-medium">Plan</Label>
                 <Select value={createForm.plan} onValueChange={(value) => setCreateForm({ ...createForm, plan: value })}>
                   <SelectTrigger className="col-span-3">
                     <SelectValue />
@@ -212,113 +235,148 @@ export const TenantManagement: React.FC = () => {
                 </Select>
               </div>
               <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="settings" className="text-right">Settings</Label>
+                <Label htmlFor="settings" className="text-right font-medium">Settings</Label>
                 <Textarea
                   id="settings"
                   className="col-span-3"
                   rows={3}
-                  placeholder="JSON configuration (optional)"
+                  placeholder='{"feature_flags": {"advanced_analytics": true}}'
                   value={createForm.settings}
                   onChange={(e) => setCreateForm({ ...createForm, settings: e.target.value })}
                 />
               </div>
               <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="is_active" className="text-right">Active</Label>
-                <Switch
-                  id="is_active"
-                  checked={createForm.is_active}
-                  onCheckedChange={(checked) => setCreateForm({ ...createForm, is_active: checked })}
-                />
+                <Label htmlFor="is_active" className="text-right font-medium">Active</Label>
+                <div className="col-span-3">
+                  <Switch
+                    id="is_active"
+                    checked={createForm.is_active}
+                    onCheckedChange={(checked) => setCreateForm({ ...createForm, is_active: checked })}
+                  />
+                </div>
               </div>
             </div>
             <DialogFooter>
-              <Button type="submit" onClick={handleCreateTenant}>Create Tenant</Button>
+              <Button variant="outline" onClick={() => setShowCreateDialog(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" onClick={handleCreateTenant}>
+                Create Organization
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
       </div>
 
-      {/* Filters */}
-      <Card>
+      {/* Enhanced Filters */}
+      <Card className="bg-white/90 backdrop-blur-sm shadow-lg border border-gray-200/50">
         <CardContent className="pt-6">
           <div className="flex items-center gap-4">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
               <Input
-                placeholder="Search tenants by name..."
+                placeholder="Search organizations by name..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-9"
+                className="pl-10"
               />
             </div>
             <Select value={isActiveFilter} onValueChange={setIsActiveFilter}>
-              <SelectTrigger className="w-[150px]">
-                <SelectValue placeholder="All tenants" />
+              <SelectTrigger className="w-[180px]">
+                <SelectValue placeholder="All organizations" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All tenants</SelectItem>
+                <SelectItem value="">All organizations</SelectItem>
                 <SelectItem value="true">Active only</SelectItem>
                 <SelectItem value="false">Inactive only</SelectItem>
               </SelectContent>
             </Select>
-            <Button variant="outline" size="sm" onClick={loadTenants}>
+            <Button variant="outline" size="sm" onClick={loadTenants} className="shadow-md">
               <RefreshCw className="h-4 w-4" />
             </Button>
           </div>
         </CardContent>
       </Card>
 
-      {/* Tenants Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Building2 className="h-5 w-5" />
-            Tenants ({totalTenants})
+      {/* Enhanced Tenants Table */}
+      <Card className="bg-white/90 backdrop-blur-sm shadow-xl border border-gray-200/50">
+        <CardHeader className="bg-gradient-to-r from-green-50 to-emerald-50 border-b border-gray-200/50">
+          <CardTitle className="flex items-center gap-3 text-xl">
+            <Building2 className="h-6 w-6 text-green-600" />
+            Organizations ({totalTenants})
           </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-0">
           {loading ? (
-            <div className="flex items-center justify-center h-32">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+            <div className="flex items-center justify-center h-64">
+              <div className="text-center">
+                <div className="w-12 h-12 border-4 border-green-200 border-t-green-600 rounded-full animate-spin mx-auto mb-4"></div>
+                <p className="text-gray-600 font-medium">Loading organizations...</p>
+              </div>
             </div>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead>Plan</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Created</TableHead>
-                  <TableHead>Updated</TableHead>
-                  <TableHead>Actions</TableHead>
+                  <TableHead className="font-semibold">Organization</TableHead>
+                  <TableHead className="font-semibold">Plan</TableHead>
+                  <TableHead className="font-semibold">Status</TableHead>
+                  <TableHead className="font-semibold">Created</TableHead>
+                  <TableHead className="font-semibold">Updated</TableHead>
+                  <TableHead className="font-semibold text-center">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {tenants.map((tenant) => (
-                  <TableRow key={tenant.id}>
-                    <TableCell className="font-medium">{tenant.name}</TableCell>
-                    <TableCell className="max-w-[200px] truncate">
-                      {tenant.description || '-'}
+                  <TableRow key={tenant.id} className="hover:bg-green-50/50">
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 bg-gradient-to-r from-green-500 to-emerald-600 rounded-full flex items-center justify-center text-white font-semibold text-sm">
+                          {tenant.name.charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                          <div className="font-medium text-gray-900">{tenant.name}</div>
+                          {tenant.description && (
+                            <div className="text-sm text-gray-600 max-w-[200px] truncate">
+                              {tenant.description}
+                            </div>
+                          )}
+                        </div>
+                      </div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant={getPlanBadgeVariant(tenant.plan)}>
+                      <Badge variant={getPlanBadgeVariant(tenant.plan)} className="flex items-center gap-1 w-fit">
+                        {getPlanIcon(tenant.plan)}
                         {tenant.plan}
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <Badge variant={tenant.is_active ? 'default' : 'secondary'}>
+                      <Badge variant={tenant.is_active ? 'success' : 'secondary'} className="flex items-center gap-1 w-fit">
+                        {tenant.is_active ? (
+                          <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                        ) : (
+                          <AlertCircle className="h-3 w-3" />
+                        )}
                         {tenant.is_active ? 'Active' : 'Inactive'}
                       </Badge>
                     </TableCell>
-                    <TableCell>{format(new Date(tenant.created_at), 'MMM dd, yyyy')}</TableCell>
-                    <TableCell>{format(new Date(tenant.updated_at), 'MMM dd, yyyy')}</TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-2">
+                      <span className="text-sm text-gray-600">
+                        {format(new Date(tenant.created_at), 'MMM dd, yyyy')}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <span className="text-sm text-gray-600">
+                        {format(new Date(tenant.updated_at), 'MMM dd, yyyy')}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center justify-center gap-2">
                         <Button
                           variant="ghost"
                           size="sm"
                           onClick={() => openEditDialog(tenant)}
+                          className="hover:bg-green-100 hover:text-green-700"
                         >
                           <Edit className="h-4 w-4" />
                         </Button>
@@ -326,7 +384,7 @@ export const TenantManagement: React.FC = () => {
                           variant="ghost"
                           size="sm"
                           onClick={() => handleDeleteTenant(tenant.id)}
-                          className="text-red-600 hover:text-red-900"
+                          className="hover:bg-red-100 hover:text-red-700"
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -344,14 +402,17 @@ export const TenantManagement: React.FC = () => {
       <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>Edit Tenant</DialogTitle>
+            <DialogTitle className="flex items-center gap-2">
+              <Edit className="h-5 w-5 text-green-600" />
+              Edit Organization
+            </DialogTitle>
             <DialogDescription>
-              Update tenant information and settings.
+              Update organization information and settings.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-4 py-4">
+          <div className="grid gap-6 py-4">
             <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="edit_name" className="text-right">Name</Label>
+              <Label htmlFor="edit_name" className="text-right font-medium">Name</Label>
               <Input
                 id="edit_name"
                 className="col-span-3"
@@ -360,7 +421,7 @@ export const TenantManagement: React.FC = () => {
               />
             </div>
             <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="edit_description" className="text-right">Description</Label>
+              <Label htmlFor="edit_description" className="text-right font-medium">Description</Label>
               <Textarea
                 id="edit_description"
                 className="col-span-3"
@@ -370,7 +431,7 @@ export const TenantManagement: React.FC = () => {
               />
             </div>
             <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="edit_plan" className="text-right">Plan</Label>
+              <Label htmlFor="edit_plan" className="text-right font-medium">Plan</Label>
               <Select value={editForm.plan || ''} onValueChange={(value) => setEditForm({ ...editForm, plan: value })}>
                 <SelectTrigger className="col-span-3">
                   <SelectValue />
@@ -383,7 +444,7 @@ export const TenantManagement: React.FC = () => {
               </Select>
             </div>
             <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="edit_settings" className="text-right">Settings</Label>
+              <Label htmlFor="edit_settings" className="text-right font-medium">Settings</Label>
               <Textarea
                 id="edit_settings"
                 className="col-span-3"
@@ -394,45 +455,61 @@ export const TenantManagement: React.FC = () => {
               />
             </div>
             <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="edit_is_active" className="text-right">Active</Label>
-              <Switch
-                id="edit_is_active"
-                checked={editForm.is_active || false}
-                onCheckedChange={(checked) => setEditForm({ ...editForm, is_active: checked })}
-              />
+              <Label htmlFor="edit_is_active" className="text-right font-medium">Active</Label>
+              <div className="col-span-3">
+                <Switch
+                  id="edit_is_active"
+                  checked={editForm.is_active || false}
+                  onCheckedChange={(checked) => setEditForm({ ...editForm, is_active: checked })}
+                />
+              </div>
             </div>
           </div>
           <DialogFooter>
-            <Button type="submit" onClick={handleEditTenant}>Update Tenant</Button>
+            <Button variant="outline" onClick={() => setShowEditDialog(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" onClick={handleEditTenant}>
+              Update Organization
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Pagination */}
+      {/* Enhanced Pagination */}
       {totalTenants > limit && (
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-muted-foreground">
-            Showing {currentPage * limit + 1} to {Math.min((currentPage + 1) * limit, totalTenants)} of {totalTenants} tenants
-          </p>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setCurrentPage(Math.max(0, currentPage - 1))}
-              disabled={currentPage === 0}
-            >
-              Previous
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setCurrentPage(currentPage + 1)}
-              disabled={(currentPage + 1) * limit >= totalTenants}
-            >
-              Next
-            </Button>
-          </div>
-        </div>
+        <Card className="bg-white/90 backdrop-blur-sm shadow-lg border border-gray-200/50">
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-gray-600 font-medium">
+                Showing {currentPage * limit + 1} to {Math.min((currentPage + 1) * limit, totalTenants)} of {totalTenants} organizations
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(Math.max(0, currentPage - 1))}
+                  disabled={currentPage === 0}
+                  className="shadow-md"
+                >
+                  Previous
+                </Button>
+                <div className="px-3 py-1 bg-green-100 text-green-800 rounded-lg text-sm font-medium">
+                  Page {currentPage + 1}
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(currentPage + 1)}
+                  disabled={(currentPage + 1) * limit >= totalTenants}
+                  className="shadow-md"
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       )}
     </div>
   );

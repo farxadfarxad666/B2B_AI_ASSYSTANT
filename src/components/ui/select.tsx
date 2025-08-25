@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState } from 'react';
+import { ChevronDown, Check } from 'lucide-react';
 
 interface SelectContextType {
   value: string;
@@ -40,13 +41,11 @@ export const SelectTrigger: React.FC<SelectTriggerProps> = ({ children, classNam
 
   return (
     <button
-      className={`flex h-10 w-full items-center justify-between rounded-md border border-gray-300 bg-white px-3 py-2 text-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+      className={`flex h-11 w-full items-center justify-between rounded-xl border-2 border-gray-200 bg-white/90 backdrop-blur-sm px-4 py-2 text-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:cursor-not-allowed disabled:opacity-50 transition-all duration-300 hover:border-gray-300 hover:shadow-md ${className}`}
       onClick={() => setOpen(!open)}
     >
       {children}
-      <svg className="h-4 w-4 opacity-50" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <polyline points="6,9 12,15 18,9"></polyline>
-      </svg>
+      <ChevronDown className={`h-4 w-4 opacity-50 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
     </button>
   );
 };
@@ -63,8 +62,8 @@ export const SelectValue: React.FC<SelectValueProps> = ({ placeholder, className
   const { value } = context;
 
   return (
-    <span className={className}>
-      {value || placeholder}
+    <span className={`text-left ${className}`}>
+      {value || <span className="text-gray-500">{placeholder}</span>}
     </span>
   );
 };
@@ -85,8 +84,10 @@ export const SelectContent: React.FC<SelectContentProps> = ({ children, classNam
   return (
     <>
       <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-      <div className={`absolute z-50 min-w-[8rem] overflow-hidden rounded-md border bg-white text-gray-950 shadow-md animate-in fade-in-0 zoom-in-95 ${className}`}>
-        {children}
+      <div className={`absolute z-50 min-w-[8rem] overflow-hidden rounded-xl border border-gray-200 bg-white/95 backdrop-blur-xl text-gray-950 shadow-2xl animate-in fade-in-0 zoom-in-95 duration-200 ${className}`}>
+        <div className="p-1">
+          {children}
+        </div>
       </div>
     </>
   );
@@ -102,7 +103,8 @@ export const SelectItem: React.FC<SelectItemProps> = ({ value, children, classNa
   const context = useContext(SelectContext);
   if (!context) throw new Error('SelectItem must be used within Select');
   
-  const { setValue, setOpen } = context;
+  const { value: selectedValue, setValue, setOpen } = context;
+  const isSelected = selectedValue === value;
 
   const handleSelect = () => {
     setValue(value);
@@ -111,10 +113,13 @@ export const SelectItem: React.FC<SelectItemProps> = ({ value, children, classNa
 
   return (
     <div
-      className={`relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none hover:bg-gray-100 focus:bg-gray-100 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 ${className}`}
+      className={`relative flex w-full cursor-pointer select-none items-center rounded-lg py-2 pl-3 pr-8 text-sm outline-none hover:bg-blue-50 focus:bg-blue-50 transition-colors duration-200 ${isSelected ? 'bg-blue-100 text-blue-900 font-medium' : ''} ${className}`}
       onClick={handleSelect}
     >
       {children}
+      {isSelected && (
+        <Check className="absolute right-2 h-4 w-4 text-blue-600" />
+      )}
     </div>
   );
 };
