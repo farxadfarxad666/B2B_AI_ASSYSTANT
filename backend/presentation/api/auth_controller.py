@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
+from jose import jwt
+from datetime import datetime
 from infrastructure.database.internal_db import get_internal_db
 from infrastructure.repositories.user_repository import UserRepository
 from infrastructure.repositories.tenant_repository import TenantRepository
@@ -262,11 +264,33 @@ async def refresh_token(
 @auth_router.post("/logout")
 async def logout(
     request: LogoutRequest,
-    jwt_service: JWTService = Depends(get_jwt_service)
+    jwt_service: JWTService = Depends(get_jwt_service),
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)
 ):
-    """Logout user by revoking refresh token."""
+    """Logout user by revoking tokens."""
     try:
+        # If access token is provided in header, blacklist it too
+        if credentials and credentials.credentials:
+            try:
+                # Decode to get JTI
+                payload_dict = jwt.decode(
+                    credentials.credentials, 
+                    jwt_service.secret_key, 
+                    algorithms=[jwt_service.algorithm]
+                )
+                access_jti = payload_dict.get("jti")
+                if access_jti:
+                    # Blacklist the access token
+                    exp = payload_dict.get("exp", int(datetime.now().timestamp()) + 3600)
+                    await jwt_service.redis_token_repository.revoke_token(
+                        access_jti, 
+                        ttl_seconds=max(exp - int(datetime.now().timestamp()), 1)
+                    )
+                    logger.info("Access token blacklisted", jti=access_jti)
+            except Exception as e:
+                logger.warning("Could not blacklist access token", error=str(e))
         
+        # Revoke refresh token
         logout_use_case = LogoutUseCase(jwt_service)
         success = await logout_use_case.execute(request.refresh_token)
         

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { queryService, QueryResponse } from '../services/query';
+import BusinessDashboardAI from './BusinessDashboardAI';
 import { 
   PaperAirplaneIcon, 
   MicrophoneIcon, 
@@ -11,7 +12,8 @@ import {
   ClockIcon,
   XMarkIcon,
   CheckCircleIcon,
-  ExclamationTriangleIcon
+  ExclamationTriangleIcon,
+  PresentationChartBarIcon
 } from '@heroicons/react/24/outline';
 import { ChartBarIcon as ChartBarSolidIcon } from '@heroicons/react/24/solid';
 
@@ -31,6 +33,7 @@ const AIAssistant: React.FC = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [showDashboard, setShowDashboard] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -43,8 +46,72 @@ const AIAssistant: React.FC = () => {
   }, [messages]);
 
   useEffect(() => {
-    // Add welcome message on component mount
-    if (messages.length === 0) {
+    // Check if there's a continue conversation context
+    const continueData = sessionStorage.getItem('continueConversation');
+    const regenerateData = sessionStorage.getItem('regenerateQuery');
+    
+    if (continueData) {
+      const conversationContext = JSON.parse(continueData);
+      sessionStorage.removeItem('continueConversation'); // Clear after reading
+      
+      // Restore the complete conversation history
+      setMessages(conversationContext.messages);
+      
+      // Auto-focus the input for user to continue
+      setTimeout(() => {
+        inputRef.current?.focus();
+      }, 100);
+      
+    } else if (regenerateData) {
+      // Fallback to old regenerate behavior
+      const queryContext = JSON.parse(regenerateData);
+      sessionStorage.removeItem('regenerateQuery'); // Clear after reading
+      
+      // Set up messages with context
+      const contextMessages: Message[] = [
+        {
+          id: '1',
+          type: 'assistant',
+          content: `I see you want to continue working with your previous query. Let me help you with that.`,
+          timestamp: new Date(),
+          status: 'sent'
+        },
+        {
+          id: '2',
+          type: 'user',
+          content: queryContext.question,
+          timestamp: new Date(),
+          status: 'sent'
+        }
+      ];
+      
+      if (queryContext.status === 'failed' && queryContext.errorMessage) {
+        contextMessages.push({
+          id: '3',
+          type: 'assistant',
+          content: `The previous attempt failed with error: "${queryContext.errorMessage}"\n\nLet me try a different approach. You can also provide more context or modify your question to help me better understand your needs.`,
+          timestamp: new Date(),
+          status: 'sent'
+        });
+      } else if (queryContext.status === 'completed') {
+        contextMessages.push({
+          id: '3',
+          type: 'assistant',
+          content: `Your previous query was completed successfully. Would you like to:\n• Modify the query\n• Add filters or conditions\n• Create visualizations\n• Export the results\n\nJust let me know how you'd like to proceed!`,
+          timestamp: new Date(),
+          status: 'sent'
+        });
+      }
+      
+      setMessages(contextMessages);
+      
+      // Auto-focus the input for user to continue
+      setTimeout(() => {
+        inputRef.current?.focus();
+      }, 100);
+      
+    } else if (messages.length === 0) {
+      // Default welcome message
       setMessages([
         {
           id: '1',
@@ -55,7 +122,25 @@ const AIAssistant: React.FC = () => {
         }
       ]);
     }
-  }, [user?.full_name, messages.length]);
+  }, [user?.full_name]);
+
+  const generateHumanResponse = (question: string): string => {
+    const questionLower = question.toLowerCase();
+    
+    if (questionLower.includes('sales') || questionLower.includes('revenue') || questionLower.includes('sell')) {
+      return `Great question about sales! 📊 I'm diving into your sales data right now to uncover some valuable insights about revenue trends, top-performing products, and customer behavior. This will help you make better business decisions!`;
+    } else if (questionLower.includes('customer') || questionLower.includes('client')) {
+      return `Excellent! Let me analyze your customer data 👥 I'm looking at customer patterns, satisfaction levels, and engagement metrics to give you a comprehensive view of your customer base and opportunities for growth.`;
+    } else if (questionLower.includes('product') || questionLower.includes('inventory')) {
+      return `Perfect! I'm analyzing your product performance 📦 Looking at sales trends, inventory levels, and which products are driving the most value for your business. This will help optimize your product strategy.`;
+    } else if (questionLower.includes('department') || questionLower.includes('employee') || questionLower.includes('staff')) {
+      return `Great question about your team! 👨‍💼 I'm analyzing department performance, employee metrics, and operational efficiency to give you insights that can help improve productivity and team management.`;
+    } else if (questionLower.includes('trend') || questionLower.includes('growth') || questionLower.includes('performance')) {
+      return `Fantastic! I'm conducting a comprehensive performance analysis 📈 Looking at trends, growth patterns, and key performance indicators to provide you with actionable business insights.`;
+    } else {
+      return `Interesting question! 🤔 I'm analyzing your data from multiple angles to provide you with comprehensive business insights and actionable recommendations. Let me crunch the numbers for you!`;
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -81,14 +166,14 @@ const AIAssistant: React.FC = () => {
         tenant_id: user?.tenant_id || ''
       });
 
-      // Add assistant message with query processing status
+      // Add assistant message with human-friendly response
       const assistantMessage: Message = {
         id: (Date.now() + 1).toString(),
         type: 'assistant',
-        content: `I'm processing your question: "${currentQuestion}"\n\nGenerating SQL query and analyzing your data...`,
+        content: generateHumanResponse(currentQuestion),
         timestamp: new Date(),
         status: 'processing',
-        queryId: queryResponse.query_id,
+        queryId: queryResponse.id || queryResponse.query_id,
         queryResponse
       };
 
@@ -96,10 +181,11 @@ const AIAssistant: React.FC = () => {
 
       // Poll for query status updates
       await queryService.pollQueryStatus(
-        queryResponse.query_id,
+        queryResponse.id || queryResponse.query_id || '',  // Use 'id' from backend
         (status) => {
+          const queryId = queryResponse.id || queryResponse.query_id;
           setMessages(prev => prev.map(msg => 
-            msg.queryId === queryResponse.query_id 
+            msg.queryId === queryId 
               ? { 
                   ...msg, 
                   status: status.status,
@@ -130,43 +216,33 @@ const AIAssistant: React.FC = () => {
   };
 
   const formatQueryResponse = (queryResponse: QueryResponse): string => {
-    const { status, generated_sql, row_count, execution_time_ms, error_message, result_preview } = queryResponse;
+    const { status, row_count, error_message, question } = queryResponse;
     
     if (status === 'processing') {
-      return `Processing your question: "${queryResponse.question}"\n\nGenerating SQL query and analyzing your data...`;
+      return generateHumanResponse(question || 'your question');
     }
     
     if (status === 'failed') {
-      return `I encountered an issue processing your request:\n\n❌ Error: ${error_message || 'Unknown error'}\n\nPlease try rephrasing your question or check your data connections.`;
+      return `I apologize, but I ran into some trouble analyzing your data. 😔\n\nThe issue seems to be: ${error_message || 'Unknown error'}\n\nLet me try a different approach, or you can rephrase your question to help me understand better. I'm here to help! 💪`;
     }
     
     if (status === 'completed') {
-      let response = `✅ Analysis Complete!\n\n`;
+      // Generate human-friendly responses based on the question context
+      const questionLower = (question || '').toLowerCase();
+      const rowText = row_count === 1 ? 'record' : 'records';
       
-      if (generated_sql) {
-        response += `**Generated SQL:**\n\`\`\`sql\n${generated_sql}\n\`\`\`\n\n`;
+      if (questionLower.includes('sales') || questionLower.includes('revenue')) {
+        return `Fantastic! 📊 I've successfully analyzed your sales data and found some interesting insights!\n\nI discovered ${row_count || 0} ${rowText} that match your criteria. The data shows valuable patterns in your sales performance that could help drive your business decisions.\n\n🚀 Ready to dive deeper? I can help you create interactive dashboards, identify trends, or explore specific metrics that matter most to your business!`;
+      } else if (questionLower.includes('customer') || questionLower.includes('client')) {
+        return `Excellent! 👥 I've completed the customer data analysis successfully!\n\nFound ${row_count || 0} customer ${rowText} with valuable insights about your customer base. This data reveals important patterns in customer behavior, preferences, and engagement that can help you build stronger relationships.\n\n💡 Want to explore further? I can help you segment customers, analyze their journey, or create personalized strategies based on these insights!`;
+      } else if (questionLower.includes('product') || questionLower.includes('inventory')) {
+        return `Perfect! 📦 Your product analysis is complete and the results are impressive!\n\nI analyzed ${row_count || 0} product ${rowText} and uncovered key insights about your inventory performance, popular items, and market trends. This information can help optimize your product strategy and inventory management.\n\n🎯 Let's take this further! I can help you identify top performers, seasonal trends, or create product recommendations based on this data.`;
+      } else {
+        return `Amazing! ✅ I've successfully processed your request and the analysis is complete!\n\nI found ${row_count || 0} relevant ${rowText} that provide valuable insights into your data. The analysis reveals important patterns and trends that can support your business decisions.\n\n🔍 Ready for more insights? I can help you visualize this data, explore specific aspects, or answer follow-up questions to get even deeper insights!`;
       }
-      
-      if (row_count !== undefined) {
-        response += `📊 **Results:** ${row_count} rows found\n`;
-      }
-      
-      if (execution_time_ms) {
-        response += `⚡ **Execution Time:** ${execution_time_ms}ms\n\n`;
-      }
-      
-      if (result_preview && result_preview.length > 0) {
-        response += `**Preview Data:**\n`;
-        response += JSON.stringify(result_preview.slice(0, 3), null, 2);
-        if (result_preview.length > 3) {
-          response += `\n... and ${result_preview.length - 3} more rows`;
-        }
-      }
-      
-      return response;
     }
     
-    return queryResponse.question;
+    return generateHumanResponse(question || 'your question');
   };
 
   const suggestedQueries = [
@@ -230,31 +306,49 @@ const AIAssistant: React.FC = () => {
                   </p>
                 </div>
 
-                {/* Query Status Indicators */}
+                {/* Business Dashboard Button */}
                 {message.type === 'assistant' && message.queryId && (
-                  <div className="mt-3 flex items-center space-x-2">
+                  <div className="mt-4 space-y-3">
                     {message.status === 'processing' && (
-                      <>
+                      <div className="flex items-center space-x-2">
                         <div className="w-4 h-4 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
-                        <span className="text-sm text-gray-600">Processing query...</span>
-                      </>
+                        <span className="text-sm text-gray-600">Analyzing your data...</span>
+                      </div>
                     )}
                     {message.status === 'completed' && (
-                      <>
-                        <CheckCircleIcon className="w-4 h-4 text-green-500" />
-                        <span className="text-sm text-green-600">Query completed</span>
-                      </>
+                      <div className="space-y-3">
+                        <div className="flex items-center space-x-2">
+                          <CheckCircleIcon className="w-4 h-4 text-green-500" />
+                          <span className="text-sm text-green-600">✅ Analysis Complete!</span>
+                        </div>
+                        
+                        {/* Dashboard Access Button */}
+                        <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-4">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center space-x-3">
+                              <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center">
+                                <PresentationChartBarIcon className="w-5 h-5 text-white" />
+                              </div>
+                              <div>
+                                <h4 className="text-sm font-semibold text-gray-800">Business Intelligence Dashboard</h4>
+                                <p className="text-xs text-gray-600">Interactive charts, metrics, and AI-powered insights</p>
+                              </div>
+                            </div>
+                            <button
+                              onClick={() => setShowDashboard(true)}
+                              className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-6 py-2 rounded-lg font-medium text-sm hover:from-blue-700 hover:to-indigo-700 transition-all transform hover:scale-105 shadow-lg hover:shadow-xl"
+                            >
+                              View Insights
+                            </button>
+                          </div>
+                        </div>
+                      </div>
                     )}
                     {message.status === 'failed' && (
                       <>
                         <ExclamationTriangleIcon className="w-4 h-4 text-red-500" />
-                        <span className="text-sm text-red-600">Query failed</span>
+                        <span className="text-sm text-red-600">Analysis failed - please try again</span>
                       </>
-                    )}
-                    {message.queryResponse && (
-                      <span className="text-xs text-gray-500 ml-2">
-                        ID: {message.queryResponse.query_id}
-                      </span>
                     )}
                   </div>
                 )}
@@ -361,6 +455,12 @@ const AIAssistant: React.FC = () => {
           </form>
         </div>
       </div>
+      
+      {/* Business Dashboard Modal */}
+      <BusinessDashboardAI 
+        isOpen={showDashboard} 
+        onClose={() => setShowDashboard(false)} 
+      />
     </div>
   );
 };

@@ -46,9 +46,9 @@ class UserRepository:
                 full_name=user.full_name,
                 role=user.role.value,
                 is_active=user.is_active,
-                last_login=user.last_login,
-                created_at=user.created_at,
-                updated_at=user.updated_at
+                last_login=user.last_login.replace(tzinfo=None) if user.last_login else None,
+                created_at=user.created_at.replace(tzinfo=None) if user.created_at else None,
+                updated_at=user.updated_at.replace(tzinfo=None) if user.updated_at else None
             )
             
             self.session.add(db_user)

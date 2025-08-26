@@ -32,13 +32,13 @@ import {
   Filter,
   RefreshCw,
   Users,
-  Mail,
   Calendar,
   Shield,
   AlertCircle
 } from 'lucide-react';
 import { adminService } from '../../services/admin';
 import { format } from 'date-fns';
+import { useAuth } from '../../contexts/AuthContext';
 
 interface User {
   id: string;
@@ -82,6 +82,9 @@ interface EditUserForm {
 }
 
 export const UserManagement: React.FC = () => {
+  const { user } = useAuth();
+  const isSuperAdmin = user?.role === 'super_admin';
+  
   const [users, setUsers] = useState<User[]>([]);
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [loading, setLoading] = useState(true);
@@ -98,8 +101,8 @@ export const UserManagement: React.FC = () => {
     email: '',
     full_name: '',
     password: '',
-    role: 'user',
-    tenant_id: '',
+    role: 'viewer',
+    tenant_id: isSuperAdmin ? '' : (user?.tenant_id || ''),
     is_active: true
   });
 
@@ -148,14 +151,19 @@ export const UserManagement: React.FC = () => {
 
   const handleCreateUser = async () => {
     try {
-      await adminService.createUser(createForm);
+      // For regular admins, ensure tenant_id is set to their own
+      const formData = {
+        ...createForm,
+        tenant_id: isSuperAdmin ? createForm.tenant_id : (user?.tenant_id || '')
+      };
+      await adminService.createUser(formData);
       setShowCreateDialog(false);
       setCreateForm({
         email: '',
         full_name: '',
         password: '',
-        role: 'user',
-        tenant_id: '',
+        role: 'viewer',
+        tenant_id: isSuperAdmin ? '' : (user?.tenant_id || ''),
         is_active: true
       });
       loadUsers();
@@ -206,7 +214,7 @@ export const UserManagement: React.FC = () => {
       case 'super_admin': return 'destructive';
       case 'admin': return 'default';
       case 'analyst': return 'secondary';
-      case 'user': return 'outline';
+      case 'viewer': return 'outline';
       default: return 'outline';
     }
   };
@@ -234,7 +242,20 @@ export const UserManagement: React.FC = () => {
             </p>
           </div>
         </div>
-        <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
+        <Dialog open={showCreateDialog} onOpenChange={(open) => {
+          setShowCreateDialog(open);
+          if (open) {
+            // Reset form when dialog opens
+            setCreateForm({
+              email: '',
+              full_name: '',
+              password: '',
+              role: 'viewer',
+              tenant_id: isSuperAdmin ? '' : (user?.tenant_id || ''),
+              is_active: true
+            });
+          }
+        }}>
           <DialogTrigger asChild>
             <Button className="flex items-center gap-2 shadow-lg">
               <UserPlus className="h-4 w-4" />
@@ -254,17 +275,14 @@ export const UserManagement: React.FC = () => {
             <div className="grid gap-6 py-4">
               <div className="grid grid-cols-4 items-center gap-4">
                 <Label htmlFor="email" className="text-right font-medium">Email</Label>
-                <div className="col-span-3 relative">
-                  <Mail className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
-                  <Input
-                    id="email"
-                    type="email"
-                    className="pl-10"
-                    placeholder="user@company.com"
-                    value={createForm.email}
-                    onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })}
-                  />
-                </div>
+                <Input
+                  id="email"
+                  type="email"
+                  className="col-span-3"
+                  placeholder="user@company.com"
+                  value={createForm.email}
+                  onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })}
+                />
               </div>
               <div className="grid grid-cols-4 items-center gap-4">
                 <Label htmlFor="full_name" className="text-right font-medium">Full Name</Label>
@@ -294,27 +312,29 @@ export const UserManagement: React.FC = () => {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="user">User</SelectItem>
+                    <SelectItem value="viewer">Viewer</SelectItem>
                     <SelectItem value="analyst">Analyst</SelectItem>
                     <SelectItem value="admin">Admin</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
-              <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="tenant" className="text-right font-medium">Organization</Label>
-                <Select value={createForm.tenant_id} onValueChange={(value) => setCreateForm({ ...createForm, tenant_id: value })}>
-                  <SelectTrigger className="col-span-3">
-                    <SelectValue placeholder="Select organization" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {tenants.map((tenant) => (
-                      <SelectItem key={tenant.id} value={tenant.id}>
-                        {tenant.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              {isSuperAdmin && (
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label htmlFor="tenant" className="text-right font-medium">Organization</Label>
+                  <Select value={createForm.tenant_id} onValueChange={(value) => setCreateForm({ ...createForm, tenant_id: value })}>
+                    <SelectTrigger className="col-span-3">
+                      <SelectValue placeholder="Select organization" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {tenants.map((tenant) => (
+                        <SelectItem key={tenant.id} value={tenant.id}>
+                          {tenant.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
               <div className="grid grid-cols-4 items-center gap-4">
                 <Label htmlFor="is_active" className="text-right font-medium">Active</Label>
                 <div className="col-span-3">
@@ -351,19 +371,21 @@ export const UserManagement: React.FC = () => {
                 className="pl-10"
               />
             </div>
-            <Select value={selectedTenant} onValueChange={setSelectedTenant}>
-              <SelectTrigger className="w-[200px]">
-                <SelectValue placeholder="All organizations" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="">All organizations</SelectItem>
-                {tenants.map((tenant) => (
-                  <SelectItem key={tenant.id} value={tenant.id}>
-                    {tenant.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {isSuperAdmin && (
+              <Select value={selectedTenant} onValueChange={setSelectedTenant}>
+                <SelectTrigger className="w-[200px]">
+                  <SelectValue placeholder="All organizations" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">All organizations</SelectItem>
+                  {tenants.map((tenant) => (
+                    <SelectItem key={tenant.id} value={tenant.id}>
+                      {tenant.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
             <Select value={isActiveFilter} onValueChange={setIsActiveFilter}>
               <SelectTrigger className="w-[150px]">
                 <SelectValue placeholder="All users" />
@@ -510,16 +532,13 @@ export const UserManagement: React.FC = () => {
           <div className="grid gap-6 py-4">
             <div className="grid grid-cols-4 items-center gap-4">
               <Label htmlFor="edit_email" className="text-right font-medium">Email</Label>
-              <div className="col-span-3 relative">
-                <Mail className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
-                <Input
-                  id="edit_email"
-                  type="email"
-                  className="pl-10"
-                  value={editForm.email || ''}
-                  onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
-                />
-              </div>
+              <Input
+                id="edit_email"
+                type="email"
+                className="col-span-3"
+                value={editForm.email || ''}
+                onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+              />
             </div>
             <div className="grid grid-cols-4 items-center gap-4">
               <Label htmlFor="edit_full_name" className="text-right font-medium">Full Name</Label>

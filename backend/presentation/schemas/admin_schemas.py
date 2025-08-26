@@ -73,7 +73,7 @@ class AdminTenantInfo(BaseModel):
 class AdminUserResponse(AdminUserBase):
     """User response schema for admin."""
     id: UUID
-    tenant_id: UUID
+    tenant_id: Optional[UUID] = None  # Optional for super_admin
     tenant: Optional[AdminTenantInfo] = None
     last_login: Optional[datetime] = None
     created_at: datetime
@@ -163,9 +163,11 @@ class AdminQueryResponse(BaseModel):
     tenant: Optional[AdminTenantInfo] = None
     user: Optional[AdminUserInfo] = None
     connection_id: Optional[UUID] = None
-    query_text: str
+    question: str  # Maps to QueryModel.question
+    query_text: Optional[str] = None  # Maps to QueryModel.query_text (can be None)
+    generated_sql: Optional[str] = None  # Maps to QueryModel.generated_sql
     status: str
-    execution_time: Optional[float] = None
+    execution_time_ms: Optional[float] = None  # Maps to QueryModel.execution_time_ms
     error_message: Optional[str] = None
     created_at: datetime
     updated_at: datetime

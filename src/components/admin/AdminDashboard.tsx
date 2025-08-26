@@ -158,16 +158,18 @@ export const AdminDashboard: React.FC = () => {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-5 bg-white/80 backdrop-blur-xl rounded-xl shadow-lg border border-white/20 p-1">
+          <TabsList className={`grid w-full ${isSuperAdmin ? 'grid-cols-5' : 'grid-cols-4'} bg-white/80 backdrop-blur-xl rounded-xl shadow-lg border border-white/20 p-1`}>
             <TabsTrigger value="overview" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-500 data-[state=active]:to-purple-600 data-[state=active]:text-white data-[state=active]:shadow-lg transition-all duration-300">
               Overview
             </TabsTrigger>
             <TabsTrigger value="users" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-500 data-[state=active]:to-purple-600 data-[state=active]:text-white data-[state=active]:shadow-lg transition-all duration-300">
               Users
             </TabsTrigger>
-            <TabsTrigger value="tenants" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-500 data-[state=active]:to-purple-600 data-[state=active]:text-white data-[state=active]:shadow-lg transition-all duration-300">
-              Tenants
-            </TabsTrigger>
+            {isSuperAdmin && (
+              <TabsTrigger value="tenants" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-500 data-[state=active]:to-purple-600 data-[state=active]:text-white data-[state=active]:shadow-lg transition-all duration-300">
+                Organizations
+              </TabsTrigger>
+            )}
             <TabsTrigger value="connections" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-500 data-[state=active]:to-purple-600 data-[state=active]:text-white data-[state=active]:shadow-lg transition-all duration-300">
               Connections
             </TabsTrigger>
@@ -177,6 +179,40 @@ export const AdminDashboard: React.FC = () => {
           </TabsList>
 
           <TabsContent value="overview" className="space-y-8">
+            {/* Tenant ID Card for Regular Admins */}
+            {!isSuperAdmin && user?.tenant_id && (
+              <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200 shadow-lg">
+                <CardContent className="pt-6">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 bg-gradient-to-r from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center">
+                        <Building2 className="h-6 w-6 text-white" />
+                      </div>
+                      <div>
+                        <h3 className="text-lg font-semibold text-gray-900">Your Organization ID</h3>
+                        <p className="text-sm text-gray-600">Share this ID with team members to allow them to register</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="px-4 py-2 bg-white rounded-lg border border-gray-200">
+                        <code className="font-mono text-sm text-gray-700">{user.tenant_id}</code>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          navigator.clipboard.writeText(user.tenant_id || '');
+                          alert('Tenant ID copied to clipboard!');
+                        }}
+                      >
+                        Copy ID
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+            
             {/* Enhanced Stats Grid */}
             {stats && (
               <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
@@ -229,7 +265,7 @@ export const AdminDashboard: React.FC = () => {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="grid gap-4 md:grid-cols-2">
+                  <div className={`grid gap-4 ${isSuperAdmin ? 'md:grid-cols-2' : ''}`}>
                     <Button 
                       onClick={() => setActiveTab('users')} 
                       variant="outline" 
@@ -244,19 +280,21 @@ export const AdminDashboard: React.FC = () => {
                       </div>
                     </Button>
                     
-                    <Button 
-                      onClick={() => setActiveTab('tenants')} 
-                      variant="outline" 
-                      className="flex items-center gap-3 p-6 h-auto bg-gradient-to-r from-green-50 to-emerald-50 border-green-200 hover:from-green-100 hover:to-emerald-100 hover:border-green-300 transition-all duration-300 group"
-                    >
-                      <div className="w-10 h-10 bg-gradient-to-r from-green-500 to-green-600 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
-                        <Plus className="h-5 w-5 text-white" />
-                      </div>
-                      <div className="text-left">
-                        <p className="font-semibold text-gray-900">Create Organization</p>
-                        <p className="text-sm text-gray-600">Add new tenant</p>
-                      </div>
-                    </Button>
+                    {isSuperAdmin && (
+                      <Button 
+                        onClick={() => setActiveTab('tenants')} 
+                        variant="outline" 
+                        className="flex items-center gap-3 p-6 h-auto bg-gradient-to-r from-green-50 to-emerald-50 border-green-200 hover:from-green-100 hover:to-emerald-100 hover:border-green-300 transition-all duration-300 group"
+                      >
+                        <div className="w-10 h-10 bg-gradient-to-r from-green-500 to-green-600 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
+                          <Plus className="h-5 w-5 text-white" />
+                        </div>
+                        <div className="text-left">
+                          <p className="font-semibold text-gray-900">Create Organization</p>
+                          <p className="text-sm text-gray-600">Add new tenant</p>
+                        </div>
+                      </Button>
+                    )}
                     
                     <Button 
                       onClick={() => setActiveTab('connections')} 

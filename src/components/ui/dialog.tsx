@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import ReactDOM from 'react-dom';
 import { X } from 'lucide-react';
 
 interface DialogContextType {
@@ -30,17 +31,6 @@ export const Dialog: React.FC<DialogProps> = ({ open, onOpenChange, children }) 
   return (
     <DialogContext.Provider value={{ open, setOpen: onOpenChange }}>
       {children}
-      {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div 
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm animate-in fade-in-0 duration-300" 
-            onClick={() => onOpenChange(false)}
-          />
-          <div className="relative bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl max-w-lg w-full mx-4 max-h-[90vh] overflow-y-auto border border-white/20 animate-in fade-in-0 zoom-in-95 duration-300">
-            {children}
-          </div>
-        </div>
-      )}
     </DialogContext.Provider>
   );
 };
@@ -86,17 +76,27 @@ export const DialogContent: React.FC<DialogContentProps> = ({ children, classNam
   
   if (!open) return null;
 
-  return (
-    <div className={`p-6 ${className}`}>
-      <button
+  const dialogContent = (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div 
+        className="fixed inset-0 bg-black/60 backdrop-blur-sm animate-in fade-in-0 duration-300" 
         onClick={() => setOpen(false)}
-        className="absolute right-4 top-4 rounded-lg p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-all duration-200"
-      >
-        <X className="h-4 w-4" />
-      </button>
-      {children}
+      />
+      <div className={`relative bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col border border-white/20 animate-in fade-in-0 zoom-in-95 duration-300 ${className}`}>
+        <div className="relative flex-1 overflow-y-auto p-6">
+          <button
+            onClick={() => setOpen(false)}
+            className="absolute right-4 top-4 rounded-lg p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-all duration-200 z-10"
+          >
+            <X className="h-4 w-4" />
+          </button>
+          {children}
+        </div>
+      </div>
     </div>
   );
+
+  return ReactDOM.createPortal(dialogContent, document.body);
 };
 
 export const DialogHeader: React.FC<DialogContentProps> = ({ children, className = '' }) => (

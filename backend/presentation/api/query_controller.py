@@ -16,6 +16,7 @@ from presentation.api.auth_controller import get_current_user
 from shared.constants import UserRole, QueryStatus
 from typing import List
 from uuid import UUID
+from datetime import datetime
 import structlog
 
 logger = structlog.get_logger()
@@ -33,18 +34,32 @@ async def get_query_service(db: AsyncSession = Depends(get_internal_db)) -> Quer
 @query_router.post("/ask", response_model=QueryResponse)
 async def ask_question(
     request: QueryRequest,
-    current_user: dict = Depends(get_current_user),
-    query_service: QueryService = Depends(get_query_service)
+    current_user = Depends(get_current_user),
+    query_service: QueryService = Depends(get_query_service),
+    db: AsyncSession = Depends(get_internal_db)
 ):
     """Submit a natural language question for analysis."""
     try:
-        user_id = UUID(current_user["user_id"])
-        tenant_id = UUID(current_user["tenant_id"])
+        user_id = current_user.user_id
+        tenant_id = current_user.tenant_id
+        
+        # If no connection_id provided, use the first available connection
+        connection_id = request.connection_id
+        if not connection_id:
+            from infrastructure.repositories.connection_repository import ConnectionRepository
+            conn_repo = ConnectionRepository(db)
+            connections = await conn_repo.get_active_connections(tenant_id)
+            if not connections:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="No database connections available. Please create a connection first."
+                )
+            connection_id = connections[0].id
         
         query_id = await query_service.process_question(
             tenant_id=tenant_id,
             user_id=user_id,
-            connection_id=request.connection_id,
+            connection_id=connection_id,
             question=request.question
         )
         
@@ -58,7 +73,7 @@ async def ask_question(
         
     except Exception as e:
         logger.error("Query submission failed", 
-                    user_id=current_user.get("user_id"), 
+                    user_id=current_user.user_id, 
                     error=str(e))
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -69,15 +84,16 @@ async def ask_question(
 @query_router.get("/{query_id}", response_model=QueryResultResponse)
 async def get_query_result(
     query_id: UUID,
-    current_user: dict = Depends(get_current_user),
-    query_service: QueryService = Depends(get_query_service)
+    current_user = Depends(get_current_user),
+    query_service: QueryService = Depends(get_query_service),
+    db: AsyncSession = Depends(get_internal_db)
 ):
     """Get query result by ID."""
     try:
-        user_id = UUID(current_user["user_id"])
+        user_id = current_user.user_id
         
         # Get query from database first to check ownership
-        query_repo = QueryRepository(None)  # Would inject session
+        query_repo = QueryRepository(db)
         query_data = await query_repo.get_by_id(query_id)
         
         if not query_data:
@@ -140,18 +156,61 @@ async def get_query_result(
         )
 
 
+@query_router.delete("/{query_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_query(
+    query_id: UUID,
+    current_user = Depends(get_current_user),
+    db: AsyncSession = Depends(get_internal_db)
+):
+    """Delete a query by ID."""
+    try:
+        user_id = current_user.user_id
+        
+        # Get query from database first to check ownership
+        query_repo = QueryRepository(db)
+        query_data = await query_repo.get_by_id(query_id)
+        
+        if not query_data:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Query not found"
+            )
+        
+        if query_data.user_id != user_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied"
+            )
+        
+        # Delete the query
+        await query_repo.delete(query_id)
+        await db.commit()
+        
+        return None
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("Delete query failed", query_id=query_id, error=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to delete query"
+        )
+
+
 @query_router.get("/", response_model=QueryHistoryResponse)
 async def get_query_history(
-    current_user: dict = Depends(get_current_user),
+    current_user = Depends(get_current_user),
     query_service: QueryService = Depends(get_query_service),
     page: int = FastAPIQuery(1, ge=1),
     per_page: int = FastAPIQuery(50, ge=1, le=100)
 ):
     """Get user's query history with pagination."""
     try:
-        user_id = UUID(current_user["user_id"])
+        user_id = current_user.user_id
+        tenant_id = current_user.tenant_id
         
-        queries = await query_service.get_user_queries(user_id, limit=per_page)
+        queries = await query_service.get_user_queries(user_id, tenant_id, limit=per_page)
         
         query_responses = [
             QueryResponse(
@@ -172,7 +231,7 @@ async def get_query_history(
         
     except Exception as e:
         logger.error("Get query history failed", 
-                    user_id=current_user.get("user_id"), 
+                    user_id=current_user.user_id, 
                     error=str(e))
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -183,13 +242,13 @@ async def get_query_history(
 @query_router.post("/{query_id}/export")
 async def export_query_result(
     query_id: UUID,
-    current_user: dict = Depends(get_current_user),
+    current_user = Depends(get_current_user),
     query_service: QueryService = Depends(get_query_service),
     format: str = FastAPIQuery("csv", regex="^(csv|xlsx)$")
 ):
     """Export query result to file."""
     try:
-        user_id = UUID(current_user["user_id"])
+        user_id = current_user.user_id
         
         # Check query ownership (same as get_query_result)
         query_repo = QueryRepository(None)
@@ -228,7 +287,7 @@ async def export_query_result(
 @query_router.post("/{query_id}/visualize")
 async def create_visualization(
     query_id: UUID,
-    current_user: dict = Depends(get_current_user),
+    current_user = Depends(get_current_user),
     query_service: QueryService = Depends(get_query_service),
     chart_type: str = None,
     x_column: str = None,
@@ -237,7 +296,7 @@ async def create_visualization(
 ):
     """Create a visualization from query results."""
     try:
-        user_id = UUID(current_user["user_id"])
+        user_id = current_user.user_id
         
         # Validate chart type
         chart_type_enum = None
@@ -272,7 +331,7 @@ async def create_visualization(
 @query_router.post("/dashboard")
 async def create_dashboard(
     query_ids: List[UUID],
-    current_user: dict = Depends(get_current_user),
+    current_user = Depends(get_current_user),
     query_service: QueryService = Depends(get_query_service)
 ):
     """Create a multi-chart dashboard from multiple queries."""

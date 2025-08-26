@@ -2,7 +2,7 @@ import api from './api';
 
 export interface DatabaseConnection {
   id: string;
-  tenant_id: string;
+  tenant_id: string | null;
   name: string;
   database_type: 'postgresql' | 'mysql' | 'sqlite' | 'mssql' | 'oracle';
   host: string;
@@ -10,9 +10,10 @@ export interface DatabaseConnection {
   database_name: string;
   username: string;
   is_active: boolean;
+  status: string;
+  last_scan_at: string | null;
   created_at: string;
   updated_at: string;
-  last_connected_at?: string;
 }
 
 export interface CreateConnectionRequest {
@@ -72,13 +73,26 @@ export class ConnectionService {
     return response.data;
   }
 
+  async testExistingConnection(connectionId: string): Promise<TestConnectionResponse> {
+    const response = await api.post(`/connections/${connectionId}/test`);
+    return response.data;
+  }
+
   async toggleConnectionStatus(connectionId: string, isActive: boolean): Promise<DatabaseConnection> {
-    const response = await api.patch(`/connections/${connectionId}/status`, { is_active: isActive });
+    if (!connectionId || connectionId === 'undefined') {
+      throw new Error('Invalid connection ID provided');
+    }
+    const response = await api.patch(`/connections/${connectionId}/status`);
     return response.data;
   }
 
   async getConnectionSchemas(connectionId: string): Promise<any> {
-    const response = await api.get(`/connections/${connectionId}/schemas`);
+    const response = await api.get(`/connections/${connectionId}/schema`);
+    return response.data;
+  }
+
+  async getTableSampleData(connectionId: string, schemaName: string, tableName: string, limit: number = 5): Promise<any> {
+    const response = await api.get(`/connections/${connectionId}/tables/${schemaName}/${tableName}/sample?limit=${limit}`);
     return response.data;
   }
 }

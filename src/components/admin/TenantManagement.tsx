@@ -318,6 +318,7 @@ export const TenantManagement: React.FC = () => {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="font-semibold">ID</TableHead>
                   <TableHead className="font-semibold">Organization</TableHead>
                   <TableHead className="font-semibold">Plan</TableHead>
                   <TableHead className="font-semibold">Status</TableHead>
@@ -329,6 +330,11 @@ export const TenantManagement: React.FC = () => {
               <TableBody>
                 {tenants.map((tenant) => (
                   <TableRow key={tenant.id} className="hover:bg-green-50/50">
+                    <TableCell>
+                      <div className="font-mono text-xs text-gray-600">
+                        {tenant.id}
+                      </div>
+                    </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 bg-gradient-to-r from-green-500 to-emerald-600 rounded-full flex items-center justify-center text-white font-semibold text-sm">

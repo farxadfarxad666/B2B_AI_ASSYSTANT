@@ -2,7 +2,7 @@ import api from './api';
 
 export interface User {
   id: string;
-  tenant_id: string;
+  tenant_id: string | null;  // null for super_admin
   email: string;
   full_name?: string;
   role: string;
@@ -19,7 +19,7 @@ export interface LoginResponse {
   refresh_token: string;
   token_type: string;
   user_id: string;
-  tenant_id: string;
+  tenant_id: string | null;  // null for super_admin
   email: string;
   full_name?: string;
   role: string;

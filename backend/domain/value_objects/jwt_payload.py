@@ -10,7 +10,7 @@ class JWTPayload:
     def __init__(
         self,
         user_id: UUID,
-        tenant_id: UUID,
+        tenant_id: Optional[UUID],  # Optional for super_admin
         email: str,
         role: str,
         jti: Optional[str] = None,
@@ -19,7 +19,7 @@ class JWTPayload:
         token_type: str = "access"
     ):
         self.user_id = user_id
-        self.tenant_id = tenant_id
+        self.tenant_id = tenant_id  # Can be None for super_admin
         self.email = email
         self.role = role
         self.jti = jti or str(uuid.uuid4())
@@ -31,7 +31,7 @@ class JWTPayload:
         """Convert to dictionary for JWT encoding."""
         return {
             "user_id": str(self.user_id),
-            "tenant_id": str(self.tenant_id),
+            "tenant_id": str(self.tenant_id) if self.tenant_id else None,
             "email": self.email,
             "role": self.role,
             "jti": self.jti,
@@ -45,7 +45,7 @@ class JWTPayload:
         """Create from dictionary (JWT decode result)."""
         return cls(
             user_id=UUID(data["user_id"]),
-            tenant_id=UUID(data["tenant_id"]),
+            tenant_id=UUID(data["tenant_id"]) if data.get("tenant_id") else None,
             email=data["email"],
             role=data["role"],
             jti=data.get("jti"),

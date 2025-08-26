@@ -76,6 +76,11 @@ class JWTService:
                 logger.warning("Access token expired", user_id=payload.user_id, jti=payload.jti)
                 return None
             
+            # Check if token is blacklisted
+            if await self.redis_token_repository.is_token_revoked(payload.jti):
+                logger.warning("Access token is blacklisted", user_id=payload.user_id, jti=payload.jti)
+                return None
+            
             return payload
             
         except JWTError as e:
@@ -129,7 +134,7 @@ class JWTService:
             
             # Create new tokens
             new_access_token = self.create_access_token(payload)
-            new_refresh_token, _ = await self.create_refresh_token(payload)
+            new_refresh_token = await self.create_refresh_token(payload)
             
             logger.info("Tokens refreshed", user_id=payload.user_id, old_jti=payload.jti)
             return new_access_token, new_refresh_token

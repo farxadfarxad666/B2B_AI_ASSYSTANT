@@ -34,6 +34,7 @@ class QueryModel(Base):
     cached = Column(Boolean, default=False)
     
     created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
     completed_at = Column(DateTime, nullable=True)
     
     tenant = relationship("TenantModel")

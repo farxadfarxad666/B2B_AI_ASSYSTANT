@@ -62,9 +62,13 @@ class ConnectionRequest(BaseModel):
 
 class ConnectionResponse(BaseModel):
     id: UUID
-    tenant_id: UUID
+    tenant_id: Optional[UUID]
     name: str
     database_type: str
+    host: str
+    port: int
+    database_name: str
+    username: str
     is_active: bool
     status: str
     last_scan_at: Optional[datetime]
@@ -75,3 +79,5 @@ class ConnectionResponse(BaseModel):
 class TestConnectionResponse(BaseModel):
     success: bool
     message: str
+    connection_time_ms: Optional[int] = None
+    database_info: Optional[dict] = None

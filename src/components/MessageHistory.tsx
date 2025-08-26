@@ -1,66 +1,183 @@
-import React, { useState } from 'react';
-import { Calendar, Search, Filter, MessageSquare, BarChart3, FileText, Clock } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Calendar, Search, Filter, MessageSquare, BarChart3, FileText, Clock, Trash2, X, AlertTriangle, Eye, Code, Database, Activity, CheckCircle, XCircle, Zap, RefreshCw, ArrowRight } from 'lucide-react';
+import api from '../services/api';
 
 interface HistoryMessage {
   id: string;
-  query: string;
-  summary: string;
-  timestamp: Date;
-  type: 'analysis' | 'report' | 'query';
-  insights: number;
+  question: string;
+  status: string;
+  created_at: string;
+  generated_sql?: string;
+  row_count?: number;
+  execution_time_ms?: number;
+  error_message?: string;
+  completed_at?: string;
 }
 
 const MessageHistory = () => {
+  const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedFilter, setSelectedFilter] = useState('all');
+  const [historyMessages, setHistoryMessages] = useState<HistoryMessage[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [viewModalOpen, setViewModalOpen] = useState(false);
+  const [selectedMessage, setSelectedMessage] = useState<HistoryMessage | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [isRegenerating, setIsRegenerating] = useState<string | null>(null);
 
-  const historyMessages: HistoryMessage[] = [
-    {
-      id: '1',
-      query: 'Show me our Q4 revenue breakdown by product category',
-      summary: 'Generated detailed revenue analysis showing 23% growth in premium products, with mobile accessories leading at $1.2M',
-      timestamp: new Date(2024, 11, 15, 14, 30),
-      type: 'analysis',
-      insights: 5
-    },
-    {
-      id: '2',
-      query: 'What\'s our customer retention rate this month?',
-      summary: 'Customer retention analysis revealed 84.2% retention rate, 3% improvement from last month',
-      timestamp: new Date(2024, 11, 15, 11, 15),
-      type: 'report',
-      insights: 3
-    },
-    {
-      id: '3',
-      query: 'Analyze our top performing sales channels',
-      summary: 'Sales channel analysis: Online (45%), Retail (32%), B2B partnerships (23%). Online showing strongest growth',
-      timestamp: new Date(2024, 11, 14, 16, 45),
-      type: 'analysis',
-      insights: 4
-    },
-    {
-      id: '4',
-      query: 'Generate monthly performance dashboard',
-      summary: 'Comprehensive dashboard created covering revenue, customers, conversion rates, and key performance indicators',
-      timestamp: new Date(2024, 11, 14, 9, 20),
-      type: 'report',
-      insights: 8
-    },
-    {
-      id: '5',
-      query: 'Customer acquisition costs by marketing channel',
-      summary: 'CAC analysis: Social media ($45), Google Ads ($62), Email marketing ($23), Content marketing ($31)',
-      timestamp: new Date(2024, 11, 13, 13, 10),
-      type: 'query',
-      insights: 2
+  useEffect(() => {
+    fetchQueryHistory();
+  }, []);
+
+  const fetchQueryHistory = async () => {
+    try {
+      const response = await api.get('/queries');
+      setHistoryMessages(response.data.queries || []);
+    } catch (error) {
+      console.error('Failed to fetch query history:', error);
+      setError('Failed to load query history');
+    } finally {
+      setLoading(false);
     }
-  ];
+  };
+
+  const handleDelete = async () => {
+    if (!selectedMessage) return;
+    
+    setIsDeleting(true);
+    try {
+      await api.delete(`/queries/${selectedMessage.id}`);
+      setDeleteModalOpen(false);
+      setSelectedMessage(null);
+      await fetchQueryHistory();
+    } catch (error) {
+      console.error('Failed to delete query:', error);
+      alert('Failed to delete query. Please try again.');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const openDeleteModal = (message: HistoryMessage) => {
+    setSelectedMessage(message);
+    setDeleteModalOpen(true);
+  };
+
+  const openViewModal = async (message: HistoryMessage) => {
+    try {
+      const response = await api.get(`/queries/${message.id}`);
+      setSelectedMessage(response.data);
+      setViewModalOpen(true);
+    } catch (error) {
+      console.error('Failed to fetch query details:', error);
+    }
+  };
+
+  const handleRegenerate = async (message: HistoryMessage) => {
+    try {
+      // Fetch the full query details including conversation history
+      const response = await api.get(`/queries/${message.id}`);
+      const queryDetails = response.data;
+      
+      // Build conversation history from the query
+      const conversationHistory = [
+        {
+          id: '1',
+          type: 'user',
+          content: message.question,
+          timestamp: new Date(message.created_at),
+          status: 'sent'
+        }
+      ];
+      
+      // Add the assistant's response based on status
+      if (message.status === 'completed') {
+        conversationHistory.push({
+          id: '2',
+          type: 'assistant',
+          content: formatQueryResponseForChat(queryDetails),
+          timestamp: queryDetails.completed_at ? new Date(queryDetails.completed_at) : new Date(message.created_at),
+          status: 'completed',
+          queryId: message.id,
+          queryResponse: queryDetails
+        });
+      } else if (message.status === 'failed') {
+        conversationHistory.push({
+          id: '2',
+          type: 'assistant',
+          content: formatQueryResponseForChat(queryDetails),
+          timestamp: new Date(message.created_at),
+          status: 'failed',
+          queryId: message.id,
+          queryResponse: queryDetails
+        });
+      } else if (message.status === 'pending') {
+        conversationHistory.push({
+          id: '2',
+          type: 'assistant',
+          content: `I'm still working on analyzing your request. Let me continue processing this query for you...`,
+          timestamp: new Date(message.created_at),
+          status: 'processing',
+          queryId: message.id,
+          queryResponse: queryDetails
+        });
+      }
+      
+      // Store the complete conversation context
+      sessionStorage.setItem('continueConversation', JSON.stringify({
+        queryId: message.id,
+        messages: conversationHistory,
+        queryDetails: queryDetails
+      }));
+      
+      // Navigate to AI Assistant page
+      navigate('/assistant');
+    } catch (error) {
+      console.error('Failed to load conversation history:', error);
+      // Fallback to basic regenerate
+      sessionStorage.setItem('regenerateQuery', JSON.stringify({
+        id: message.id,
+        question: message.question,
+        status: message.status,
+        previousSql: message.generated_sql,
+        errorMessage: message.error_message
+      }));
+      navigate('/assistant');
+    }
+  };
+
+  const formatQueryResponseForChat = (queryResponse: any): string => {
+    const { status, row_count, error_message, question } = queryResponse;
+    
+    if (status === 'failed') {
+      return `I apologize, but I ran into some trouble analyzing your data. 😔\n\nThe issue seems to be: ${error_message || 'Unknown error'}\n\nLet me try a different approach, or you can rephrase your question to help me understand better. I'm here to help! 💪`;
+    }
+    
+    if (status === 'completed') {
+      // Generate human-friendly responses based on the question context
+      const questionLower = (question || '').toLowerCase();
+      const rowText = row_count === 1 ? 'record' : 'records';
+      
+      if (questionLower.includes('sales') || questionLower.includes('revenue')) {
+        return `Fantastic! 📊 I've successfully analyzed your sales data and found some interesting insights!\n\nI discovered ${row_count || 0} ${rowText} that match your criteria. The data shows valuable patterns in your sales performance that could help drive your business decisions.\n\n🚀 Ready to dive deeper? I can help you create interactive dashboards, identify trends, or explore specific metrics that matter most to your business!`;
+      } else if (questionLower.includes('customer') || questionLower.includes('client')) {
+        return `Excellent! 👥 I've completed the customer data analysis successfully!\n\nFound ${row_count || 0} customer ${rowText} with valuable insights about your customer base. This data reveals important patterns in customer behavior, preferences, and engagement that can help you build stronger relationships.\n\n💡 Want to explore further? I can help you segment customers, analyze their journey, or create personalized strategies based on these insights!`;
+      } else if (questionLower.includes('product') || questionLower.includes('inventory')) {
+        return `Perfect! 📦 Your product analysis is complete and the results are impressive!\n\nI analyzed ${row_count || 0} product ${rowText} and uncovered key insights about your inventory performance, popular items, and market trends. This information can help optimize your product strategy and inventory management.\n\n🎯 Let's take this further! I can help you identify top performers, seasonal trends, or create product recommendations based on this data.`;
+      } else {
+        return `Amazing! ✅ I've successfully processed your request and the analysis is complete!\n\nI found ${row_count || 0} relevant ${rowText} that provide valuable insights into your data. The analysis reveals important patterns and trends that can support your business decisions.\n\n🔍 Ready for more insights? I can help you visualize this data, explore specific aspects, or answer follow-up questions to get even deeper insights!`;
+      }
+    }
+    
+    return `Processing your question...`;
+  };
 
   const filteredMessages = historyMessages.filter(message => {
-    const matchesSearch = message.query.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         message.summary.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesFilter = selectedFilter === 'all' || message.type === selectedFilter;
+    const matchesSearch = message.question.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesFilter = selectedFilter === 'all' || selectedFilter === 'query';
     return matchesSearch && matchesFilter;
   });
 
@@ -129,40 +246,65 @@ const MessageHistory = () => {
           <div key={message.id} className="bg-white/80 backdrop-blur-sm rounded-xl p-6 shadow-lg border border-gray-200 hover:shadow-xl transition-all duration-300">
             <div className="flex items-start justify-between mb-4">
               <div className="flex items-center space-x-3">
-                <div className={`w-8 h-8 rounded-lg ${getTypeColor(message.type)} flex items-center justify-center`}>
-                  {getTypeIcon(message.type)}
+                <div className={`w-8 h-8 rounded-lg ${getTypeColor('query')} flex items-center justify-center`}>
+                  {getTypeIcon('query')}
                 </div>
                 <div>
-                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${getTypeColor(message.type)}`}>
-                    {message.type.charAt(0).toUpperCase() + message.type.slice(1)}
+                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${getTypeColor('query')}`}>
+                    Query
                   </span>
                 </div>
               </div>
               <div className="flex items-center space-x-4 text-sm text-gray-500">
                 <div className="flex items-center space-x-1">
                   <BarChart3 className="w-4 h-4" />
-                  <span>{message.insights} insights</span>
+                  <span>{message.status}</span>
                 </div>
                 <div className="flex items-center space-x-1">
                   <Clock className="w-4 h-4" />
-                  <span>{message.timestamp.toLocaleDateString()}</span>
+                  <span>{new Date(message.created_at).toLocaleDateString()}</span>
                 </div>
               </div>
             </div>
             
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">{message.query}</h3>
-            <p className="text-gray-600 mb-4">{message.summary}</p>
+            <h3 className="text-lg font-semibold text-gray-900 mb-2">{message.question}</h3>
+            <p className="text-gray-600 mb-4">Status: {message.status}</p>
             
             <div className="flex items-center justify-between pt-4 border-t border-gray-200">
               <span className="text-sm text-gray-500">
-                {message.timestamp.toLocaleString()}
+                {new Date(message.created_at).toLocaleString()}
               </span>
               <div className="flex space-x-2">
-                <button className="px-4 py-2 text-sm text-blue-600 hover:bg-blue-50 rounded-lg transition-colors duration-200">
-                  View Details
+                <button 
+                  onClick={() => openViewModal(message)}
+                  className="px-4 py-2 text-sm text-blue-600 hover:bg-blue-50 rounded-lg transition-colors duration-200 flex items-center space-x-1"
+                >
+                  <Eye className="w-4 h-4" />
+                  <span>View Details</span>
                 </button>
-                <button className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-50 rounded-lg transition-colors duration-200">
-                  Regenerate
+                <button 
+                  onClick={() => handleRegenerate(message)}
+                  className="px-4 py-2 text-sm text-purple-600 hover:bg-purple-50 rounded-lg transition-colors duration-200 flex items-center space-x-1 group"
+                  title={message.status === 'failed' ? 'Fix and retry this query' : 'Continue this conversation'}
+                >
+                  {message.status === 'failed' ? (
+                    <>
+                      <RefreshCw className="w-4 h-4 group-hover:animate-spin" />
+                      <span>Fix & Retry</span>
+                    </>
+                  ) : (
+                    <>
+                      <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+                      <span>Continue</span>
+                    </>
+                  )}
+                </button>
+                <button 
+                  onClick={() => openDeleteModal(message)}
+                  className="px-4 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg transition-colors duration-200 flex items-center space-x-1"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>Delete</span>
                 </button>
               </div>
             </div>
@@ -175,6 +317,269 @@ const MessageHistory = () => {
           <MessageSquare className="w-12 h-12 text-gray-400 mx-auto mb-4" />
           <h3 className="text-xl font-semibold text-gray-600 mb-2">No messages found</h3>
           <p className="text-gray-500">Try adjusting your search terms or filters</p>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fadeIn">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setDeleteModalOpen(false)} />
+          <div className="relative bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl max-w-md w-full transform transition-all animate-slideUp">
+            <div className="relative overflow-hidden rounded-2xl">
+              {/* Gradient Header */}
+              <div className="bg-gradient-to-br from-red-500 via-red-600 to-pink-600 p-6 text-white">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center space-x-3">
+                    <div className="w-12 h-12 bg-white/20 backdrop-blur-xl rounded-xl flex items-center justify-center">
+                      <AlertTriangle className="w-6 h-6" />
+                    </div>
+                    <h3 className="text-xl font-bold">Delete Query</h3>
+                  </div>
+                  <button
+                    onClick={() => setDeleteModalOpen(false)}
+                    className="w-8 h-8 bg-white/20 hover:bg-white/30 rounded-lg flex items-center justify-center transition-colors"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+                <p className="text-white/90 text-sm">This action cannot be undone</p>
+              </div>
+
+              {/* Content */}
+              <div className="p-6">
+                <div className="mb-6">
+                  <p className="text-gray-700 mb-4">Are you sure you want to delete this query?</p>
+                  {selectedMessage && (
+                    <div className="bg-gray-50 rounded-xl p-4 border border-gray-200">
+                      <p className="font-medium text-gray-900 mb-2">{selectedMessage.question}</p>
+                      <div className="flex items-center space-x-4 text-sm text-gray-500">
+                        <span className="flex items-center space-x-1">
+                          <Calendar className="w-4 h-4" />
+                          <span>{new Date(selectedMessage.created_at).toLocaleDateString()}</span>
+                        </span>
+                        <span className="flex items-center space-x-1">
+                          <Clock className="w-4 h-4" />
+                          <span>{new Date(selectedMessage.created_at).toLocaleTimeString()}</span>
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Actions */}
+                <div className="flex space-x-3">
+                  <button
+                    onClick={() => setDeleteModalOpen(false)}
+                    className="flex-1 px-4 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium rounded-xl transition-all duration-200"
+                    disabled={isDeleting}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleDelete}
+                    disabled={isDeleting}
+                    className="flex-1 px-4 py-3 bg-gradient-to-r from-red-500 to-pink-600 hover:from-red-600 hover:to-pink-700 text-white font-medium rounded-xl transition-all duration-200 flex items-center justify-center space-x-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {isDeleting ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                        <span>Deleting...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Trash2 className="w-4 h-4" />
+                        <span>Delete Query</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* View Details Modal */}
+      {viewModalOpen && selectedMessage && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fadeIn">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setViewModalOpen(false)} />
+          <div className="relative bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden transform transition-all animate-slideUp">
+            {/* Header */}
+            <div className="bg-gradient-to-br from-blue-500 via-blue-600 to-purple-600 p-6 text-white">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-3">
+                  <div className="w-12 h-12 bg-white/20 backdrop-blur-xl rounded-xl flex items-center justify-center">
+                    <Eye className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-bold">Query Details</h3>
+                    <p className="text-white/80 text-sm mt-1">Complete information about your query</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setViewModalOpen(false)}
+                  className="w-10 h-10 bg-white/20 hover:bg-white/30 rounded-xl flex items-center justify-center transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Content */}
+            <div className="overflow-y-auto max-h-[calc(90vh-120px)]">
+              <div className="p-6 space-y-6">
+                {/* Query Question */}
+                <div className="bg-gradient-to-r from-blue-50 to-purple-50 rounded-xl p-5 border border-blue-200">
+                  <div className="flex items-center space-x-2 mb-3">
+                    <MessageSquare className="w-5 h-5 text-blue-600" />
+                    <h4 className="font-semibold text-gray-900">Query Question</h4>
+                  </div>
+                  <p className="text-gray-700 text-lg">{selectedMessage.question}</p>
+                </div>
+
+                {/* Status and Metrics */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="bg-white rounded-xl p-4 border border-gray-200 shadow-sm">
+                    <div className="flex items-center space-x-3">
+                      <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
+                        selectedMessage.status === 'completed' 
+                          ? 'bg-green-100 text-green-600' 
+                          : selectedMessage.status === 'failed'
+                          ? 'bg-red-100 text-red-600'
+                          : 'bg-yellow-100 text-yellow-600'
+                      }`}>
+                        {selectedMessage.status === 'completed' ? (
+                          <CheckCircle className="w-5 h-5" />
+                        ) : selectedMessage.status === 'failed' ? (
+                          <XCircle className="w-5 h-5" />
+                        ) : (
+                          <Clock className="w-5 h-5" />
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-sm text-gray-500">Status</p>
+                        <p className="font-semibold capitalize">{selectedMessage.status}</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {selectedMessage.row_count !== undefined && (
+                    <div className="bg-white rounded-xl p-4 border border-gray-200 shadow-sm">
+                      <div className="flex items-center space-x-3">
+                        <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
+                          <Database className="w-5 h-5 text-purple-600" />
+                        </div>
+                        <div>
+                          <p className="text-sm text-gray-500">Rows Returned</p>
+                          <p className="font-semibold">{selectedMessage.row_count.toLocaleString()}</p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedMessage.execution_time_ms !== undefined && (
+                    <div className="bg-white rounded-xl p-4 border border-gray-200 shadow-sm">
+                      <div className="flex items-center space-x-3">
+                        <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+                          <Zap className="w-5 h-5 text-blue-600" />
+                        </div>
+                        <div>
+                          <p className="text-sm text-gray-500">Execution Time</p>
+                          <p className="font-semibold">{selectedMessage.execution_time_ms}ms</p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Generated SQL */}
+                {selectedMessage.generated_sql && (
+                  <div className="bg-gray-900 rounded-xl p-5 shadow-lg">
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center space-x-2">
+                        <Code className="w-5 h-5 text-gray-400" />
+                        <h4 className="font-semibold text-gray-200">Generated SQL</h4>
+                      </div>
+                      <button
+                        onClick={() => navigator.clipboard.writeText(selectedMessage.generated_sql || '')}
+                        className="px-3 py-1 bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm rounded-lg transition-colors"
+                      >
+                        Copy
+                      </button>
+                    </div>
+                    <pre className="text-gray-300 text-sm overflow-x-auto">
+                      <code>{selectedMessage.generated_sql}</code>
+                    </pre>
+                  </div>
+                )}
+
+                {/* Error Message */}
+                {selectedMessage.error_message && (
+                  <div className="bg-red-50 border border-red-200 rounded-xl p-5">
+                    <div className="flex items-center space-x-2 mb-3">
+                      <AlertTriangle className="w-5 h-5 text-red-600" />
+                      <h4 className="font-semibold text-red-900">Error Details</h4>
+                    </div>
+                    <p className="text-red-700">{selectedMessage.error_message}</p>
+                  </div>
+                )}
+
+                {/* Timestamps */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="bg-gray-50 rounded-xl p-4">
+                    <div className="flex items-center space-x-2 mb-2">
+                      <Calendar className="w-4 h-4 text-gray-500" />
+                      <p className="text-sm text-gray-500">Created At</p>
+                    </div>
+                    <p className="font-medium text-gray-900">
+                      {new Date(selectedMessage.created_at).toLocaleString()}
+                    </p>
+                  </div>
+
+                  {selectedMessage.completed_at && (
+                    <div className="bg-gray-50 rounded-xl p-4">
+                      <div className="flex items-center space-x-2 mb-2">
+                        <CheckCircle className="w-4 h-4 text-gray-500" />
+                        <p className="text-sm text-gray-500">Completed At</p>
+                      </div>
+                      <p className="font-medium text-gray-900">
+                        {new Date(selectedMessage.completed_at).toLocaleString()}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Action Buttons */}
+                <div className="border-t pt-6 flex justify-end space-x-3">
+                  <button
+                    onClick={() => setViewModalOpen(false)}
+                    className="px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium rounded-xl transition-all duration-200"
+                  >
+                    Close
+                  </button>
+                  <button
+                    onClick={() => {
+                      setViewModalOpen(false);
+                      handleRegenerate(selectedMessage);
+                    }}
+                    className="px-6 py-3 bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-600 hover:to-indigo-700 text-white font-medium rounded-xl transition-all duration-200 flex items-center space-x-2 shadow-lg"
+                  >
+                    {selectedMessage.status === 'failed' ? (
+                      <>
+                        <RefreshCw className="w-5 h-5" />
+                        <span>Fix & Retry in Chat</span>
+                      </>
+                    ) : (
+                      <>
+                        <ArrowRight className="w-5 h-5" />
+                        <span>Continue in Chat</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

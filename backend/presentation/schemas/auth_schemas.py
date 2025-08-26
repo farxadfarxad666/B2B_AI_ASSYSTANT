@@ -13,7 +13,7 @@ class LoginResponse(BaseModel):
     refresh_token: str
     token_type: str = "bearer"
     user_id: UUID
-    tenant_id: UUID
+    tenant_id: Optional[UUID]  # Optional for super_admin
     email: str
     full_name: Optional[str]
     role: str
@@ -61,7 +61,7 @@ class ChangePasswordRequest(BaseModel):
 
 class UserResponse(BaseModel):
     id: UUID
-    tenant_id: UUID
+    tenant_id: Optional[UUID]  # Optional for super_admin
     email: str
     full_name: Optional[str]
     role: str

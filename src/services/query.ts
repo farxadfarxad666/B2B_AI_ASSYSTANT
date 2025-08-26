@@ -7,14 +7,16 @@ export interface QueryRequest {
 }
 
 export interface QueryResponse {
-  query_id: string;
-  status: 'processing' | 'completed' | 'failed';
+  id: string;  // Backend returns 'id', not 'query_id'
+  query_id?: string;  // Keep for backward compatibility
+  status: 'processing' | 'completed' | 'failed' | 'pending';
   question: string;
   generated_sql?: string;
   result_preview?: any[];
   row_count?: number;
   execution_time_ms?: number;
   error_message?: string;
+  message?: string;
   created_at: string;
 }
 
@@ -30,7 +32,7 @@ export interface QueryResult {
 
 export class QueryService {
   async submitQuery(request: QueryRequest): Promise<QueryResponse> {
-    const response = await api.post('/queries/process', request);
+    const response = await api.post('/queries/ask', request);
     return response.data;
   }
 

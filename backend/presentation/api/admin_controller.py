@@ -63,7 +63,12 @@ async def get_admin_stats(
         )
         # Regular admin sees only their own tenant
         total_tenants = 1
-        active_tenants = 1 if current_user.tenant.is_active else 0
+        # Check if tenant is active by querying the database
+        if current_user.tenant_id:
+            tenant = await db.get(TenantModel, current_user.tenant_id)
+            active_tenants = 1 if tenant and tenant.is_active else 0
+        else:
+            active_tenants = 0
         
         total_connections = await db.scalar(
             select(func.count(ConnectionModel.id)).where(ConnectionModel.tenant_id == current_user.tenant_id)
@@ -315,7 +320,14 @@ async def create_tenant(
     current_user: UserModel = Depends(get_current_admin_user),
     db: AsyncSession = Depends(get_internal_db)
 ):
-    """Create new tenant."""
+    """Create new tenant - only super_admin can create tenants."""
+    
+    from shared.constants import UserRole
+    from fastapi import HTTPException
+    
+    # Only super_admin can create tenants
+    if current_user.role != UserRole.SUPER_ADMIN.value:
+        raise HTTPException(status_code=403, detail="Only super admin can create organizations")
     
     new_tenant = TenantModel(
         name=tenant_data.name,

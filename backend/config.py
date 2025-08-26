@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     # n8n Webhook Configuration
     n8n_webhook_url: str = "https://riadsultanov.app.n8n.cloud/webhook/296540a4-aca7-4c6a-a5a8-384decc4b624"
     n8n_webhook_token: Optional[str] = None
-    webhook_enabled: bool = True
+    webhook_enabled: bool = False  # Disabled temporarily - n8n workspace offline
     webhook_retry_count: int = 3
     webhook_timeout: int = 30
     

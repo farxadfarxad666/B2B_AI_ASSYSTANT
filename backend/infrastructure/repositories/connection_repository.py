@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from uuid import UUID
 from typing import List
+from shared.security import password_encryptor
 import structlog
 
 logger = structlog.get_logger()
@@ -47,9 +48,30 @@ class ConnectionRepository:
             logger.error("Failed to get active connections", tenant_id=tenant_id, error=str(e))
             raise
     
+    async def get_all(self) -> List[CustomerConnection]:
+        """Get all connections across all tenants (for super_admin)."""
+        try:
+            result = await self.session.execute(select(ConnectionModel))
+            models = result.scalars().all()
+            
+            # Convert models to domain entities
+            return [self._model_to_entity(model) for model in models]
+        except Exception as e:
+            logger.error("Failed to get all connections", error=str(e))
+            raise
+    
     def _model_to_entity(self, model: ConnectionModel) -> CustomerConnection:
         """Convert database model to domain entity."""
         from shared.constants import DatabaseType
+        
+        # Decrypt password if available, otherwise use plain text password
+        decrypted_password = model.password
+        if model.password_encrypted:
+            try:
+                decrypted_password = password_encryptor.decrypt(model.password_encrypted)
+            except Exception:
+                # Fallback to plain text password if decryption fails
+                decrypted_password = model.password or ""
         
         return CustomerConnection(
             id=model.id,
@@ -61,7 +83,7 @@ class ConnectionRepository:
             port=model.port,
             database_name=model.database_name,
             username=model.username,
-            password=model.password,
+            password=decrypted_password,
             schema_name=model.schema_name,
             ssl_mode=model.ssl_mode,
             is_active=model.is_active,
@@ -114,4 +136,22 @@ class ConnectionRepository:
             return None
         except Exception as e:
             logger.error("Failed to get connection by ID", connection_id=connection_id, error=str(e))
+            raise
+    
+    async def update_status(self, connection_id: UUID, is_active: bool) -> bool:
+        """Update connection active status."""
+        try:
+            result = await self.session.execute(
+                select(ConnectionModel).where(ConnectionModel.id == connection_id)
+            )
+            model = result.scalars().first()
+            if model:
+                model.is_active = is_active
+                model.status = "active" if is_active else "inactive"
+                await self.session.commit()
+                return True
+            return False
+        except Exception as e:
+            await self.session.rollback()
+            logger.error("Failed to update connection status", connection_id=connection_id, error=str(e))
             raise

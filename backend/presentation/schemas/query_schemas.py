@@ -5,7 +5,7 @@ from datetime import datetime
 
 
 class QueryRequest(BaseModel):
-    connection_id: UUID
+    connection_id: Optional[UUID] = None
     question: str
 
 

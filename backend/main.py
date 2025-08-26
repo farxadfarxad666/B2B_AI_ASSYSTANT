@@ -13,7 +13,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from presentation.api import auth_router, connection_router, query_router, tenant_router
 from presentation.api.admin_controller import router as admin_router
+from presentation.api.dashboard_controller import dashboard_router
 from routes.webhook_router import router as webhook_router
+from routes.chat import router as chat_router
 from config import settings
 import structlog
 
@@ -82,6 +84,8 @@ app.include_router(connection_router, prefix="/api/v1")
 app.include_router(query_router, prefix="/api/v1")
 app.include_router(tenant_router, prefix="/api/v1/tenants")
 app.include_router(admin_router)
+app.include_router(dashboard_router, prefix="/api/v1")
+app.include_router(chat_router, prefix="/api/v1")
 app.include_router(webhook_router, prefix="/api/v1")
 
 @app.get("/")

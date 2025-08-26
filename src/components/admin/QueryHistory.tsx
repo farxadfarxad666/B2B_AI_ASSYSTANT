@@ -302,7 +302,7 @@ export const QueryHistory: React.FC = () => {
                       <div className="flex items-center gap-2">
                         <Timer className="h-4 w-4 text-gray-400" />
                         <span className="font-mono text-sm">
-                          {formatExecutionTime(query.execution_time)}
+                          {formatExecutionTime(query.execution_time_ms)}
                         </span>
                       </div>
                     </TableCell>
@@ -374,7 +374,7 @@ export const QueryHistory: React.FC = () => {
                   <div className="p-4 bg-orange-50 rounded-xl border border-orange-200">
                     <h4 className="font-semibold text-sm text-orange-800 mb-2">Execution Time</h4>
                     <p className="text-sm font-mono text-orange-700">
-                      {formatExecutionTime(selectedQuery.execution_time)}
+                      {formatExecutionTime(selectedQuery.execution_time_ms)}
                     </p>
                   </div>
                 </div>

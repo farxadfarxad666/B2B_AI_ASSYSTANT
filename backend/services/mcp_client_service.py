@@ -38,7 +38,8 @@ class MCPClientService:
     """Service for interacting with MCP Database Server via Node.js subprocess"""
     
     def __init__(self):
-        self.mcp_server_path = "/home/riadsultanov/Documents/B2BProject/B2B_AI_ASSYSTANT/mcp-database-server"
+        # Use /tmp for temporary files in Docker container
+        self.mcp_server_path = "/tmp"
         self.connection_cache = {}
     
     async def connect_to_database(self, connection_id: str, db_config: Dict[str, Any]) -> bool:

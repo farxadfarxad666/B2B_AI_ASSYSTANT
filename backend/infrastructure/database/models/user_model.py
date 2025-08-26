@@ -12,7 +12,7 @@ class UserModel(Base):
     __tablename__ = "users"
     
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    tenant_id = Column(UUID(as_uuid=True), ForeignKey("tenants.id"), nullable=False)
+    tenant_id = Column(UUID(as_uuid=True), ForeignKey("tenants.id"), nullable=True)  # Nullable for super_admin
     email = Column(String(255), nullable=False, unique=True, index=True)
     hashed_password = Column(String(255), nullable=False)
     full_name = Column(String(255), nullable=True)
@@ -25,6 +25,9 @@ class UserModel(Base):
     # Relationships
     tenant = relationship("TenantModel", backref="users")
     refresh_tokens = relationship("RefreshTokenModel", back_populates="user", cascade="all, delete-orphan")
+    collections = relationship("CollectionModel", back_populates="owner", cascade="all, delete-orphan")
+    dashboards = relationship("DashboardModel", back_populates="owner", cascade="all, delete-orphan")
+    cards = relationship("CardModel", back_populates="owner", cascade="all, delete-orphan")
     
     # Indexes for performance
     __table_args__ = (

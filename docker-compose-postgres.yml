@@ -1,0 +1,27 @@
+version: '3.8'
+
+services:
+  adventureworks-postgres:
+    image: postgres:15
+    container_name: adventureworks-postgres
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: <set-your-own>
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5433:5432"
+    volumes:
+      - adventureworks_data:/var/lib/postgresql/data
+      - ./AdventureWorks2019.bak:/backup/AdventureWorks2019.bak:ro
+      - ./restore-scripts:/docker-entrypoint-initdb.d:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  adventureworks_data:
+    driver: local

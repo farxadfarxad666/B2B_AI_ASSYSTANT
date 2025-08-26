@@ -64,8 +64,8 @@ class WebhookService:
         if settings.n8n_webhook_token:
             headers["Authorization"] = f"Bearer {settings.n8n_webhook_token}"
         
-        # Prepare payload data
-        payload_data = payload.model_dump()
+        # Prepare payload data with JSON-serializable format
+        payload_data = payload.model_dump(mode='json')
         payload_data["idempotency_key"] = f"{payload.tenant_id}_{payload.query_id}"
         payload_data["received_at"] = datetime.now().isoformat()
         

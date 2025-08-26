@@ -10,6 +10,9 @@ import {
   BoltIcon
 } from '@heroicons/react/24/outline';
 import { connectionService, DatabaseConnection, CreateConnectionRequest } from '../services/connections';
+import ConnectionTestModal from './ConnectionTestModal';
+import ConnectionStatusBadge from './ConnectionStatusBadge';
+import DatabaseSchemaViewer from './DatabaseSchemaViewer';
 
 const DataConnections: React.FC = () => {
   const [connections, setConnections] = useState<DatabaseConnection[]>([]);
@@ -21,14 +24,15 @@ const DataConnections: React.FC = () => {
     isOpen: boolean;
     connection: DatabaseConnection | null;
   }>({ isOpen: false, connection: null });
+  const [testModalOpen, setTestModalOpen] = useState(false);
+  const [testResult, setTestResult] = useState<any>(null);
+  const [schemaViewerOpen, setSchemaViewerOpen] = useState(false);
+  const [selectedConnectionForSchema, setSelectedConnectionForSchema] = useState<DatabaseConnection | null>(null);
 
   useEffect(() => {
     loadConnections();
   }, []);
 
-  useEffect(() => {
-    console.log('Delete confirmation state changed:', deleteConfirmation);
-  }, [deleteConfirmation]);
 
   const loadConnections = async () => {
     try {
@@ -44,29 +48,44 @@ const DataConnections: React.FC = () => {
 
   const handleTestConnection = async (connection: DatabaseConnection) => {
     setTestingConnection(connection.id);
+    setTestModalOpen(true);
+    setTestResult(null);
+    
     try {
-      const result = await connectionService.testConnection({
-        database_type: connection.database_type,
-        host: connection.host,
-        port: connection.port,
-        database_name: connection.database_name,
-        username: connection.username,
-        password: '' // Would need to prompt for password
-      });
-      
-      if (result.success) {
-        alert(`Connection test successful! Connected in ${result.connection_time_ms}ms`);
-      } else {
-        alert(`Connection test failed: ${result.message}`);
-      }
+      const result = await connectionService.testExistingConnection(connection.id);
+      setTestResult(result);
     } catch (error: any) {
-      alert(`Connection test failed: ${error.response?.data?.detail || error.message}`);
+      setTestResult({
+        success: false,
+        message: error.response?.data?.detail || error.message
+      });
     } finally {
       setTestingConnection(null);
     }
   };
 
+  const closeTestModal = () => {
+    setTestModalOpen(false);
+    setTestResult(null);
+    setTestingConnection(null);
+  };
+
+  const handleViewConnection = (connection: DatabaseConnection) => {
+    setSelectedConnectionForSchema(connection);
+    setSchemaViewerOpen(true);
+  };
+
+  const closeSchemaViewer = () => {
+    setSchemaViewerOpen(false);
+    setSelectedConnectionForSchema(null);
+  };
+
   const handleToggleStatus = async (connection: DatabaseConnection) => {
+    if (!connection || !connection.id) {
+      alert('Error: Invalid connection data. Please refresh the page.');
+      return;
+    }
+
     try {
       const updated = await connectionService.toggleConnectionStatus(
         connection.id, 
@@ -75,18 +94,20 @@ const DataConnections: React.FC = () => {
       setConnections(prev => prev.map(conn => 
         conn.id === connection.id ? updated : conn
       ));
-    } catch (error) {
+      
+      // Reload connections to get fresh data
+      await loadConnections();
+    } catch (error: any) {
       console.error('Failed to toggle connection status:', error);
+      alert(`Failed to toggle connection status: ${error.message || error}`);
     }
   };
 
   const handleDeleteConnection = async (connection: DatabaseConnection) => {
-    console.log('Delete button clicked for connection:', connection);
     setDeleteConfirmation({
       isOpen: true,
       connection: connection
     });
-    console.log('Delete confirmation state set to:', { isOpen: true, connection: connection });
   };
 
   const confirmDelete = async () => {
@@ -204,14 +225,15 @@ const DataConnections: React.FC = () => {
 
                     <div className="space-y-2 mb-4">
                       <div className="text-sm text-gray-600">
-                        <span className="font-medium">Host:</span> {connection.host}:{connection.port}
+                        <span className="font-medium">Host:</span> {connection.host || 'N/A'}:{connection.port || 'N/A'}
                       </div>
                       <div className="text-sm text-gray-600">
-                        <span className="font-medium">Database:</span> {connection.database_name}
+                        <span className="font-medium">Database:</span> {connection.database_name || 'N/A'}
                       </div>
                       <div className="text-sm text-gray-600">
-                        <span className="font-medium">User:</span> {connection.username}
+                        <span className="font-medium">User:</span> {connection.username || 'N/A'}
                       </div>
+                      
                       {connection.last_connected_at && (
                         <div className="text-sm text-gray-600">
                           <span className="font-medium">Last connected:</span> {new Date(connection.last_connected_at).toLocaleDateString()}
@@ -245,7 +267,7 @@ const DataConnections: React.FC = () => {
                       </button>
 
                       <button
-                        onClick={() => setSelectedConnection(connection)}
+                        onClick={() => handleViewConnection(connection)}
                         className="flex items-center space-x-1 px-3 py-2 text-sm bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors duration-200"
                       >
                         <EyeIcon className="w-4 h-4" />
@@ -285,6 +307,23 @@ const DataConnections: React.FC = () => {
           connectionName={deleteConfirmation.connection.name}
           onConfirm={confirmDelete}
           onCancel={cancelDelete}
+        />
+      )}
+
+      {/* Connection Test Modal */}
+      <ConnectionTestModal
+        isOpen={testModalOpen}
+        onClose={closeTestModal}
+        result={testResult}
+        isLoading={testingConnection !== null}
+      />
+
+      {/* Database Schema Viewer Modal */}
+      {selectedConnectionForSchema && (
+        <DatabaseSchemaViewer
+          isOpen={schemaViewerOpen}
+          onClose={closeSchemaViewer}
+          connection={selectedConnectionForSchema}
         />
       )}
     </div>

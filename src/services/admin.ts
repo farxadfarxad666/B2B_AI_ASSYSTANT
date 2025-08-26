@@ -88,9 +88,11 @@ export interface AdminQuery {
     full_name: string | null;
   };
   connection_id: string | null;
-  query_text: string;
+  question: string;
+  query_text: string | null;
+  generated_sql: string | null;
   status: string;
-  execution_time: number | null;
+  execution_time_ms: number | null;
   error_message: string | null;
   created_at: string;
   updated_at: string;
@@ -131,7 +133,7 @@ export interface UpdateTenantRequest {
 }
 
 class AdminService {
-  private baseUrl = '/api/v1/admin';
+  private baseUrl = '/admin';  // api.ts already includes /api/v1
 
   async getStats(): Promise<AdminStats> {
     const response = await api.get(`${this.baseUrl}/stats`);

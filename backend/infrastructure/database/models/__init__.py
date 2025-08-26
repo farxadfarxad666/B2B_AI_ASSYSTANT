@@ -8,6 +8,10 @@ from .connection_model import ConnectionModel
 from .query_model import QueryModel
 from .schema_model import SchemaModel, TableModel, ColumnModel
 from .refresh_token_model import RefreshTokenModel
+from .collection_model import CollectionModel
+from .dashboard_model import DashboardModel
+from .card_model import CardModel
+from .dashboard_tile_model import DashboardTileModel
 
 __all__ = [
     "TenantModel",
@@ -17,5 +21,9 @@ __all__ = [
     "SchemaModel",
     "TableModel",
     "ColumnModel",
-    "RefreshTokenModel"
+    "RefreshTokenModel",
+    "CollectionModel",
+    "DashboardModel",
+    "CardModel",
+    "DashboardTileModel"
 ]

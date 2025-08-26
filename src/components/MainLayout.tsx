@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import UserProfileModal from './UserProfileModal';
 import { 
   ChartBarIcon, 
   ChatBubbleLeftRightIcon,
@@ -33,6 +34,7 @@ const MainLayout: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
 
   const navigationItems = [
     { 
@@ -162,31 +164,35 @@ const MainLayout: React.FC = () => {
 
           {/* User Profile & Logout */}
           <div className="p-6 border-t border-gray-200 bg-white/50">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-full flex items-center justify-center">
-                  <UserCircleIcon className="w-6 h-6 text-white" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-gray-800 truncate">
-                    {user?.full_name || 'User'}
-                  </p>
-                  <p className="text-xs text-gray-500 truncate">{user?.email}</p>
+            <div className="flex items-center space-x-3 mb-4">
+              {/* Clickable Avatar */}
+              <button
+                onClick={() => setIsProfileModalOpen(true)}
+                className="w-10 h-10 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-full flex items-center justify-center hover:scale-105 transition-transform cursor-pointer"
+                title="View Profile"
+              >
+                <UserCircleIcon className="w-6 h-6 text-white" />
+              </button>
+              
+              {/* User Info */}
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-gray-800 truncate">
+                  {user?.full_name || 'User'}
+                </p>
+                <p className="text-xs text-gray-500 truncate">{user?.email}</p>
+                {/* Role Badge - Better aligned under username */}
+                <div className="mt-1">
+                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
+                    user?.role === 'admin' || user?.role === 'super_admin'
+                      ? 'bg-purple-100 text-purple-800'
+                      : user?.role === 'analyst'
+                      ? 'bg-blue-100 text-blue-800'
+                      : 'bg-gray-100 text-gray-800'
+                  }`}>
+                    {user?.role?.charAt(0).toUpperCase() + user?.role?.slice(1)}
+                  </span>
                 </div>
               </div>
-            </div>
-
-            {/* Role Badge */}
-            <div className="mb-4">
-              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                user?.role === 'admin' 
-                  ? 'bg-purple-100 text-purple-800'
-                  : user?.role === 'analyst'
-                  ? 'bg-blue-100 text-blue-800'
-                  : 'bg-gray-100 text-gray-800'
-              }`}>
-                {user?.role?.charAt(0).toUpperCase() + user?.role?.slice(1)}
-              </span>
             </div>
             
             {/* Logout Button */}
@@ -208,6 +214,13 @@ const MainLayout: React.FC = () => {
       <div className="flex-1 flex flex-col min-w-0">
         {renderContent()}
       </div>
+
+      {/* User Profile Modal */}
+      <UserProfileModal
+        isOpen={isProfileModalOpen}
+        onClose={() => setIsProfileModalOpen(false)}
+        user={user}
+      />
     </div>
   );
 };
