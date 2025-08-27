@@ -98,3 +98,53 @@ class VizSpecResponse(BaseModel):
     viz_spec: Dict[str, Any]
     preview_data: Dict[str, Any]
     actions: List[str] = ["save_as_card", "add_to_dashboard"]
+
+
+# Business Intelligence Dashboard Schemas
+class DashboardMetricData(BaseModel):
+    """Individual metric data point."""
+    title: str
+    value: str
+    change: Optional[str] = None  # e.g., "+15%"
+    trend: Optional[str] = None   # "up", "down", "stable"
+    color: Optional[str] = None
+
+
+class DashboardChartData(BaseModel):
+    """Chart data structure."""
+    type: str  # 'bar', 'line', 'pie', 'metric'
+    title: str
+    data: List[Dict[str, Any]]
+    insight: str
+    color: str
+
+
+class BusinessDashboard(BaseModel):
+    """Complete business dashboard."""
+    id: str
+    name: str
+    description: str
+    insights: List[str]
+    metrics: List[DashboardMetricData]
+    charts: List[DashboardChartData]
+
+
+class BusinessDashboardResponse(BaseModel):
+    """Business dashboard API response."""
+    success: bool
+    message: str
+    data: Optional[BusinessDashboard] = None
+
+
+class AllDashboardsData(BaseModel):
+    """All dashboards data structure."""
+    sales: BusinessDashboard
+    customer: BusinessDashboard
+    operations: BusinessDashboard
+
+
+class AllBusinessDashboardsResponse(BaseModel):
+    """All business dashboards API response."""
+    success: bool
+    message: str
+    data: Optional[AllDashboardsData] = None

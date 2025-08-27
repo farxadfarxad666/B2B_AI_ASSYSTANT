@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { queryService, QueryResponse } from '../services/query';
-import BusinessDashboardAI from './BusinessDashboardAI';
+import DynamicInsightsDashboard from './DynamicInsightsDashboard';
 import { 
   PaperAirplaneIcon, 
   MicrophoneIcon, 
@@ -34,6 +34,7 @@ const AIAssistant: React.FC = () => {
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showDashboard, setShowDashboard] = useState(false);
+  const [currentUserQuery, setCurrentUserQuery] = useState<string>('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -156,6 +157,7 @@ const AIAssistant: React.FC = () => {
 
     setMessages(prev => [...prev, userMessage]);
     const currentQuestion = inputValue.trim();
+    setCurrentUserQuery(currentQuestion); // Store for dashboard
     setInputValue('');
     setIsLoading(true);
 
@@ -338,7 +340,7 @@ const AIAssistant: React.FC = () => {
                               onClick={() => setShowDashboard(true)}
                               className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-6 py-2 rounded-lg font-medium text-sm hover:from-blue-700 hover:to-indigo-700 transition-all transform hover:scale-105 shadow-lg hover:shadow-xl"
                             >
-                              View Insights
+                              View Insights 🚀
                             </button>
                           </div>
                         </div>
@@ -456,10 +458,11 @@ const AIAssistant: React.FC = () => {
         </div>
       </div>
       
-      {/* Business Dashboard Modal */}
-      <BusinessDashboardAI 
+      {/* Dynamic Insights Dashboard */}
+      <DynamicInsightsDashboard 
         isOpen={showDashboard} 
-        onClose={() => setShowDashboard(false)} 
+        onClose={() => setShowDashboard(false)}
+        userQuery={currentUserQuery || "Give me full information about departments customers and sales please"}
       />
     </div>
   );

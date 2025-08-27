@@ -79,12 +79,16 @@ Respond with valid JSON containing:
         content = response.completion
         
         try:
-            result = json.loads(content)
+            # Clean up content to extract JSON
+            cleaned_content = self._extract_json_from_text(content)
+            result = json.loads(cleaned_content)
             # For older anthropic API, we don't have detailed token usage
             result["tokens_used"] = len(content.split()) * 1.3  # Rough estimate
             result["cost"] = self._calculate_claude_cost(100, len(content.split()))  # Rough estimate
             return result
-        except json.JSONDecodeError:
+        except json.JSONDecodeError as e:
+            logger.warning("JSON parsing failed, trying SQL extraction", 
+                         content_preview=content[:200], error=str(e))
             # Fallback: extract SQL from text response
             sql = self._extract_sql_from_text(content)
             return {
@@ -111,11 +115,15 @@ Respond with valid JSON containing:
         content = response.choices[0].message.content
         
         try:
-            result = json.loads(content)
+            # Clean up content to extract JSON
+            cleaned_content = self._extract_json_from_text(content)
+            result = json.loads(cleaned_content)
             result["tokens_used"] = response.usage.total_tokens
             result["cost"] = self._calculate_openai_cost(response.usage.total_tokens, "gpt-4o-mini")
             return result
-        except json.JSONDecodeError:
+        except json.JSONDecodeError as e:
+            logger.warning("JSON parsing failed, trying SQL extraction", 
+                         content_preview=content[:200], error=str(e))
             sql = self._extract_sql_from_text(content)
             return {
                 "sql": sql,
@@ -141,6 +149,37 @@ Respond with valid JSON containing:
                 schema_text.append(f"  Description: {table['description']}")
         
         return "\n".join(schema_text)
+    
+    def _extract_json_from_text(self, text: str) -> str:
+        """Extract JSON from text response that may contain markdown or other formatting."""
+        text = text.strip()
+        
+        # Remove common prefixes that LLM might add
+        if text.startswith("json"):
+            text = text[4:].strip()
+        if text.startswith("```json"):
+            text = text[7:].strip()
+        if text.startswith("```"):
+            text = text[3:].strip()
+        
+        # Find JSON object boundaries
+        start = text.find('{')
+        if start == -1:
+            raise json.JSONDecodeError("No JSON object found", text, 0)
+        
+        # Find matching closing brace
+        brace_count = 0
+        end = start
+        for i, char in enumerate(text[start:], start):
+            if char == '{':
+                brace_count += 1
+            elif char == '}':
+                brace_count -= 1
+                if brace_count == 0:
+                    end = i + 1
+                    break
+        
+        return text[start:end]
     
     def _extract_sql_from_text(self, text: str) -> str:
         """Extract SQL from text response."""

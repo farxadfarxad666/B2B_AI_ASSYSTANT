@@ -43,7 +43,7 @@ class DatabaseMCPServer {
     );
 
     this.dbManager = new DatabaseManager();
-    this.schemaInspector = new SchemaInspector();
+    this.schemaInspector = new SchemaInspector(this.dbManager);
     this.queryGenerator = new QueryGenerator();
 
     this.setupHandlers();
@@ -169,6 +169,8 @@ class DatabaseMCPServer {
     // Handle tool calls
     this.server.setRequestHandler(CallToolRequestSchema, async (request) => {
       const { name, arguments: args } = request.params;
+      
+      console.error(`[DEBUG] Handling tool call: ${name} with args:`, JSON.stringify(args));
 
       try {
         switch (name) {
@@ -200,6 +202,7 @@ class DatabaseMCPServer {
             throw new Error(`Unknown tool: ${name}`);
         }
       } catch (error) {
+        console.error(`[ERROR] Tool call failed:`, error);
         return {
           content: [
             {
@@ -215,35 +218,53 @@ class DatabaseMCPServer {
 
   private async handleConnectDatabase(args: any) {
     const { connectionId, config } = args;
-    const validatedConfig = ConnectionConfigSchema.parse(config);
+    console.error(`[DEBUG] Connect database: ${connectionId} to ${config.host}:${config.port}/${config.database}`);
     
-    const result = await this.dbManager.connect(connectionId, validatedConfig);
-    
-    return {
-      content: [
-        {
-          type: 'text',
-          text: JSON.stringify({
-            success: result.success,
-            message: result.message,
-            connectionId: connectionId,
-            databaseType: validatedConfig.type,
-            connectedAt: new Date().toISOString()
-          }, null, 2)
-        }
-      ]
-    };
+    try {
+      const validatedConfig = ConnectionConfigSchema.parse(config);
+      console.error(`[DEBUG] Config validated, connecting...`);
+      
+      const result = await this.dbManager.connect(connectionId, validatedConfig);
+      console.error(`[DEBUG] Connection result:`, result);
+      
+      const response = {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify({
+              success: result.success,
+              message: result.message,
+              connectionId: connectionId,
+              databaseType: validatedConfig.type,
+              connectedAt: new Date().toISOString()
+            }, null, 2)
+          }
+        ]
+      };
+      
+      console.error(`[DEBUG] Returning response:`, JSON.stringify(response));
+      return response;
+      
+    } catch (error) {
+      console.error(`[DEBUG] Connect database error:`, error);
+      throw error;
+    }
   }
 
   private async handleInspectSchema(args: any) {
     const { connectionId } = args;
+    console.error(`[DEBUG] Inspecting schema for connection: ${connectionId}`);
+    
     const connection = this.dbManager.getConnection(connectionId);
     
     if (!connection) {
+      console.error(`[DEBUG] Connection ${connectionId} not found`);
       throw new Error(`Connection ${connectionId} not found`);
     }
 
+    console.error(`[DEBUG] Connection found, type: ${connection.type}`);
     const schema = await this.schemaInspector.inspectSchema(connection);
+    console.error(`[DEBUG] Schema inspection completed, tables found: ${schema.tables.length}`);
     
     return {
       content: [

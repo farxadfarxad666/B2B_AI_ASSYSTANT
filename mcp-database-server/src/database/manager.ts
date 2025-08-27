@@ -42,9 +42,15 @@ export class DatabaseManager {
               database: config.database,
               user: config.username,
               password: config.password,
+              connectionTimeoutMillis: 5000, // 5 second timeout
             }
           );
-          await client.connect();
+          await Promise.race([
+            client.connect(),
+            new Promise((_, reject) => 
+              setTimeout(() => reject(new Error('Connection timeout after 5 seconds')), 5000)
+            )
+          ]);
           break;
 
         case 'mysql':
@@ -105,7 +111,7 @@ export class DatabaseManager {
     try {
       // Add LIMIT if not present and not a destructive operation
       const limitedQuery = this.addLimitToQuery(query, limit);
-      console.log('🔍 Executing query:', limitedQuery);
+      console.error('🔍 Executing query:', limitedQuery);
       
       let result: any;
       

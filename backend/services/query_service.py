@@ -237,32 +237,75 @@ class QueryService:
                        sql=query.generated_sql[:200] if query.generated_sql else "None",
                        schema_tables=len(schema_context.get("tables", [])))
             
-            # Execute SQL - try MCP first, fallback to direct
-            result = None
-            if mcp_connected:
-                try:
-                    result = await mcp_bridge.execute_query(
-                        connection_id=connection_id,
-                        sql=query.generated_sql,
-                        limit=1000
-                    )
-                except Exception as e:
-                    logger.warning("MCP query execution failed", error=str(e))
-                    result = None
-            
-            # If MCP failed or not available, use mock result for now
-            if not result:
-                # TODO: Implement direct database execution fallback
-                logger.warning("Using mock result - direct DB execution not yet implemented")
+            # Execute SQL directly via database connection
+            try:
+                logger.info("Executing query directly via database connection", 
+                          query_id=query.id, 
+                          sql=query.generated_sql[:200] if query.generated_sql else "None")
+                
+                from infrastructure.database.customer_db import CustomerDatabaseService
+                from domain.value_objects.database_connection import DatabaseConnection
+                db_service = CustomerDatabaseService()
+                
+                # Create proper DatabaseConnection object
+                db_connection = DatabaseConnection(
+                    database_type=connection.database_type,
+                    host=connection.host,
+                    port=connection.port,
+                    database=connection.database_name,
+                    username=connection.username,
+                    password=connection.password
+                )
+                
+                # Execute the query directly
+                db_result = await db_service.execute_query(db_connection, query.generated_sql, limit=1000)
+                
+                # Convert to MCPQueryResult format for consistency
                 from services.mcp_bridge_service import MCPQueryResult
                 result = MCPQueryResult(
-                    data=[{"message": "Query execution pending - MCP not available"}],
-                    columns=["message"],
-                    row_count=1,
-                    execution_time_ms=0.0,
+                    data=db_result.get('rows', []),
+                    columns=db_result.get('columns', []),
+                    row_count=db_result.get('row_count', 0),
+                    execution_time_ms=db_result.get('execution_time_ms', 0.0),
                     success=True,
                     error_message=None
                 )
+                
+                logger.info("Direct database execution successful", 
+                          query_id=query.id,
+                          row_count=result.row_count,
+                          execution_time=result.execution_time_ms)
+                
+            except Exception as e:
+                logger.error("Direct database execution failed", 
+                           query_id=query.id, 
+                           error=str(e))
+                
+                # Fallback to MCP if direct execution fails
+                result = None
+                if mcp_connected:
+                    try:
+                        result = await mcp_bridge.execute_query(
+                            connection_id=connection_id,
+                            sql=query.generated_sql,
+                            limit=1000
+                        )
+                        logger.info("MCP fallback execution successful", query_id=query.id)
+                    except Exception as mcp_error:
+                        logger.warning("MCP fallback execution also failed", error=str(mcp_error))
+                        result = None
+                
+                # If both direct and MCP failed, return error result
+                if not result:
+                    from services.mcp_bridge_service import MCPQueryResult
+                    result = MCPQueryResult(
+                        data=[],
+                        columns=[],
+                        row_count=0,
+                        execution_time_ms=0.0,
+                        success=False,
+                        error_message=f"Query execution failed: {str(e)}"
+                    )
             
             if not result.success:
                 raise QueryExecutionError(f"Query execution failed: {result.error_message}")

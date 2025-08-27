@@ -1,0 +1,501 @@
+{
+  "success": true,
+  "message": "Dynamic insights generated successfully",
+  "data": {
+    "title": "Business Intelligence Insights",
+    "summary": "Analysis reveals 54 departments with 0 total employees, 0 active customers generating $0.00 in revenue. ",
+    "key_metrics": [],
+    "departments": {
+      "total_departments": 54,
+      "total_employees": 0,
+      "total_payroll": 0.0,
+      "breakdown": [
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        },
+        {
+          "department": "Unknown",
+          "employee_count": 0,
+          "employee_percentage": 0,
+          "avg_hourly_rate": 0.0,
+          "total_payroll": 0.0,
+          "payroll_percentage": 0
+        }
+      ],
+      "insights": [
+        "Largest department by employees: Unknown (0%)",
+        "Total departments analyzed: 54",
+        "Average employees per department: 0 employees"
+      ]
+    },
+    "customers": {
+      "total_customers": 0,
+      "metrics": {},
+      "top_customers": [],
+      "insights": []
+    },
+    "sales": {
+      "total_revenue": 0.0,
+      "monthly_trends": [
+        {
+          "period": "Current Catalog",
+          "revenue": 0.0,
+          "orders": 54,
+          "customers": 54,
+          "avg_order_value": 0.0
+        }
+      ],
+      "growth_rate": 0,
+      "best_month": {
+        "period": "Current Catalog",
+        "revenue": 0.0,
+        "orders": 54,
+        "customers": 54,
+        "avg_order_value": 0.0
+      },
+      "product_categories": [],
+      "metrics": {
+        "total_products": 54,
+        "avg_list_price": 0.0,
+        "avg_cost": 0.0,
+        "profit_margin": 0
+      },
+      "insights": [
+        "Total products in catalog: 54",
+        "Average list price: $0.00",
+        "Average profit margin: 0.0%",
+        "High-end products (above avg price): 0 (0.0%)"
+      ]
+    },
+    "charts": [],
+    "recommendations": [
+      "Based on the provided business data analysis, here are 3-5 specific, actionable business recommendations focused on operational improvements, revenue optimization opportunities, customer relationship enhancements, and department efficiency gains:",
+      "1. **Implement a Customer Relationship Management (CRM) System**",
+      "**Action:** Invest in a CRM system to centralize customer data and interactions.",
+      "**Measurable Goal:** Achieve a 20% increase in customer retention rates within the next 12 months by tracking customer interactions and preferences.",
+      "2. **Conduct a Sales Performance Review**"
+    ],
+    "generated_at": "2025-08-27T00:08:31.433650"
+  }
+}

@@ -31,16 +31,18 @@ class CustomerDatabaseManager:
     def _resolve_host(self, host: str) -> str:
         """Resolve host for Docker environment."""
         # Handle special container names that should map to localhost ports
-        container_port_mapping = {
-            'adventureworks-postgres': ('localhost', 5433),
-            'ai-postgres': ('localhost', 5432),
-        }
-        
-        if host in container_port_mapping:
-            resolved_host, _ = container_port_mapping[host]
-            logger.info(f"Resolving container hostname", 
-                       original=host, resolved=resolved_host)
-            return resolved_host
+        # Only apply when NOT running in Docker (for local development)
+        if not os.path.exists('/.dockerenv'):
+            container_port_mapping = {
+                'adventureworks-postgres': ('localhost', 5433),
+                'ai-postgres': ('localhost', 5432),
+            }
+            
+            if host in container_port_mapping:
+                resolved_host, _ = container_port_mapping[host]
+                logger.info(f"Resolving container hostname for local dev", 
+                           original=host, resolved=resolved_host)
+                return resolved_host
         
         # If running in Docker and host is localhost, translate to Docker gateway
         if (host in ['localhost', '127.0.0.1'] and 
@@ -67,14 +69,17 @@ class CustomerDatabaseManager:
         """Build database URL from connection parameters."""
         resolved_host = self._resolve_host(connection.host)
         
-        # Handle special container port mappings
-        container_port_mapping = {
-            'adventureworks-postgres': 5433,
-            'ai-postgres': 5432,
-        }
-        
-        # Use mapped port if hostname is a known container
-        port = container_port_mapping.get(connection.host, connection.port)
+        # Handle special container port mappings (only for local development)
+        if not os.path.exists('/.dockerenv'):
+            container_port_mapping = {
+                'adventureworks-postgres': 5433,
+                'ai-postgres': 5432,
+            }
+            # Use mapped port if hostname is a known container
+            port = container_port_mapping.get(connection.host, connection.port)
+        else:
+            # In Docker, use the actual port
+            port = connection.port
         
         if connection.database_type == DatabaseType.POSTGRESQL:
             return f"postgresql+asyncpg://{connection.username}:{connection.password}@{resolved_host}:{port}/{connection.database}"
@@ -332,6 +337,77 @@ class CustomerDatabaseManager:
             await db.close()
             logger.info("Closed customer database connection", connection_id=connection_id)
         self._connections.clear()
+
+
+class CustomerDatabaseService:
+    """Service for executing queries on customer databases."""
+    
+    def __init__(self):
+        self.manager = CustomerDatabaseManager()
+    
+    async def execute_query(self, connection: DatabaseConnection, sql: str, limit: int = 1000) -> Dict:
+        """Execute a SQL query on customer database."""
+        try:
+            # Create a temporary connection for query execution
+            connection_url = self.manager._build_connection_url(connection)
+            test_db = BaseDatabase(connection_url)
+            
+            import time
+            start_time = time.time()
+            
+            # Add LIMIT to SELECT queries if not already present
+            if sql.strip().upper().startswith('SELECT') and 'LIMIT' not in sql.upper():
+                sql = f"{sql.rstrip(';')} LIMIT {limit}"
+            
+            logger.info("Executing customer query", 
+                       sql=sql[:200] if sql else "None",
+                       host=connection.host,
+                       database=getattr(connection, 'database_name', getattr(connection, 'database', 'unknown')))
+            
+            async for session in test_db.get_session():
+                result = await session.execute(text(sql))
+                rows = result.fetchall()
+                columns = result.keys() if hasattr(result, 'keys') else []
+                break
+            
+            execution_time = (time.time() - start_time) * 1000  # Convert to ms
+            
+            await test_db.close()
+            
+            # Convert rows to list of dictionaries
+            data = []
+            for row in rows:
+                row_dict = {}
+                for i, col_name in enumerate(columns):
+                    value = row[i]
+                    # Convert values to JSON-serializable format
+                    if hasattr(value, 'isoformat'):  # datetime objects
+                        value = value.isoformat()
+                    elif isinstance(value, (bytes, memoryview)):
+                        value = str(value)
+                    elif value is None:
+                        value = None
+                    else:
+                        value = str(value) if not isinstance(value, (int, float, bool)) else value
+                    row_dict[col_name] = value
+                data.append(row_dict)
+            
+            logger.info("Query execution successful", 
+                       row_count=len(data),
+                       execution_time_ms=execution_time)
+            
+            return {
+                'rows': data,
+                'columns': list(columns),
+                'row_count': len(data),
+                'execution_time_ms': execution_time
+            }
+            
+        except Exception as e:
+            logger.error("Query execution failed", 
+                        sql=sql[:200] if sql else "None",
+                        error=str(e))
+            raise DatabaseConnectionError(f"Query execution failed: {str(e)}")
 
 
 # Global instance

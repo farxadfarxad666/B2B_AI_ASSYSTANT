@@ -7,6 +7,7 @@ from infrastructure.repositories.card_repository import CardRepository
 from infrastructure.repositories.dashboard_tile_repository import DashboardTileRepository
 from infrastructure.repositories.connection_repository import ConnectionRepository
 from services.dashboard_service import DashboardService
+from services.collection_service import CollectionService
 from services.query_service import QueryService
 from presentation.schemas.dashboard_schemas import (
     CollectionResponse,
@@ -29,42 +30,43 @@ logger = structlog.get_logger()
 dashboard_router = APIRouter(prefix="", tags=["dashboard"])
 
 
-async def get_dashboard_service(db: AsyncSession = Depends(get_internal_db)) -> DashboardService:
-    """Dependency to get dashboard service."""
-    from infrastructure.repositories.query_repository import QueryRepository
-    from infrastructure.external_services.llm_service import LLMService
-    from services.query_service import QueryService
-    
+async def get_collection_service(db: AsyncSession = Depends(get_internal_db)) -> CollectionService:
+    """Dependency to get collection service."""
     collection_repo = CollectionRepository(db)
     dashboard_repo = DashboardRepository(db)
     card_repo = CardRepository(db)
     tile_repo = DashboardTileRepository(db)
     
-    # Initialize query service
-    query_repo = QueryRepository(db)
-    connection_repo = ConnectionRepository(db)
-    llm_service = LLMService()
-    query_service = QueryService(query_repo, llm_service, connection_repo)
-    
-    return DashboardService(
+    return CollectionService(
         collection_repo,
         dashboard_repo,
         card_repo,
-        tile_repo,
-        query_service
+        tile_repo
+    )
+
+async def get_dashboard_service(db: AsyncSession = Depends(get_internal_db)) -> DashboardService:
+    """Dependency to get dashboard service."""
+    from infrastructure.external_services.llm_service import LLMService
+    
+    connection_repo = ConnectionRepository(db)
+    llm_service = LLMService()
+    
+    return DashboardService(
+        connection_repo,
+        llm_service
     )
 
 
 @dashboard_router.post("/collections/ensure-personal")
 async def ensure_personal_collection(
     current_user = Depends(get_current_user),
-    dashboard_service: DashboardService = Depends(get_dashboard_service)
+    collection_service: CollectionService = Depends(get_collection_service)
 ):
     """Ensure user has a personal collection."""
     try:
         user_id = current_user.user_id
         tenant_id = current_user.tenant_id
-        collection_id = await dashboard_service.ensure_personal_collection(user_id, tenant_id)
+        collection_id = await collection_service.ensure_personal_collection(user_id, tenant_id)
         
         return {"collection_id": collection_id}
         
@@ -127,15 +129,15 @@ async def create_card(
 async def list_dashboards(
     collection_id: int,
     current_user = Depends(get_current_user),
-    dashboard_service: DashboardService = Depends(get_dashboard_service)
+    collection_service: CollectionService = Depends(get_collection_service)
 ):
     """List dashboards in a collection."""
     try:
         user_id = current_user.user_id
         tenant_id = current_user.tenant_id
         
-        dashboards = await dashboard_service.get_dashboards_by_collection(
-            user_id, tenant_id, collection_id
+        dashboards = await collection_service.list_dashboards(
+            collection_id, user_id, tenant_id
         )
         
         return [

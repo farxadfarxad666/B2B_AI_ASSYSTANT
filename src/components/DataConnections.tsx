@@ -127,8 +127,8 @@ const DataConnections: React.FC = () => {
     setDeleteConfirmation({ isOpen: false, connection: null });
   };
 
-  const getDatabaseIcon = (type: string) => {
-    const iconClass = "w-8 h-8";
+  const getDatabaseIcon = (type: string, className?: string) => {
+    const iconClass = className || "w-8 h-8";
     switch (type) {
       case 'postgresql':
         return <div className={`${iconClass} bg-blue-500 rounded-lg flex items-center justify-center text-white font-bold text-xs`}>PG</div>;
@@ -198,89 +198,162 @@ const DataConnections: React.FC = () => {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
               {connections.map((connection) => (
                 <div
                   key={connection.id}
-                  className="bg-white/80 backdrop-blur-xl border border-gray-200 rounded-2xl shadow-sm hover:shadow-md transition-all duration-200"
+                  className="group relative bg-white/90 backdrop-blur-xl border border-gray-200/50 rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-300 transform hover:scale-[1.02] overflow-hidden"
                 >
-                  <div className="p-6">
-                    <div className="flex items-start justify-between mb-4">
-                      <div className="flex items-center space-x-3">
-                        {getDatabaseIcon(connection.database_type)}
-                        <div className="min-w-0 flex-1">
-                          <h3 className="font-semibold text-gray-900 truncate">{connection.name}</h3>
-                          <p className="text-sm text-gray-500 capitalize">{connection.database_type}</p>
+                  {/* Status gradient overlay */}
+                  <div className={`absolute top-0 left-0 right-0 h-1 ${
+                    connection.is_active 
+                      ? 'bg-gradient-to-r from-green-400 via-emerald-500 to-green-600' 
+                      : 'bg-gradient-to-r from-gray-400 via-gray-500 to-gray-600'
+                  }`} />
+                  
+                  <div className="p-7">
+                    {/* Header */}
+                    <div className="flex items-start justify-between mb-6">
+                      <div className="flex items-center space-x-4">
+                        <div className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-lg ${
+                          connection.database_type === 'postgresql' 
+                            ? 'bg-gradient-to-br from-blue-500 to-blue-600' 
+                            : connection.database_type === 'mysql'
+                            ? 'bg-gradient-to-br from-orange-500 to-orange-600'
+                            : connection.database_type === 'sqlite'
+                            ? 'bg-gradient-to-br from-gray-500 to-gray-600'
+                            : 'bg-gradient-to-br from-purple-500 to-purple-600'
+                        }`}>
+                          {getDatabaseIcon(connection.database_type, 'w-7 h-7 text-white')}
                         </div>
-                      </div>
-                      
-                      <div className="flex items-center space-x-1">
-                        {connection.is_active ? (
-                          <CheckCircleIcon className="w-5 h-5 text-green-500" title="Active" />
-                        ) : (
-                          <XCircleIcon className="w-5 h-5 text-red-500" title="Inactive" />
-                        )}
+                        <div className="min-w-0 flex-1">
+                          <h3 className="font-bold text-xl text-gray-900 truncate mb-1">{connection.name}</h3>
+                          <div className="flex items-center space-x-2">
+                            <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold ${
+                              connection.database_type === 'postgresql' 
+                                ? 'bg-blue-100 text-blue-800' 
+                                : connection.database_type === 'mysql'
+                                ? 'bg-orange-100 text-orange-800'
+                                : connection.database_type === 'sqlite'
+                                ? 'bg-gray-100 text-gray-800'
+                                : 'bg-purple-100 text-purple-800'
+                            }`}>
+                              {connection.database_type.toUpperCase()}
+                            </span>
+                            <div className={`flex items-center space-x-1 px-2 py-1 rounded-full text-xs font-medium ${
+                              connection.is_active 
+                                ? 'bg-green-100 text-green-700' 
+                                : 'bg-red-100 text-red-700'
+                            }`}>
+                              <div className={`w-2 h-2 rounded-full ${
+                                connection.is_active ? 'bg-green-500' : 'bg-red-500'
+                              }`} />
+                              <span>{connection.is_active ? 'Online' : 'Offline'}</span>
+                            </div>
+                          </div>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="space-y-2 mb-4">
-                      <div className="text-sm text-gray-600">
-                        <span className="font-medium">Host:</span> {connection.host || 'N/A'}:{connection.port || 'N/A'}
-                      </div>
-                      <div className="text-sm text-gray-600">
-                        <span className="font-medium">Database:</span> {connection.database_name || 'N/A'}
-                      </div>
-                      <div className="text-sm text-gray-600">
-                        <span className="font-medium">User:</span> {connection.username || 'N/A'}
+                    {/* Connection Details */}
+                    <div className="bg-gray-50/50 rounded-xl p-4 mb-6 space-y-3">
+                      <div className="grid grid-cols-1 gap-3">
+                        <div className="flex items-center space-x-3">
+                          <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center">
+                            <CircleStackIcon className="w-4 h-4 text-blue-600" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Host</p>
+                            <p className="text-sm font-semibold text-gray-900 truncate">
+                              {connection.host || 'localhost'}:{connection.port || '5432'}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center space-x-3">
+                          <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center">
+                            <CircleStackIcon className="w-4 h-4 text-emerald-600" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Database</p>
+                            <p className="text-sm font-semibold text-gray-900 truncate">
+                              {connection.database_name || 'N/A'}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center space-x-3">
+                          <div className="w-8 h-8 rounded-lg bg-purple-100 flex items-center justify-center">
+                            <svg className="w-4 h-4 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                            </svg>
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">User</p>
+                            <p className="text-sm font-semibold text-gray-900 truncate">
+                              {connection.username || 'N/A'}
+                            </p>
+                          </div>
+                        </div>
                       </div>
                       
-                      {connection.last_connected_at && (
-                        <div className="text-sm text-gray-600">
-                          <span className="font-medium">Last connected:</span> {new Date(connection.last_connected_at).toLocaleDateString()}
+                      {connection.last_scan_at && (
+                        <div className="pt-2 border-t border-gray-200">
+                          <p className="text-xs text-gray-500">
+                            Last scan: {new Date(connection.last_scan_at).toLocaleDateString()}
+                          </p>
                         </div>
                       )}
                     </div>
 
-                    <div className="flex items-center space-x-2">
-                      <button
-                        onClick={() => handleTestConnection(connection)}
-                        disabled={testingConnection === connection.id}
-                        className="flex items-center space-x-1 px-3 py-2 text-sm bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition-colors duration-200 disabled:opacity-50"
-                      >
-                        {testingConnection === connection.id ? (
-                          <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
-                        ) : (
-                          <BoltIcon className="w-4 h-4" />
-                        )}
-                        <span>Test</span>
-                      </button>
+                    {/* Action Buttons */}
+                    <div className="flex items-center justify-between space-x-2">
+                      <div className="flex items-center space-x-2">
+                        <button
+                          onClick={() => handleTestConnection(connection)}
+                          disabled={testingConnection === connection.id}
+                          className="flex items-center space-x-2 px-4 py-2.5 text-sm font-semibold bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-xl hover:from-blue-600 hover:to-blue-700 transition-all duration-200 disabled:opacity-50 shadow-lg hover:shadow-xl transform hover:scale-105"
+                        >
+                          {testingConnection === connection.id ? (
+                            <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                          ) : (
+                            <BoltIcon className="w-4 h-4" />
+                          )}
+                          <span>Test</span>
+                        </button>
 
-                      <button
-                        onClick={() => handleToggleStatus(connection)}
-                        className={`flex items-center space-x-1 px-3 py-2 text-sm rounded-lg transition-colors duration-200 ${
-                          connection.is_active 
-                            ? 'bg-red-100 text-red-700 hover:bg-red-200'
-                            : 'bg-green-100 text-green-700 hover:bg-green-200'
-                        }`}
-                      >
-                        <span>{connection.is_active ? 'Disable' : 'Enable'}</span>
-                      </button>
+                        <button
+                          onClick={() => handleViewConnection(connection)}
+                          className="flex items-center space-x-2 px-4 py-2.5 text-sm font-semibold bg-gradient-to-r from-emerald-500 to-emerald-600 text-white rounded-xl hover:from-emerald-600 hover:to-emerald-700 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:scale-105"
+                        >
+                          <EyeIcon className="w-4 h-4" />
+                          <span>Explore</span>
+                        </button>
+                      </div>
 
-                      <button
-                        onClick={() => handleViewConnection(connection)}
-                        className="flex items-center space-x-1 px-3 py-2 text-sm bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors duration-200"
-                      >
-                        <EyeIcon className="w-4 h-4" />
-                        <span>View</span>
-                      </button>
+                      <div className="flex items-center space-x-2">
+                        <button
+                          onClick={() => handleToggleStatus(connection)}
+                          className={`p-2.5 rounded-xl transition-all duration-200 shadow-lg hover:shadow-xl transform hover:scale-105 ${
+                            connection.is_active 
+                              ? 'bg-gradient-to-r from-red-500 to-red-600 text-white hover:from-red-600 hover:to-red-700'
+                              : 'bg-gradient-to-r from-green-500 to-green-600 text-white hover:from-green-600 hover:to-green-700'
+                          }`}
+                          title={connection.is_active ? 'Disable Connection' : 'Enable Connection'}
+                        >
+                          {connection.is_active ? (
+                            <XCircleIcon className="w-4 h-4" />
+                          ) : (
+                            <CheckCircleIcon className="w-4 h-4" />
+                          )}
+                        </button>
 
-                      <button
-                        onClick={() => handleDeleteConnection(connection)}
-                        className="flex items-center space-x-1 px-3 py-2 text-sm bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors duration-200"
-                      >
-                        <TrashIcon className="w-4 h-4" />
-                        <span>Delete</span>
-                      </button>
+                        <button
+                          onClick={() => handleDeleteConnection(connection)}
+                          className="p-2.5 bg-gradient-to-r from-gray-500 to-gray-600 text-white rounded-xl hover:from-gray-600 hover:to-gray-700 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:scale-105"
+                          title="Delete Connection"
+                        >
+                          <TrashIcon className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>

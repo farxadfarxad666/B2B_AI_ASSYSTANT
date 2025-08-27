@@ -72,7 +72,11 @@ export interface DataAnalysis {
 }
 
 export class SchemaInspector {
-  private dbManager = new DatabaseManager();
+  private dbManager: DatabaseManager;
+
+  constructor(dbManager: DatabaseManager) {
+    this.dbManager = dbManager;
+  }
 
   async inspectSchema(connection: DatabaseConnection): Promise<DatabaseSchema> {
     switch (connection.type) {

@@ -30,7 +30,7 @@ class MCPBridgeService:
     """Service for communicating with MCP Database Server via stdio"""
     
     def __init__(self):
-        self.mcp_server_path = "/home/riadsultanov/Documents/B2BProject/B2B_AI_ASSYSTANT/mcp-database-server"
+        self.mcp_server_path = "/mcp-database-server"
         self.connection_cache = {}
         self.process = None
     
@@ -63,7 +63,9 @@ class MCPBridgeService:
     
     async def send_mcp_request(self, method: str, params: Dict[str, Any]) -> Dict[str, Any]:
         """Send request to MCP server via JSON-RPC over stdio"""
-        if not self.process:
+        # Check if process is still alive
+        if not self.process or self.process.returncode is not None:
+            logger.info("MCP server process not running, starting...")
             if not await self.start_mcp_server():
                 raise Exception("Failed to start MCP server")
         
@@ -87,6 +89,7 @@ class MCPBridgeService:
                 raise Exception("No response from MCP server")
             
             response_text = response_line.decode().strip()
+            
             if not response_text:
                 raise Exception("Empty response from MCP server")
                 
@@ -104,6 +107,9 @@ class MCPBridgeService:
     async def connect_to_database(self, connection_id: str, db_config: Dict[str, Any]) -> bool:
         """Connect to database via MCP server"""
         try:
+            # Always cache the config so we can reconnect later if needed
+            self.connection_cache[connection_id] = db_config
+            
             result = await self.send_mcp_request("tools/call", {
                 "name": "connect_database",
                 "arguments": {
@@ -123,7 +129,6 @@ class MCPBridgeService:
             if result.get("content") and len(result["content"]) > 0:
                 content = json.loads(result["content"][0]["text"])
                 if content.get("success"):
-                    self.connection_cache[connection_id] = db_config
                     logger.info("MCP database connection successful", connection_id=connection_id)
                     return True
             
@@ -182,6 +187,36 @@ class MCPBridgeService:
     async def execute_query(self, connection_id: str, sql: str, limit: int = 1000) -> MCPQueryResult:
         """Execute SQL query via MCP server"""
         try:
+            # If connection not in cache but we have the config, try to reconnect
+            if connection_id not in self.connection_cache:
+                logger.error("Connection not found in cache for query execution", connection_id=connection_id)
+                return MCPQueryResult(
+                    data=[],
+                    columns=[],
+                    row_count=0,
+                    execution_time_ms=0,
+                    success=False,
+                    error_message="Database connection not established"
+                )
+            
+            # Try to reconnect to database if MCP process was restarted
+            db_config = self.connection_cache[connection_id]
+            reconnect_result = await self.send_mcp_request("tools/call", {
+                "name": "connect_database",
+                "arguments": {
+                    "connectionId": connection_id,
+                    "config": {
+                        "type": db_config['database_type'],
+                        "host": db_config['host'],
+                        "port": db_config['port'],
+                        "database": db_config['database'],
+                        "username": db_config['username'],
+                        "password": db_config['password']
+                    }
+                }
+            })
+            
+            # Now execute the query
             result = await self.send_mcp_request("tools/call", {
                 "name": "execute_query",
                 "arguments": {

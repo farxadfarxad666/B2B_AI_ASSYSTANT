@@ -182,9 +182,8 @@ const DatabaseSchemaViewer: React.FC<DatabaseSchemaViewerProps> = ({
       setSchemas(mockSchemas);
       // Auto-expand the first schema
       setExpandedSchemas(new Set([mockSchemas[0]?.name]));
-    } finally {
-      setLoading(false);
     }
+    setLoading(false);
   };
 
   const loadSampleData = async (table: Table) => {
