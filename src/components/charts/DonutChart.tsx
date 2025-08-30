@@ -77,9 +77,9 @@ const DonutChart: React.FC<DonutChartProps> = ({
   let cumulativePercentage = 0;
 
   return (
-    <div className="flex items-center justify-center space-x-8">
+    <div className="flex flex-col lg:flex-row items-center justify-center lg:space-x-8 space-y-4 lg:space-y-0">
       {/* Donut Chart */}
-      <div className="relative" style={{ width: size, height: size }}>
+      <div className="relative flex-shrink-0" style={{ width: size, height: size }}>
         <svg width={size} height={size} className="transform -rotate-90">
           {/* Background circle */}
           <circle
@@ -135,21 +135,20 @@ const DonutChart: React.FC<DonutChartProps> = ({
       </div>
       
       {/* Legend */}
-      <div className="space-y-3 max-w-xs">
-        {data.map((item, index) => (
-          <div key={index} className="flex items-center justify-between p-3 bg-gray-50/80 backdrop-blur-sm rounded-xl border border-gray-200/50 hover:shadow-md transition-all duration-300 transform hover:scale-105">
-            <div className="flex items-center space-x-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2 w-full lg:max-w-xs">
+        {data.slice(0, 10).map((item, index) => (
+          <div key={index} className="flex items-center justify-between p-2 bg-gray-50/80 backdrop-blur-sm rounded-lg border border-gray-200/50 hover:shadow-md transition-all duration-300">
+            <div className="flex items-center space-x-2">
               <div 
-                className="w-4 h-4 rounded-full shadow-sm"
+                className="w-3 h-3 rounded-full shadow-sm flex-shrink-0"
                 style={{ backgroundColor: solidColors[index % solidColors.length] }}
               />
-              <span className="text-sm font-medium text-gray-700 truncate max-w-[120px]">
+              <span className="text-xs font-medium text-gray-700 truncate max-w-[100px]">
                 {item.name}
               </span>
             </div>
             <div className="text-right">
-              <div className="text-sm font-bold text-gray-900">{item.percentage.toFixed(1)}%</div>
-              <div className="text-xs text-gray-500">{item.value.toLocaleString()}</div>
+              <div className="text-xs font-bold text-gray-900">{item.percentage.toFixed(1)}%</div>
             </div>
           </div>
         ))}

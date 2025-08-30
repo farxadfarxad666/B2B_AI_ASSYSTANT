@@ -13,11 +13,15 @@ export interface QueryResponse {
   question: string;
   generated_sql?: string;
   result_preview?: any[];
+  data?: any[];  // Add data field that backend returns
+  result?: any[];  // Alternative field name
+  columns?: string[];  // Column names
   row_count?: number;
   execution_time_ms?: number;
   error_message?: string;
   message?: string;
   created_at: string;
+  cached?: boolean;
 }
 
 export interface QueryResult {

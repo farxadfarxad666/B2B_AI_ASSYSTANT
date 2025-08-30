@@ -7,14 +7,16 @@ from infrastructure.external_services.llm_service import LLMService
 from services.webhook_service import webhook_service
 from services.visualization_service import visualization_service, ChartConfig, ChartType
 from services.mcp_bridge_service import mcp_bridge
+from services.schema_cache_service import SchemaCacheService
 from shared.constants import QueryStatus
 from shared.exceptions import QueryExecutionError
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from uuid import UUID
 import uuid
 from datetime import datetime
 import json
 import pandas as pd
+import asyncio
 import structlog
 
 logger = structlog.get_logger()
@@ -27,6 +29,7 @@ class QueryService:
         self.query_repository = query_repository
         self.llm_service = llm_service
         self.connection_repository = connection_repository
+        self.schema_cache_service = SchemaCacheService(connection_repository)
     
     async def process_question(
         self, 
@@ -197,9 +200,82 @@ class QueryService:
                              connection_id=connection_id, error=str(mcp_error))
                 mcp_connected = False
             
-            # Get schema context - try MCP first, fallback to basic
+            # FIRST: Try to get cached schema for better query generation
+            # Check if schema exists first
+            cache_file = self.schema_cache_service.get_cache_file_path(
+                connection.database_name, 
+                query.connection_id
+            )
+            
+            is_first_time = not cache_file.exists()
+            
+            if is_first_time:
+                # Update query status to indicate schema discovery
+                await self.query_repository.update(
+                    query.id, 
+                    status="discovering_schema",
+                    processing_details={
+                        "message": "First-time setup: Discovering database structure...",
+                        "stage": "schema_discovery",
+                        "steps": [
+                            "Connecting to database",
+                            "Discovering tables and columns", 
+                            "Verifying relationships",
+                            "Validating schema accuracy"
+                        ],
+                        "is_first_time": True
+                    }
+                )
+                await self.query_repository.session.commit()  # Force commit to ensure status is saved
+                
+                logger.info("First-time schema discovery starting", 
+                          query_id=query.id,
+                          database=connection.database_name)
+                
+                # Add a small delay to ensure frontend can detect the status
+                await asyncio.sleep(0.5)
+            
+            cached_schema = await self.schema_cache_service.get_or_discover_schema(query.connection_id)
             schema_context = {}
-            if mcp_connected:
+            
+            if cached_schema:
+                logger.info("Using cached database schema", 
+                          database=cached_schema.database_name,
+                          tables_count=cached_schema.statistics.get('total_tables', 0))
+                
+                # Convert cached schema to context format for LLM
+                schema_context = {
+                    "database_type": connection.database_type.value,
+                    "database": connection.database_name,
+                    "full_schema": cached_schema,  # Pass full schema object
+                    "tables": []  # Will be populated below
+                }
+                
+                # Extract table list for backward compatibility
+                for schema_name, tables in cached_schema.schemas.items():
+                    for table in tables:
+                        table_info = {
+                            "schema": schema_name,
+                            "name": table.table_name,
+                            "full_name": table.full_name,
+                            "columns": [
+                                {
+                                    "name": col.name,
+                                    "type": col.data_type,
+                                    "is_primary_key": col.is_primary_key,
+                                    "is_foreign_key": col.is_foreign_key,
+                                    "foreign_key": f"{col.foreign_key_table}.{col.foreign_key_column}" if col.is_foreign_key else None
+                                }
+                                for col in table.columns
+                            ],
+                            "row_count": table.row_count,
+                            "primary_keys": table.primary_keys,
+                            "foreign_keys": table.foreign_keys
+                        }
+                        schema_context["tables"].append(table_info)
+            
+            # If no cached schema, try MCP as fallback
+            elif mcp_connected:
                 try:
                     mcp_schema = await mcp_bridge.get_schema_context(connection_id)
                     # MCP returns a list of tables, wrap it in the expected format
@@ -215,18 +291,19 @@ class QueryService:
                     logger.warning("Failed to get schema from MCP", error=str(e))
                     schema_context = {"tables": [], "database_type": connection.database_type.value}
             else:
-                # Basic schema context when MCP not available
+                # Basic schema context when neither cached schema nor MCP available
                 schema_context = {
                     "database_type": connection.database_type.value,
                     "tables": [],  # Would need to implement direct schema introspection
                     "database": connection.database_name
                 }
             
-            # Generate SQL using LLM with available schema context
+            # Generate SQL using LLM with enhanced schema context
             sql_result = await self.llm_service.generate_sql(
                 question=query.question,
-                schema_context=schema_context.get("tables", []),
-                connection_id=query.connection_id
+                schema_context=schema_context,  # Pass full context now
+                connection_id=query.connection_id,
+                cached_schema=cached_schema  # Pass cached schema for better query generation
             )
             
             query.generated_sql = sql_result["sql"]

@@ -2,6 +2,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { queryService, QueryResponse } from '../services/query';
 import DynamicInsightsDashboard from './DynamicInsightsDashboard';
+import ChatDataPreview from './chat/ChatDataPreview';
+import SchemaDiscoveryProgress from './SchemaDiscoveryProgress';
+import { queryCache } from '../services/queryCache';
 import { 
   PaperAirplaneIcon, 
   MicrophoneIcon, 
@@ -26,6 +29,8 @@ interface Message {
   queryId?: string;
   queryResponse?: QueryResponse;
   queryResult?: any;
+  showDataPreview?: boolean;
+  cachedData?: any[];
 }
 
 const AIAssistant: React.FC = () => {
@@ -34,6 +39,7 @@ const AIAssistant: React.FC = () => {
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showDashboard, setShowDashboard] = useState(false);
+  const [showSchemaDiscovery, setShowSchemaDiscovery] = useState(false);
   const [currentUserQuery, setCurrentUserQuery] = useState<string>('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -143,6 +149,13 @@ const AIAssistant: React.FC = () => {
     }
   };
 
+  const generateProcessingMessage = (question: string, status: string): string => {
+    if (status === 'completed') {
+      return `✅ Analysis complete! Here's what I found in your data:`;
+    }
+    return generateHumanResponse(question);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!inputValue.trim() || isLoading) return;
@@ -184,18 +197,95 @@ const AIAssistant: React.FC = () => {
       // Poll for query status updates
       await queryService.pollQueryStatus(
         queryResponse.id || queryResponse.query_id || '',  // Use 'id' from backend
-        (status) => {
+        async (status) => {
           const queryId = queryResponse.id || queryResponse.query_id;
-          setMessages(prev => prev.map(msg => 
-            msg.queryId === queryId 
-              ? { 
-                  ...msg, 
-                  status: status.status,
-                  queryResponse: status,
-                  content: formatQueryResponse(status)
-                }
-              : msg
-          ));
+          
+          // Check if this is a schema discovery in progress
+          if (status.status === 'discovering_schema' || 
+              (status.processing_details && status.processing_details.stage === 'schema_discovery')) {
+            // Show schema discovery progress modal
+            setShowSchemaDiscovery(true);
+            
+            // Update the message to indicate schema discovery
+            setMessages(prev => prev.map(msg => 
+              msg.queryId === queryId 
+                ? { 
+                    ...msg, 
+                    content: "First-time database setup in progress. This one-time process ensures accurate query results...",
+                    status: 'processing'
+                  }
+                : msg
+            ));
+            return; // Continue polling
+          }
+          
+          // Hide schema discovery modal if it was showing
+          if (showSchemaDiscovery && status.status !== 'discovering_schema') {
+            setShowSchemaDiscovery(false);
+          }
+          
+          // If query completed, use the data from status response (no separate API call needed)
+          if (status.status === 'completed') {
+            // The status response already contains all the data we need
+            const queryData = status.data || status.result || [];
+            
+            console.log('Query completed with data:', queryData);
+            console.log('Total records:', queryData.length);
+            console.log('First record:', queryData[0]);
+            console.log('All department names:', queryData.map((d: any) => d.name || d.Name));
+            
+            if (queryData && queryData.length > 0) {
+              // Store result in cache
+              queryCache.storeResult(queryId!, {
+                question: currentQuestion,
+                result: queryData,
+                generatedSql: status.generated_sql,
+                rowCount: status.row_count || queryData.length || 0,
+                executionTime: status.execution_time_ms || 0,
+                status: 'completed'
+              });
+
+              // Update message with data preview instead of generic text
+              setMessages(prev => prev.map(msg => 
+                msg.queryId === queryId 
+                  ? { 
+                      ...msg, 
+                      status: status.status,
+                      queryResponse: status,
+                      queryResult: queryData,
+                      cachedData: queryData,
+                      showDataPreview: true,
+                      content: generateProcessingMessage(currentQuestion, 'completed')
+                    }
+                  : msg
+              ));
+            } else {
+              // No data returned, show text response
+              console.log('No data in query result, showing text response');
+              setMessages(prev => prev.map(msg => 
+                msg.queryId === queryId 
+                  ? { 
+                      ...msg, 
+                      status: status.status,
+                      queryResponse: status,
+                      content: formatQueryResponse(status)
+                    }
+                  : msg
+              ));
+            }
+          } else {
+            // For processing/failed states, use regular text response
+            setMessages(prev => prev.map(msg => 
+              msg.queryId === queryId 
+                ? { 
+                    ...msg, 
+                    status: status.status,
+                    queryResponse: status,
+                    content: formatQueryResponse(status)
+                  }
+                : msg
+            ));
+          }
         }
       );
 
@@ -256,6 +346,12 @@ const AIAssistant: React.FC = () => {
 
   return (
     <div className="flex-1 flex flex-col bg-gradient-to-br from-slate-50 to-blue-50">
+      {/* Schema Discovery Progress Modal */}
+      <SchemaDiscoveryProgress 
+        isVisible={showSchemaDiscovery}
+        onComplete={() => setShowSchemaDiscovery(false)}
+      />
+      
       {/* Header */}
       <div className="bg-white/80 backdrop-blur-xl border-b border-gray-200 shadow-sm px-6 py-4">
         <div className="flex items-center justify-between">
@@ -308,8 +404,23 @@ const AIAssistant: React.FC = () => {
                   </p>
                 </div>
 
-                {/* Business Dashboard Button */}
-                {message.type === 'assistant' && message.queryId && (
+                {/* Chat Data Preview - Show mini-charts with real data */}
+                {message.type === 'assistant' && message.showDataPreview && message.cachedData && (
+                  <div className="mt-4">
+                    <ChatDataPreview
+                      queryResult={message.cachedData}
+                      onViewFullInsights={() => {
+                        setCurrentUserQuery(message.queryResponse?.question || '');
+                        setShowDashboard(true);
+                      }}
+                      executionTime={message.queryResponse?.execution_time_ms}
+                      rowCount={message.queryResponse?.row_count}
+                    />
+                  </div>
+                )}
+
+                {/* Business Dashboard Button - Only show if no ChatDataPreview */}
+                {message.type === 'assistant' && message.queryId && !message.showDataPreview && (
                   <div className="mt-4 space-y-3">
                     {message.status === 'processing' && (
                       <div className="flex items-center space-x-2">
@@ -463,6 +574,20 @@ const AIAssistant: React.FC = () => {
         isOpen={showDashboard} 
         onClose={() => setShowDashboard(false)}
         userQuery={currentUserQuery || "Give me full information about departments customers and sales please"}
+        cachedData={(() => {
+          // Get cached data for the most recent completed query
+          const latestMessage = messages
+            .filter(msg => msg.type === 'assistant' && msg.cachedData && msg.showDataPreview)
+            .pop();
+          return latestMessage?.cachedData;
+        })()}
+        queryId={(() => {
+          // Get queryId for the most recent completed query
+          const latestMessage = messages
+            .filter(msg => msg.type === 'assistant' && msg.queryId && msg.showDataPreview)
+            .pop();
+          return latestMessage?.queryId;
+        })()}
       />
     </div>
   );

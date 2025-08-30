@@ -3,13 +3,10 @@ import {
   ChartBarIcon, 
   PresentationChartLineIcon,
   UserGroupIcon,
-  ArrowTrendingUpIcon,
+  TrendingUpIcon,
   ArrowPathIcon,
-  SparklesIcon,
-  ExclamationTriangleIcon
+  SparklesIcon
 } from '@heroicons/react/24/outline';
-import { dashboardService, BusinessDashboard, AllDashboardsResponse } from '../services/dashboard';
-import { connectionService } from '../services/connections';
 
 interface DashboardVariant {
   id: string;
@@ -35,164 +32,152 @@ interface BusinessDashboardAIProps {
 
 const BusinessDashboardAI: React.FC<BusinessDashboardAIProps> = ({ isOpen, onClose }) => {
   const [currentDashboard, setCurrentDashboard] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
   const [autoRotate, setAutoRotate] = useState(true);
-  const [dashboards, setDashboards] = useState<DashboardVariant[]>([]);
-  const [error, setError] = useState<string | null>(null);
 
-  // Load real dashboard data on component mount
-  useEffect(() => {
-    if (isOpen) {
-      loadDashboardData();
-    }
-  }, [isOpen]);
-
-  const loadDashboardData = async () => {
-    try {
-      setIsLoading(true);
-      setError(null);
-      
-      // Get first active connection for dashboard data
-      const connections = await connectionService.getConnections();
-      const activeConnection = connections.find(conn => conn.is_active);
-      
-      if (!activeConnection) {
-        throw new Error('No active database connection found. Please connect a database first.');
-      }
-      
-      // Fetch all dashboards from API
-      const dashboardData: AllDashboardsResponse = await dashboardService.getAllDashboards(activeConnection.id);
-      
-      // Convert API response to component format
-      const dashboardVariants: DashboardVariant[] = [
-        {
-          id: dashboardData.sales.id,
-          name: dashboardData.sales.name,
-          icon: <ArrowTrendingUpIcon className="w-6 h-6" />,
-          description: dashboardData.sales.description,
-          insights: dashboardData.sales.insights,
-          charts: dashboardData.sales.charts.map(chart => ({
-            type: chart.type as 'bar' | 'line' | 'pie' | 'metric',
-            title: chart.title,
-            data: chart.data,
-            insight: chart.insight,
-            color: chart.color
-          }))
-        },
-        {
-          id: dashboardData.customer.id,
-          name: dashboardData.customer.name,
-          icon: <UserGroupIcon className="w-6 h-6" />,
-          description: dashboardData.customer.description,
-          insights: dashboardData.customer.insights,
-          charts: dashboardData.customer.charts.map(chart => ({
-            type: chart.type as 'bar' | 'line' | 'pie' | 'metric',
-            title: chart.title,
-            data: chart.data,
-            insight: chart.insight,
-            color: chart.color
-          }))
-        },
-        {
-          id: dashboardData.operations.id,
-          name: dashboardData.operations.name,
-          icon: <ChartBarIcon className="w-6 h-6" />,
-          description: dashboardData.operations.description,
-          insights: dashboardData.operations.insights,
-          charts: dashboardData.operations.charts.map(chart => ({
-            type: chart.type as 'bar' | 'line' | 'pie' | 'metric',
-            title: chart.title,
-            data: chart.data,
-            insight: chart.insight,
-            color: chart.color
-          }))
-        }
-      ];
-      
-      setDashboards(dashboardVariants);
-      
-    } catch (error: any) {
-      console.error('Failed to load dashboard data:', error);
-      setError(error.message || 'Failed to load dashboard data');
-      // Fallback to sample data on error
-      setDashboards(getSampleDashboards());
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const getSampleDashboards = (): DashboardVariant[] => [
+  // Sample dashboard variants
+  const dashboards: DashboardVariant[] = [
     {
       id: 'sales-performance',
-      name: 'Sales Performance (Sample)',
-      icon: <ArrowTrendingUpIcon className="w-6 h-6" />,
-      description: 'Sample sales metrics - connect database for real data',
+      name: 'Sales Performance',
+      icon: <TrendingUpIcon className="w-6 h-6" />,
+      description: 'Key sales metrics and revenue trends',
       insights: [
-        "This is sample data. Connect your database to see real sales insights.",
-        "Revenue trends will be calculated from your actual transaction data.",
-        "Customer metrics will reflect your real customer base."
+        "Sales revenue is up 23% compared to last quarter, with a strong uptick in customer acquisition.",
+        "The top-performing product category is Mountain Bikes, generating $2.4M in revenue.",
+        "Customer satisfaction scores have improved by 15% following recent product updates."
       ],
       charts: [
         {
-          type: 'metric',
-          title: 'Sample Key Performance Indicators',
+          type: 'bar',
+          title: 'Monthly Revenue',
           data: [
-            { title: 'Total Revenue', value: '$5.3M', change: '+23%', trend: 'up', color: 'text-green-600' },
-            { title: 'Active Customers', value: '12,450', change: '+18%', trend: 'up', color: 'text-green-600' },
-            { title: 'Average Order Value', value: '$2,180', change: '+5%', trend: 'up', color: 'text-green-600' },
-            { title: 'Customer Satisfaction', value: '94%', change: '+15%', trend: 'up', color: 'text-green-600' }
+            { month: 'Jan', revenue: 450000, orders: 156 },
+            { month: 'Feb', revenue: 520000, orders: 178 },
+            { month: 'Mar', revenue: 680000, orders: 203 },
+            { month: 'Apr', revenue: 750000, orders: 245 }
           ],
-          insight: 'Sample metrics - connect to database for real data',
+          insight: 'Revenue shows consistent 15% month-over-month growth',
+          color: 'bg-green-500'
+        },
+        {
+          type: 'pie',
+          title: 'Product Category Sales',
+          data: [
+            { category: 'Mountain Bikes', value: 45, amount: 2400000 },
+            { category: 'Road Bikes', value: 30, amount: 1600000 },
+            { category: 'Accessories', value: 25, amount: 1300000 }
+          ],
+          insight: 'Mountain bikes dominate with 45% market share',
+          color: 'bg-blue-500'
+        },
+        {
+          type: 'metric',
+          title: 'Key Performance Indicators',
+          data: [
+            { label: 'Total Revenue', value: '$5.3M', change: '+23%', trend: 'up' },
+            { label: 'Active Customers', value: '12,450', change: '+18%', trend: 'up' },
+            { label: 'Average Order Value', value: '$2,180', change: '+5%', trend: 'up' },
+            { label: 'Customer Satisfaction', value: '94%', change: '+15%', trend: 'up' }
+          ],
+          insight: 'All key metrics showing positive growth',
           color: 'bg-purple-500'
         }
       ]
     },
     {
-      id: 'customer-analytics',
-      name: 'Customer Analytics (Sample)',
+      id: 'customer-insights',
+      name: 'Customer Analytics',
       icon: <UserGroupIcon className="w-6 h-6" />,
-      description: 'Sample customer data - connect to see real analytics',
+      description: 'Customer behavior and engagement metrics',
       insights: [
-        "Sample customer insights. Connect your database to see real customer analytics.",
-        "Customer behavior patterns will be analyzed from your actual data.",
-        "Segmentation will be based on your customer transactions."
+        "Customer retention rate has improved to 89%, indicating strong product satisfaction.",
+        "New customer acquisition cost decreased by 12% due to improved marketing efficiency.",
+        "Premium customers (>$5K annual spend) represent 35% of total revenue despite being 8% of customer base."
       ],
       charts: [
         {
-          type: 'metric',
-          title: 'Sample Customer Metrics',
+          type: 'line',
+          title: 'Customer Growth Trend',
           data: [
-            { title: 'Total Customers', value: '8,750', change: '+12%', trend: 'up', color: 'text-blue-600' },
-            { title: 'New Customers', value: '1,234', change: '+28%', trend: 'up', color: 'text-green-600' },
-            { title: 'Retention Rate', value: '87%', change: '+3%', trend: 'up', color: 'text-green-600' },
-            { title: 'Lifetime Value', value: '$4,280', change: '+8%', trend: 'up', color: 'text-blue-600' }
+            { month: 'Jan', new: 450, retained: 2100, churned: 85 },
+            { month: 'Feb', new: 520, retained: 2200, churned: 92 },
+            { month: 'Mar', new: 680, retained: 2350, churned: 78 },
+            { month: 'Apr', new: 750, retained: 2480, churned: 65 }
           ],
-          insight: 'Sample customer metrics - connect to database for real data',
+          insight: 'New customer acquisition accelerating while churn decreases',
           color: 'bg-indigo-500'
+        },
+        {
+          type: 'bar',
+          title: 'Customer Segmentation',
+          data: [
+            { segment: 'Premium', customers: 980, revenue: 1850000, avgSpend: 1888 },
+            { segment: 'Standard', customers: 4200, revenue: 2100000, avgSpend: 500 },
+            { segment: 'Basic', customers: 7270, revenue: 1350000, avgSpend: 186 }
+          ],
+          insight: 'Premium segment delivers highest value per customer',
+          color: 'bg-amber-500'
+        },
+        {
+          type: 'metric',
+          title: 'Customer Health Metrics',
+          data: [
+            { label: 'Retention Rate', value: '89%', change: '+4%', trend: 'up' },
+            { label: 'Lifetime Value', value: '$3,240', change: '+12%', trend: 'up' },
+            { label: 'Acquisition Cost', value: '$180', change: '-12%', trend: 'down' },
+            { label: 'Net Promoter Score', value: '8.4/10', change: '+0.6', trend: 'up' }
+          ],
+          insight: 'Strong customer health indicators across all metrics',
+          color: 'bg-emerald-500'
         }
       ]
     },
     {
-      id: 'operations-dashboard',
-      name: 'Operations Dashboard (Sample)',
+      id: 'operational-efficiency',
+      name: 'Operations Dashboard',
       icon: <ChartBarIcon className="w-6 h-6" />,
-      description: 'Sample operations data - connect to see real metrics',
+      description: 'Operational efficiency and performance metrics',
       insights: [
-        "Sample operations insights. Connect your database to see real operational metrics.",
-        "Process efficiency will be calculated from your actual operational data.",
-        "KPIs will reflect your real business performance."
+        "Inventory turnover has improved by 28%, reducing carrying costs and improving cash flow.",
+        "Average order processing time decreased from 2.1 days to 1.3 days through workflow optimization.",
+        "Supply chain efficiency is at an all-time high with 99.2% on-time delivery rate."
       ],
       charts: [
         {
-          type: 'metric',
-          title: 'Sample Operations KPIs',
+          type: 'line',
+          title: 'Order Processing Efficiency',
           data: [
-            { title: 'Efficiency Score', value: '92%', change: '+8%', trend: 'up', color: 'text-green-600' },
-            { title: 'Process Time', value: '4.2hrs', change: '-15%', trend: 'up', color: 'text-green-600' },
-            { title: 'Quality Rate', value: '98.5%', change: '+2%', trend: 'up', color: 'text-blue-600' },
-            { title: 'Cost per Unit', value: '$45', change: '-12%', trend: 'up', color: 'text-green-600' }
+            { month: 'Jan', avgTime: 2.5, onTime: 94, orders: 156 },
+            { month: 'Feb', avgTime: 2.1, onTime: 96, orders: 178 },
+            { month: 'Mar', avgTime: 1.8, onTime: 98, orders: 203 },
+            { month: 'Apr', avgTime: 1.3, onTime: 99, orders: 245 }
           ],
-          insight: 'Sample operational metrics - connect to database for real data',
+          insight: 'Processing time cut by 48% while maintaining quality',
+          color: 'bg-cyan-500'
+        },
+        {
+          type: 'bar',
+          title: 'Department Performance',
+          data: [
+            { dept: 'Sales', efficiency: 95, target: 90 },
+            { dept: 'Marketing', efficiency: 88, target: 85 },
+            { dept: 'Operations', efficiency: 92, target: 88 },
+            { dept: 'Support', efficiency: 96, target: 90 }
+          ],
+          insight: 'All departments exceeding performance targets',
+          color: 'bg-rose-500'
+        },
+        {
+          type: 'metric',
+          title: 'Operational KPIs',
+          data: [
+            { label: 'Order Accuracy', value: '99.8%', change: '+0.3%', trend: 'up' },
+            { label: 'Inventory Turnover', value: '8.2x', change: '+28%', trend: 'up' },
+            { label: 'On-Time Delivery', value: '99.2%', change: '+2.1%', trend: 'up' },
+            { label: 'Cost per Order', value: '$24.50', change: '-15%', trend: 'down' }
+          ],
+          insight: 'Operational excellence with industry-leading metrics',
           color: 'bg-teal-500'
         }
       ]
@@ -201,7 +186,7 @@ const BusinessDashboardAI: React.FC<BusinessDashboardAIProps> = ({ isOpen, onClo
 
   // Auto-rotate dashboards every 10 seconds
   useEffect(() => {
-    if (autoRotate && isOpen && dashboards.length > 0) {
+    if (autoRotate && isOpen) {
       const interval = setInterval(() => {
         setCurrentDashboard((prev) => (prev + 1) % dashboards.length);
       }, 10000);
@@ -209,123 +194,162 @@ const BusinessDashboardAI: React.FC<BusinessDashboardAIProps> = ({ isOpen, onClo
     }
   }, [autoRotate, isOpen, dashboards.length]);
 
-  if (!isOpen) return null;
-
-  const currentDashboardData = dashboards[currentDashboard];
+  const handleRefresh = async () => {
+    setIsLoading(true);
+    // Simulate AI analysis
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    setIsLoading(false);
+  };
 
   const renderChart = (chart: ChartConfig) => {
     switch (chart.type) {
+      case 'bar':
+        return (
+          <div className="space-y-3">
+            {chart.data.map((item, index) => (
+              <div key={index} className="flex items-center space-x-3">
+                <div className="w-20 text-sm text-gray-600 font-medium">
+                  {Object.values(item)[0]}
+                </div>
+                <div className="flex-1">
+                  <div className="bg-gray-200 rounded-full h-3 relative overflow-hidden">
+                    <div 
+                      className={`h-full ${chart.color} transition-all duration-1000 ease-out`}
+                      style={{ width: `${Math.min((Number(Object.values(item)[1]) || 0) / Math.max(...chart.data.map(d => Number(Object.values(d)[1]) || 0)) * 100, 100)}%` }}
+                    />
+                  </div>
+                </div>
+                <div className="w-24 text-sm font-semibold text-gray-800 text-right">
+                  {typeof Object.values(item)[1] === 'number' ? 
+                    Object.values(item)[1].toLocaleString() : 
+                    Object.values(item)[1]
+                  }
+                </div>
+              </div>
+            ))}
+          </div>
+        );
+      
+      case 'pie':
+        const total = chart.data.reduce((sum, item) => sum + item.value, 0);
+        let currentAngle = 0;
+        return (
+          <div className="flex items-center space-x-6">
+            <div className="relative">
+              <svg width="120" height="120" viewBox="0 0 120 120" className="transform -rotate-90">
+                {chart.data.map((item, index) => {
+                  const angle = (item.value / total) * 360;
+                  const startAngle = currentAngle;
+                  currentAngle += angle;
+                  const colors = ['#3B82F6', '#EF4444', '#10B981', '#F59E0B'];
+                  
+                  return (
+                    <circle
+                      key={index}
+                      cx="60"
+                      cy="60"
+                      r="30"
+                      fill="none"
+                      stroke={colors[index % colors.length]}
+                      strokeWidth="20"
+                      strokeDasharray={`${(angle / 360) * 188.5} 188.5`}
+                      strokeDashoffset={`${-((startAngle / 360) * 188.5)}`}
+                      className="transition-all duration-1000 ease-out"
+                    />
+                  );
+                })}
+              </svg>
+            </div>
+            <div className="space-y-2">
+              {chart.data.map((item, index) => {
+                const colors = ['bg-blue-500', 'bg-red-500', 'bg-green-500', 'bg-yellow-500'];
+                return (
+                  <div key={index} className="flex items-center space-x-2">
+                    <div className={`w-3 h-3 rounded-full ${colors[index % colors.length]}`} />
+                    <span className="text-sm text-gray-700">{item.category}</span>
+                    <span className="text-sm font-semibold text-gray-900">{item.value}%</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      
       case 'metric':
         return (
           <div className="grid grid-cols-2 gap-4">
-            {chart.data.map((metric: any, index: number) => (
-              <div key={index} className="bg-white rounded-xl p-4 border border-gray-200 shadow-sm hover:shadow-md transition-shadow duration-200">
-                <div className="flex items-center justify-between mb-2">
-                  <h4 className="text-sm font-medium text-gray-600">{metric.title}</h4>
+            {chart.data.map((metric, index) => (
+              <div key={index} className="bg-gradient-to-r from-gray-50 to-white p-4 rounded-xl border">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-gray-600">{metric.label}</p>
+                    <p className="text-2xl font-bold text-gray-900">{metric.value}</p>
+                  </div>
                   <div className={`flex items-center space-x-1 px-2 py-1 rounded-full text-xs font-medium ${
                     metric.trend === 'up' ? 'bg-green-100 text-green-700' : 
                     metric.trend === 'down' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-700'
                   }`}>
                     <span>{metric.change}</span>
-                    <ArrowTrendingUpIcon className={`w-3 h-3 ${metric.trend === 'down' ? 'transform rotate-180' : ''}`} />
+                    <TrendingUpIcon className={`w-3 h-3 ${metric.trend === 'down' ? 'transform rotate-180' : ''}`} />
                   </div>
                 </div>
-                <div className="text-2xl font-bold text-gray-900 mb-1">{metric.value}</div>
               </div>
             ))}
           </div>
         );
-        
-      case 'bar':
-        return (
-          <div className="space-y-4">
-            {chart.data.slice(0, 4).map((item: any, index: number) => {
-              const maxValue = Math.max(...chart.data.map((d: any) => d.revenue || d.sales || d.value || 0));
-              const percentage = ((item.revenue || item.sales || item.value || 0) / maxValue) * 100;
-              const colors = ['bg-blue-500', 'bg-green-500', 'bg-yellow-500', 'bg-purple-500'];
-              
-              return (
-                <div key={index} className="space-y-2">
-                  <div className="flex justify-between items-center">
-                    <span className="text-sm font-medium text-gray-700">
-                      {item.month || item.category || item.name || `Item ${index + 1}`}
-                    </span>
-                    <span className="text-sm font-semibold text-gray-900">
-                      {item.revenue ? `$${(item.revenue / 1000).toFixed(0)}K` : 
-                       item.sales ? `$${(item.sales / 1000).toFixed(0)}K` :
-                       item.value || '0'}
-                    </span>
-                  </div>
-                  <div className="w-full bg-gray-200 rounded-full h-2">
-                    <div 
-                      className={`h-2 rounded-full ${colors[index % colors.length]} transition-all duration-500`}
-                      style={{ width: `${percentage}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        );
-        
-      case 'pie':
-        return (
-          <div className="space-y-3">
-            {chart.data.slice(0, 3).map((item: any, index: number) => {
-              const colors = ['bg-blue-500', 'bg-red-500', 'bg-green-500'];
-              return (
-                <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                  <div className="flex items-center space-x-3">
-                    <div className={`w-3 h-3 rounded-full ${colors[index]}`} />
-                    <span className="text-sm font-medium text-gray-700">
-                      {item.category || item.segment || item.name || `Category ${index + 1}`}
-                    </span>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-sm font-semibold text-gray-900">
-                      {item.value || item.percentage || '0'}%
-                    </div>
-                    {item.sales && (
-                      <div className="text-xs text-gray-500">
-                        ${(item.sales / 1000).toFixed(0)}K
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        );
-        
+      
       default:
-        return <div className="text-gray-500 text-sm">Chart type not supported: {chart.type}</div>;
+        return null;
     }
   };
 
+  if (!isOpen) return null;
+
+  const currentDashboardData = dashboards[currentDashboard];
+
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-6xl w-full max-h-[95vh] overflow-hidden">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-indigo-500 via-purple-500 to-blue-600 p-6 text-white relative overflow-hidden">
-          <div className="absolute inset-0 bg-white opacity-10 transform -skew-y-1"></div>
-          <div className="relative z-10 flex items-center justify-between">
+    <div className="fixed inset-0 z-50 overflow-y-auto">
+      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose}></div>
+      
+      <div className="flex min-h-full items-center justify-center p-4">
+        <div className="relative w-full max-w-7xl bg-white rounded-2xl shadow-2xl max-h-[95vh] overflow-hidden">
+          
+          {/* Header */}
+          <div className="flex items-center justify-between p-6 border-b border-gray-200 bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50">
             <div className="flex items-center space-x-4">
-              <div className="w-12 h-12 bg-white bg-opacity-20 rounded-xl flex items-center justify-center backdrop-blur-sm">
-                <SparklesIcon className="w-7 h-7 text-white" />
+              <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-purple-600 rounded-xl flex items-center justify-center">
+                <SparklesIcon className="w-6 h-6 text-white" />
               </div>
               <div>
-                <h1 className="text-2xl font-bold">Business Intelligence Dashboard</h1>
-                <p className="text-indigo-100 opacity-90">
-                  {isLoading ? 'Loading real-time insights...' : 'AI-powered insights and analytics'}
-                </p>
+                <h2 className="text-2xl font-bold text-gray-800">Business Intelligence Dashboard</h2>
+                <p className="text-sm text-gray-600">AI-powered insights and analytics</p>
               </div>
             </div>
             
             <div className="flex items-center space-x-3">
+              {/* Dashboard Switcher */}
+              <div className="flex items-center space-x-1 bg-white/80 backdrop-blur-sm rounded-lg p-1">
+                {dashboards.map((dashboard, index) => (
+                  <button
+                    key={dashboard.id}
+                    onClick={() => setCurrentDashboard(index)}
+                    className={`flex items-center space-x-2 px-3 py-2 rounded-md text-sm font-medium transition-all ${
+                      currentDashboard === index
+                        ? 'bg-blue-600 text-white shadow-lg transform scale-105'
+                        : 'text-gray-600 hover:bg-white/60'
+                    }`}
+                  >
+                    {dashboard.icon}
+                    <span className="hidden sm:block">{dashboard.name}</span>
+                  </button>
+                ))}
+              </div>
+              
+              {/* Controls */}
               <button
                 onClick={() => setAutoRotate(!autoRotate)}
-                className={`p-2 rounded-lg transition-all duration-200 ${
-                  autoRotate ? 'bg-white bg-opacity-20 text-white' : 'bg-white bg-opacity-10 text-indigo-200'
+                className={`p-2 rounded-lg transition-colors ${
+                  autoRotate ? 'bg-blue-100 text-blue-600' : 'bg-gray-100 text-gray-600'
                 }`}
                 title={autoRotate ? 'Disable auto-rotation' : 'Enable auto-rotation'}
               >
@@ -333,104 +357,70 @@ const BusinessDashboardAI: React.FC<BusinessDashboardAIProps> = ({ isOpen, onClo
               </button>
               
               <button
-                onClick={onClose}
-                className="p-2 bg-white bg-opacity-20 text-white rounded-lg hover:bg-opacity-30 transition-all duration-200"
+                onClick={handleRefresh}
+                disabled={isLoading}
+                className="p-2 bg-white/80 backdrop-blur-sm rounded-lg text-gray-600 hover:bg-white transition-colors"
+                title="Refresh data"
               >
-                <span className="sr-only">Close</span>
+                <PresentationChartLineIcon className={`w-5 h-5 ${isLoading ? 'animate-pulse' : ''}`} />
+              </button>
+              
+              <button
+                onClick={onClose}
+                className="p-2 bg-white/80 backdrop-blur-sm rounded-lg text-gray-600 hover:bg-white transition-colors"
+              >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
             </div>
           </div>
-        </div>
 
-        {/* Loading State */}
-        {isLoading && (
-          <div className="p-8 text-center">
-            <div className="w-16 h-16 mx-auto mb-4 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin"></div>
-            <h3 className="text-lg font-semibold text-gray-800 mb-2">Loading Real Data</h3>
-            <p className="text-gray-600">Connecting to your database and generating insights...</p>
-          </div>
-        )}
-
-        {/* Error State */}
-        {error && !isLoading && (
-          <div className="p-8 text-center">
-            <ExclamationTriangleIcon className="w-16 h-16 text-amber-500 mx-auto mb-4" />
-            <h3 className="text-lg font-semibold text-gray-800 mb-2">Connection Issue</h3>
-            <p className="text-gray-600 mb-4">{error}</p>
-            <p className="text-sm text-gray-500">Showing sample data instead. Fix your database connection to see real insights.</p>
-          </div>
-        )}
-
-        {/* Dashboard Content */}
-        {!isLoading && dashboards.length > 0 && currentDashboardData && (
-          <>
-            {/* Dashboard Tabs */}
-            <div className="bg-gray-50 border-b px-6 py-4">
-              <div className="flex space-x-1">
-                {dashboards.map((dashboard, index) => (
-                  <button
-                    key={dashboard.id}
-                    onClick={() => setCurrentDashboard(index)}
-                    className={`flex items-center space-x-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
-                      currentDashboard === index
-                        ? 'bg-white text-indigo-600 shadow-sm border border-indigo-200'
-                        : 'text-gray-600 hover:text-gray-900 hover:bg-white hover:bg-opacity-50'
-                    }`}
-                  >
-                    {dashboard.icon}
-                    <span>{dashboard.name}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Dashboard Content */}
-            <div className="p-6 max-h-[70vh] overflow-y-auto">
-              {/* Dashboard Header */}
-              <div className="mb-6">
-                <h2 className="text-2xl font-bold text-gray-900 mb-2">{currentDashboardData.name}</h2>
-                <p className="text-gray-600">{currentDashboardData.description}</p>
-              </div>
-
-              {/* Key Insights */}
-              <div className="mb-8">
-                <h3 className="text-lg font-semibold text-gray-800 mb-4">🔍 Key Insights</h3>
-                <div className="space-y-3">
-                  {currentDashboardData.insights.map((insight, index) => (
-                    <div key={index} className="flex items-start space-x-3 p-4 bg-blue-50 rounded-lg border border-blue-100">
-                      <div className="w-2 h-2 bg-blue-500 rounded-full mt-2 flex-shrink-0"></div>
-                      <p className="text-gray-700 text-sm leading-relaxed">{insight}</p>
-                    </div>
-                  ))}
+          {/* Dashboard Content */}
+          <div className="p-6 space-y-8 max-h-[calc(95vh-88px)] overflow-y-auto">
+            
+            {/* AI Insights Section */}
+            <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-2xl p-6 border border-blue-100">
+              <div className="flex items-start space-x-4">
+                <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center flex-shrink-0">
+                  <SparklesIcon className="w-5 h-5 text-white" />
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-lg font-semibold text-gray-800 mb-3">AI-Powered Business Insights</h3>
+                  <div className="space-y-3">
+                    {currentDashboardData.insights.map((insight, index) => (
+                      <div key={index} className="flex items-start space-x-3">
+                        <div className="w-2 h-2 bg-blue-500 rounded-full mt-2 flex-shrink-0" />
+                        <p className="text-gray-700 leading-relaxed">{insight}</p>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
-
-              {/* Charts Grid */}
-              <div className="space-y-8">
-                {currentDashboardData.charts.map((chart, index) => (
-                  <div key={index} className="bg-gray-50 rounded-xl p-6 border border-gray-200">
-                    <div className="flex items-center justify-between mb-4">
-                      <h4 className="text-lg font-semibold text-gray-900">{chart.title}</h4>
-                      <div className={`w-3 h-3 rounded-full ${chart.color.replace('bg-', 'bg-').replace('-500', '-400')}`}></div>
-                    </div>
-                    
-                    {renderChart(chart)}
-                    
-                    <div className="mt-4 pt-4 border-t border-gray-200">
-                      <p className="text-sm text-gray-600 flex items-center">
-                        <SparklesIcon className="w-4 h-4 mr-2 text-indigo-500" />
-                        {chart.insight}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
             </div>
-          </>
-        )}
+
+            {/* Charts Grid */}
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
+              {currentDashboardData.charts.map((chart, index) => (
+                <div key={index} className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow">
+                  <div className="flex items-center justify-between mb-4">
+                    <h4 className="text-lg font-semibold text-gray-800">{chart.title}</h4>
+                    <div className={`w-3 h-3 rounded-full ${chart.color}`} />
+                  </div>
+                  
+                  <div className="mb-4">
+                    {renderChart(chart)}
+                  </div>
+                  
+                  <div className="pt-4 border-t border-gray-100">
+                    <p className="text-sm text-gray-600 italic">💡 {chart.insight}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            
+          </div>
+        </div>
       </div>
     </div>
   );

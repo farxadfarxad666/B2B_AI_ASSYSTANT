@@ -72,7 +72,7 @@ const ChatInterface = () => {
     setIsLoading(true);
 
     try {
-      const response = await api.post('/api/v1/chat/message', {
+      const response = await api.post('/chat/message', {
         message: currentInput,
         connection_id: connectionId
       });
@@ -111,7 +111,7 @@ const ChatInterface = () => {
 
   const handleSaveAsCard = async (vizSpec: VizSpec) => {
     try {
-      await api.post('/api/v1/chat/save-as-card', vizSpec);
+      await api.post('/chat/save-as-card', vizSpec);
       alert('Chart saved as card successfully!');
     } catch (error) {
       console.error('Save as card error:', error);
@@ -124,11 +124,11 @@ const ChatInterface = () => {
     
     try {
       // Get user's personal collection
-      const collectionResponse = await api.post('/api/v1/collections/ensure-personal');
+      const collectionResponse = await api.post('/collections/ensure-personal');
       const collectionId = collectionResponse.data.collection_id;
       
       // Get dashboards in personal collection
-      const dashboardsResponse = await api.get(`/api/v1/dashboards?collection_id=${collectionId}`);
+      const dashboardsResponse = await api.get(`/dashboards?collection_id=${collectionId}`);
       setDashboards(dashboardsResponse.data);
       
       setShowDashboardModal(true);
@@ -144,13 +144,13 @@ const ChatInterface = () => {
     try {
       if (dashboardId) {
         // Add to existing dashboard
-        await api.post('/api/v1/chat/add-to-dashboard', {
+        await api.post('/chat/add-to-dashboard', {
           ...selectedVizSpec,
           dashboard_id: dashboardId
         });
       } else if (newDashboardName.trim()) {
         // Create new dashboard
-        await api.post('/api/v1/chat/add-to-dashboard', {
+        await api.post('/chat/add-to-dashboard', {
           ...selectedVizSpec,
           dashboard_name: newDashboardName
         });

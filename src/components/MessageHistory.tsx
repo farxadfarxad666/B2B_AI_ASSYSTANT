@@ -27,6 +27,8 @@ const MessageHistory = () => {
   const [selectedMessage, setSelectedMessage] = useState<HistoryMessage | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isRegenerating, setIsRegenerating] = useState<string | null>(null);
+  const [currentPage, setCurrentPage] = useState(0);
+  const [pageSize, setPageSize] = useState(5);
 
   useEffect(() => {
     fetchQueryHistory();
@@ -180,6 +182,19 @@ const MessageHistory = () => {
     const matchesFilter = selectedFilter === 'all' || selectedFilter === 'query';
     return matchesSearch && matchesFilter;
   });
+  
+  // Pagination
+  const totalMessages = filteredMessages.length;
+  const totalPages = Math.ceil(totalMessages / pageSize);
+  const paginatedMessages = filteredMessages.slice(
+    currentPage * pageSize,
+    (currentPage + 1) * pageSize
+  );
+  
+  // Reset to first page when search or filter changes
+  useEffect(() => {
+    setCurrentPage(0);
+  }, [searchTerm, selectedFilter, pageSize]);
 
   const getTypeIcon = (type: string) => {
     switch (type) {
@@ -242,7 +257,7 @@ const MessageHistory = () => {
 
       {/* Message List */}
       <div className="space-y-4">
-        {filteredMessages.map((message) => (
+        {paginatedMessages.map((message) => (
           <div key={message.id} className="bg-white/80 backdrop-blur-sm rounded-xl p-6 shadow-lg border border-gray-200 hover:shadow-xl transition-all duration-300">
             <div className="flex items-start justify-between mb-4">
               <div className="flex items-center space-x-3">
@@ -312,11 +327,159 @@ const MessageHistory = () => {
         ))}
       </div>
 
-      {filteredMessages.length === 0 && (
+      {paginatedMessages.length === 0 && !loading && (
         <div className="text-center py-12">
           <MessageSquare className="w-12 h-12 text-gray-400 mx-auto mb-4" />
           <h3 className="text-xl font-semibold text-gray-600 mb-2">No messages found</h3>
           <p className="text-gray-500">Try adjusting your search terms or filters</p>
+        </div>
+      )}
+
+      {/* Pagination Controls */}
+      {totalMessages > pageSize && (
+        <div className="bg-white/80 backdrop-blur-sm rounded-xl p-6 shadow-lg border border-gray-200 mt-8">
+          <div className="flex items-center justify-between">
+            <p className="text-sm text-gray-600 font-medium">
+              Showing <span className="font-bold text-purple-600">{currentPage * pageSize + 1}</span> to{' '}
+              <span className="font-bold text-purple-600">{Math.min((currentPage + 1) * pageSize, totalMessages)}</span> of{' '}
+              <span className="font-bold text-purple-600">{totalMessages}</span> queries
+            </p>
+            
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setCurrentPage(0)}
+                disabled={currentPage === 0}
+                className="px-3 py-2 text-sm bg-white hover:bg-purple-50 border border-gray-300 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                First
+              </button>
+              
+              <button
+                onClick={() => setCurrentPage(Math.max(0, currentPage - 1))}
+                disabled={currentPage === 0}
+                className="px-3 py-2 text-sm bg-white hover:bg-purple-50 border border-gray-300 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Previous
+              </button>
+              
+              {/* Page Numbers */}
+              <div className="flex items-center gap-1">
+                {(() => {
+                  const pages = [];
+                  const showPages = 5; // Show up to 5 page buttons
+                  let startPage = Math.max(0, currentPage - Math.floor(showPages / 2));
+                  let endPage = Math.min(totalPages - 1, startPage + showPages - 1);
+                  
+                  // Adjust start if we're near the end
+                  if (endPage - startPage < showPages - 1) {
+                    startPage = Math.max(0, endPage - showPages + 1);
+                  }
+                  
+                  // Add first page if not visible
+                  if (startPage > 0) {
+                    pages.push(
+                      <button
+                        key={0}
+                        onClick={() => setCurrentPage(0)}
+                        className="min-w-[40px] px-3 py-2 text-sm bg-white hover:bg-purple-50 border border-gray-300 rounded-lg transition-colors"
+                      >
+                        1
+                      </button>
+                    );
+                    if (startPage > 1) {
+                      pages.push(<span key="dots-1" className="px-2 text-gray-400">...</span>);
+                    }
+                  }
+                  
+                  // Add visible page numbers
+                  for (let i = startPage; i <= endPage; i++) {
+                    pages.push(
+                      <button
+                        key={i}
+                        onClick={() => setCurrentPage(i)}
+                        className={`min-w-[40px] px-3 py-2 text-sm border rounded-lg transition-colors ${
+                          currentPage === i
+                            ? 'bg-purple-600 hover:bg-purple-700 text-white border-purple-600'
+                            : 'bg-white hover:bg-purple-50 border-gray-300'
+                        }`}
+                      >
+                        {i + 1}
+                      </button>
+                    );
+                  }
+                  
+                  // Add last page if not visible
+                  if (endPage < totalPages - 1) {
+                    if (endPage < totalPages - 2) {
+                      pages.push(<span key="dots-2" className="px-2 text-gray-400">...</span>);
+                    }
+                    pages.push(
+                      <button
+                        key={totalPages - 1}
+                        onClick={() => setCurrentPage(totalPages - 1)}
+                        className="min-w-[40px] px-3 py-2 text-sm bg-white hover:bg-purple-50 border border-gray-300 rounded-lg transition-colors"
+                      >
+                        {totalPages}
+                      </button>
+                    );
+                  }
+                  
+                  return pages;
+                })()}
+              </div>
+              
+              <button
+                onClick={() => setCurrentPage(Math.min(totalPages - 1, currentPage + 1))}
+                disabled={currentPage >= totalPages - 1}
+                className="px-3 py-2 text-sm bg-white hover:bg-purple-50 border border-gray-300 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Next
+              </button>
+              
+              <button
+                onClick={() => setCurrentPage(totalPages - 1)}
+                disabled={currentPage >= totalPages - 1}
+                className="px-3 py-2 text-sm bg-white hover:bg-purple-50 border border-gray-300 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Last
+              </button>
+            </div>
+          </div>
+          
+          {/* Page Size Selector and Jump to Page */}
+          <div className="flex items-center justify-between mt-4 pt-4 border-t border-gray-200">
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-gray-600">Show:</span>
+              <select
+                value={pageSize}
+                onChange={(e) => setPageSize(parseInt(e.target.value))}
+                className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-200"
+              >
+                <option value="5">5 per page</option>
+                <option value="10">10 per page</option>
+                <option value="20">20 per page</option>
+                <option value="50">50 per page</option>
+              </select>
+            </div>
+            
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-gray-600">Go to page:</span>
+              <input
+                type="number"
+                min="1"
+                max={totalPages}
+                value={currentPage + 1}
+                onChange={(e) => {
+                  const page = parseInt(e.target.value) - 1;
+                  if (page >= 0 && page < totalPages) {
+                    setCurrentPage(page);
+                  }
+                }}
+                className="w-16 px-2 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-200"
+              />
+              <span className="text-sm text-gray-600">of {totalPages}</span>
+            </div>
+          </div>
         </div>
       )}
 

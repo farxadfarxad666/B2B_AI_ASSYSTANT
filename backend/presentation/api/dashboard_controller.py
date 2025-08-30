@@ -464,6 +464,42 @@ async def refresh_card_cache(
         )
 
 
+@dashboard_router.delete("/dashboards/{dashboard_id}/tiles/{tile_id}")
+async def delete_tile(
+    dashboard_id: int,
+    tile_id: int,
+    current_user = Depends(get_current_user),
+    dashboard_service: DashboardService = Depends(get_dashboard_service)
+):
+    """Delete a tile from a dashboard."""
+    try:
+        user_id = current_user.user_id
+        
+        # Delete the tile
+        success = await dashboard_service.delete_tile(user_id, dashboard_id, tile_id)
+        
+        if not success:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Tile not found or you don't have permission to delete it"
+            )
+        
+        return {"message": "Tile deleted successfully"}
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("Delete tile failed", 
+                    user_id=current_user.user_id, 
+                    dashboard_id=dashboard_id,
+                    tile_id=tile_id,
+                    error=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Failed to delete tile: {str(e)}"
+        )
+
+
 @dashboard_router.get("/cache/stats")
 async def get_cache_stats(
     current_user: dict = Depends(get_current_user)

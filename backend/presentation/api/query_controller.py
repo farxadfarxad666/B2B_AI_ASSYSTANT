@@ -108,20 +108,27 @@ async def get_query_result(
                 detail="Access denied"
             )
         
-        if query_data.status == QueryStatus.PENDING.value:
-            return QueryResultResponse(
-                id=query_id,
-                question=query_data.question,
-                generated_sql=query_data.generated_sql,
-                status=query_data.status,
-                data=[],
-                columns=[],
-                row_count=0,
-                execution_time_ms=0,
-                cached=False,
-                created_at=query_data.created_at,
-                completed_at=query_data.completed_at
-            )
+        if query_data.status == QueryStatus.PENDING.value or query_data.status == "discovering_schema":
+            # Include processing details if available
+            response_data = {
+                "id": query_id,
+                "question": query_data.question,
+                "generated_sql": query_data.generated_sql,
+                "status": query_data.status,
+                "data": [],
+                "columns": [],
+                "row_count": 0,
+                "execution_time_ms": 0,
+                "cached": False,
+                "created_at": query_data.created_at,
+                "completed_at": query_data.completed_at
+            }
+            
+            # Add processing details if schema discovery is happening
+            if query_data.status == "discovering_schema" and query_data.result and "processing_details" in query_data.result:
+                response_data["processing_details"] = query_data.result["processing_details"]
+            
+            return QueryResultResponse(**response_data)
         
         elif query_data.status == QueryStatus.FAILED.value:
             raise HTTPException(

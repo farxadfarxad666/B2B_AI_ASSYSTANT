@@ -60,7 +60,8 @@ class QueryRepository:
         llm_tokens_used: Optional[int] = None,
         llm_cost: Optional[float] = None,
         completed_at: Optional[str] = None,
-        error_message: Optional[str] = None
+        error_message: Optional[str] = None,
+        processing_details: Optional[dict] = None  # Add support for processing details
     ) -> Optional[QueryModel]:
         """Update query fields."""
         try:
@@ -90,6 +91,12 @@ class QueryRepository:
                     query.completed_at = completed_at
                 if error_message is not None:
                     query.error_message = error_message
+                if processing_details is not None:
+                    # Store processing details in the result field temporarily
+                    # This will be overwritten when actual results come in
+                    if query.result is None:
+                        query.result = {}
+                    query.result = {**query.result, "processing_details": processing_details}
                 
                 await self.session.commit()
                 await self.session.refresh(query)

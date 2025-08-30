@@ -42,12 +42,18 @@ export const QueryHistory: React.FC = () => {
   const [totalQueries, setTotalQueries] = useState(0);
   const [selectedQuery, setSelectedQuery] = useState<AdminQuery | null>(null);
   const [showQueryDialog, setShowQueryDialog] = useState(false);
+  const [pageSize, setPageSize] = useState(5); // Dynamic page size
 
-  const limit = 20;
+  const limit = pageSize; // Use dynamic page size
 
   useEffect(() => {
     loadQueries();
-  }, [currentPage, selectedTenant, selectedUser]);
+  }, [currentPage, selectedTenant, selectedUser, pageSize]);
+  
+  useEffect(() => {
+    // Reset to first page when page size changes
+    setCurrentPage(0);
+  }, [pageSize]);
 
   const loadQueries = async () => {
     try {
@@ -130,25 +136,44 @@ export const QueryHistory: React.FC = () => {
       {/* Filters */}
       <Card className="bg-white/90 backdrop-blur-sm shadow-lg border border-gray-200/50">
         <CardContent className="pt-6">
-          <div className="flex items-center gap-4">
-            <Select value={selectedTenant} onValueChange={setSelectedTenant}>
-              <SelectTrigger className="w-[200px]">
-                <SelectValue placeholder="All organizations" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="">All organizations</SelectItem>
-                {/* Note: In a real implementation, you'd load tenants from an API */}
-              </SelectContent>
-            </Select>
-            <Select value={selectedUser} onValueChange={setSelectedUser}>
-              <SelectTrigger className="w-[200px]">
-                <SelectValue placeholder="All users" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="">All users</SelectItem>
-                {/* Note: In a real implementation, you'd load users from an API */}
-              </SelectContent>
-            </Select>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <Select value={selectedTenant} onValueChange={setSelectedTenant}>
+                <SelectTrigger className="w-[200px]">
+                  <SelectValue placeholder="All organizations" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">All organizations</SelectItem>
+                  {/* Note: In a real implementation, you'd load tenants from an API */}
+                </SelectContent>
+              </Select>
+              <Select value={selectedUser} onValueChange={setSelectedUser}>
+                <SelectTrigger className="w-[200px]">
+                  <SelectValue placeholder="All users" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">All users</SelectItem>
+                  {/* Note: In a real implementation, you'd load users from an API */}
+                </SelectContent>
+              </Select>
+            </div>
+            
+            {/* Page Size Selector */}
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-gray-600 font-medium">Show:</span>
+              <Select value={pageSize.toString()} onValueChange={(value) => setPageSize(parseInt(value))}>
+                <SelectTrigger className="w-[100px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="5">5 queries</SelectItem>
+                  <SelectItem value="10">10 queries</SelectItem>
+                  <SelectItem value="20">20 queries</SelectItem>
+                  <SelectItem value="50">50 queries</SelectItem>
+                </SelectContent>
+              </Select>
+              <span className="text-sm text-gray-600">per page</span>
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -423,37 +448,153 @@ export const QueryHistory: React.FC = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Enhanced Pagination */}
+      {/* Enhanced Pagination with Page Numbers */}
       {totalQueries > limit && (
         <Card className="bg-white/90 backdrop-blur-sm shadow-lg border border-gray-200/50">
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <p className="text-sm text-gray-600 font-medium">
-                Showing {currentPage * limit + 1} to {Math.min((currentPage + 1) * limit, totalQueries)} of {totalQueries} queries
+                Showing <span className="font-bold text-purple-600">{currentPage * limit + 1}</span> to{' '}
+                <span className="font-bold text-purple-600">{Math.min((currentPage + 1) * limit, totalQueries)}</span> of{' '}
+                <span className="font-bold text-purple-600">{totalQueries}</span> queries
               </p>
               <div className="flex items-center gap-2">
                 <Button
                   variant="outline"
                   size="sm"
+                  onClick={() => setCurrentPage(0)}
+                  disabled={currentPage === 0}
+                  className="shadow-md hover:bg-purple-50"
+                >
+                  First
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
                   onClick={() => setCurrentPage(Math.max(0, currentPage - 1))}
                   disabled={currentPage === 0}
-                  className="shadow-md"
+                  className="shadow-md hover:bg-purple-50"
                 >
                   Previous
                 </Button>
-                <div className="px-3 py-1 bg-purple-100 text-purple-800 rounded-lg text-sm font-medium">
-                  Page {currentPage + 1}
+                
+                {/* Page Numbers */}
+                <div className="flex items-center gap-1">
+                  {(() => {
+                    const totalPages = Math.ceil(totalQueries / limit);
+                    const pages = [];
+                    
+                    // Always show first page
+                    if (totalPages > 0) {
+                      pages.push(
+                        <Button
+                          key={0}
+                          variant={currentPage === 0 ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => setCurrentPage(0)}
+                          className={`min-w-[40px] shadow-md ${
+                            currentPage === 0
+                              ? 'bg-purple-600 hover:bg-purple-700 text-white' 
+                              : 'hover:bg-purple-50'
+                          }`}
+                        >
+                          1
+                        </Button>
+                      );
+                    }
+                    
+                    // Show ellipsis if needed
+                    if (currentPage > 2) {
+                      pages.push(<span key="dots-1" className="px-2 text-gray-400">...</span>);
+                    }
+                    
+                    // Show pages around current page
+                    for (let i = Math.max(1, currentPage - 1); i <= Math.min(totalPages - 2, currentPage + 1); i++) {
+                      if (i !== 0 && i !== totalPages - 1) {
+                        pages.push(
+                          <Button
+                            key={i}
+                            variant={currentPage === i ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => setCurrentPage(i)}
+                            className={`min-w-[40px] shadow-md ${
+                              currentPage === i
+                                ? 'bg-purple-600 hover:bg-purple-700 text-white' 
+                                : 'hover:bg-purple-50'
+                            }`}
+                          >
+                            {i + 1}
+                          </Button>
+                        );
+                      }
+                    }
+                    
+                    // Show ellipsis if needed
+                    if (currentPage < totalPages - 3) {
+                      pages.push(<span key="dots-2" className="px-2 text-gray-400">...</span>);
+                    }
+                    
+                    // Always show last page
+                    if (totalPages > 1) {
+                      pages.push(
+                        <Button
+                          key={totalPages - 1}
+                          variant={currentPage === totalPages - 1 ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => setCurrentPage(totalPages - 1)}
+                          className={`min-w-[40px] shadow-md ${
+                            currentPage === totalPages - 1
+                              ? 'bg-purple-600 hover:bg-purple-700 text-white' 
+                              : 'hover:bg-purple-50'
+                          }`}
+                        >
+                          {totalPages}
+                        </Button>
+                      );
+                    }
+                    
+                    return pages;
+                  })()}
                 </div>
+                
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => setCurrentPage(currentPage + 1)}
                   disabled={(currentPage + 1) * limit >= totalQueries}
-                  className="shadow-md"
+                  className="shadow-md hover:bg-purple-50"
                 >
                   Next
                 </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(Math.ceil(totalQueries / limit) - 1)}
+                  disabled={(currentPage + 1) * limit >= totalQueries}
+                  className="shadow-md hover:bg-purple-50"
+                >
+                  Last
+                </Button>
               </div>
+            </div>
+            
+            {/* Page Jump */}
+            <div className="flex items-center justify-center mt-4 gap-2">
+              <span className="text-sm text-gray-600">Go to page:</span>
+              <input
+                type="number"
+                min="1"
+                max={Math.ceil(totalQueries / limit)}
+                value={currentPage + 1}
+                onChange={(e) => {
+                  const page = parseInt(e.target.value) - 1;
+                  if (page >= 0 && page < Math.ceil(totalQueries / limit)) {
+                    setCurrentPage(page);
+                  }
+                }}
+                className="w-16 px-2 py-1 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+              />
+              <span className="text-sm text-gray-600">of {Math.ceil(totalQueries / limit)}</span>
             </div>
           </CardContent>
         </Card>

@@ -12,21 +12,26 @@ import {
   LightBulbIcon,
   ChartPieIcon,
   XMarkIcon,
-  ArrowPathIcon
+  ArrowPathIcon,
+  PlusCircleIcon
 } from '@heroicons/react/24/outline';
 import { insightsService, DynamicInsightsResponse } from '../services/insights';
 import { connectionService } from '../services/connections';
+import { queryCache } from '../services/queryCache';
 import AnimatedKPICard from './AnimatedKPICard';
 import CircularProgressChart from './charts/CircularProgressChart';
 import DonutChart from './charts/DonutChart';
 import BarChart from './charts/BarChart';
 import MetricCard from './charts/MetricCard';
+import SaveToDashboardModal from './SaveToDashboardModal';
 
 interface DynamicInsightsDashboardProps {
   isOpen: boolean;
   onClose: () => void;
   userQuery?: string;
   queryResult?: any;
+  cachedData?: any[];
+  queryId?: string;
 }
 
 interface TabData {
@@ -41,44 +46,103 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
   isOpen, 
   onClose, 
   userQuery = "Give me full information about departments customers and sales please",
-  queryResult
+  queryResult,
+  cachedData,
+  queryId
 }) => {
   const [currentTab, setCurrentTab] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [insights, setInsights] = useState<DynamicInsightsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [animationPhase, setAnimationPhase] = useState(0);
+  const [showSaveModal, setShowSaveModal] = useState(false);
 
-  const tabs: TabData[] = [
-    {
-      id: 'departments',
-      name: 'Departments',
-      icon: <BuildingOfficeIcon className="w-5 h-5" />,
-      color: 'from-blue-500 to-indigo-600',
-      gradient: 'from-blue-50 via-indigo-50 to-purple-50'
-    },
-    {
-      id: 'customers',
-      name: 'People & Customers',
-      icon: <UserGroupIcon className="w-5 h-5" />,
-      color: 'from-green-500 to-emerald-600',
-      gradient: 'from-green-50 via-emerald-50 to-teal-50'
-    },
-    {
-      id: 'sales',
-      name: 'Products & Sales',
-      icon: <CurrencyDollarIcon className="w-5 h-5" />,
-      color: 'from-purple-500 to-pink-600',
-      gradient: 'from-purple-50 via-pink-50 to-rose-50'
-    },
-    {
-      id: 'insights',
-      name: 'AI Insights',
-      icon: <LightBulbIcon className="w-5 h-5" />,
-      color: 'from-orange-500 to-red-600',
-      gradient: 'from-orange-50 via-red-50 to-pink-50'
+  // Dynamically generate tabs based on available data
+  const generateDynamicTabs = (): TabData[] => {
+    const dynamicTabs: TabData[] = [];
+    
+    if (insights?.data) {
+      // Dynamically detect and create tabs based on actual data
+      const dataKeys = Object.keys(insights.data);
+      
+      dataKeys.forEach(key => {
+        const data = insights.data[key];
+        if (!data || typeof data !== 'object') return;
+        
+        // Map data types to user-friendly names and icons
+        let tabConfig = null;
+        
+        if (key.toLowerCase().includes('department') || key.toLowerCase().includes('org')) {
+          tabConfig = {
+            id: key,
+            name: 'Organizations',
+            icon: <BuildingOfficeIcon className="w-5 h-5" />,
+            color: 'from-blue-500 to-indigo-600',
+            gradient: 'from-blue-50 via-indigo-50 to-purple-50'
+          };
+        } else if (key.toLowerCase().includes('customer') || key.toLowerCase().includes('person') || key.toLowerCase().includes('user')) {
+          tabConfig = {
+            id: key,
+            name: 'Entities',
+            icon: <UserGroupIcon className="w-5 h-5" />,
+            color: 'from-green-500 to-emerald-600',
+            gradient: 'from-green-50 via-emerald-50 to-teal-50'
+          };
+        } else if (key.toLowerCase().includes('sale') || key.toLowerCase().includes('product') || key.toLowerCase().includes('transaction')) {
+          tabConfig = {
+            id: key,
+            name: 'Transactions',
+            icon: <CurrencyDollarIcon className="w-5 h-5" />,
+            color: 'from-purple-500 to-pink-600',
+            gradient: 'from-purple-50 via-pink-50 to-rose-50'
+          };
+        } else if (key === 'key_metrics' || key === 'recommendations' || key === 'summary') {
+          // Skip these as they'll be in AI Insights
+        } else if (key === 'charts') {
+          // Skip charts as they're embedded in other tabs
+        } else {
+          // Generic tab for unknown data types
+          tabConfig = {
+            id: key,
+            name: key.charAt(0).toUpperCase() + key.slice(1),
+            icon: <ChartBarIcon className="w-5 h-5" />,
+            color: 'from-gray-500 to-gray-600',
+            gradient: 'from-gray-50 via-gray-100 to-gray-50'
+          };
+        }
+        
+        if (tabConfig && !dynamicTabs.find(t => t.id === tabConfig.id)) {
+          dynamicTabs.push(tabConfig);
+        }
+      });
+      
+      // Always add AI Insights if we have recommendations or metrics
+      if (insights.data.key_metrics || insights.data.recommendations) {
+        dynamicTabs.push({
+          id: 'insights',
+          name: 'AI Analysis',
+          icon: <LightBulbIcon className="w-5 h-5" />,
+          color: 'from-orange-500 to-red-600',
+          gradient: 'from-orange-50 via-red-50 to-pink-50'
+        });
+      }
     }
-  ];
+    
+    // Fallback if no tabs were created
+    if (dynamicTabs.length === 0) {
+      dynamicTabs.push({
+        id: 'overview',
+        name: 'Data Overview',
+        icon: <ChartBarIcon className="w-5 h-5" />,
+        color: 'from-indigo-500 to-purple-600',
+        gradient: 'from-indigo-50 via-purple-50 to-pink-50'
+      });
+    }
+    
+    return dynamicTabs;
+  };
+  
+  const tabs = generateDynamicTabs();
 
   // Load dynamic insights when modal opens
   useEffect(() => {
@@ -102,7 +166,52 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
       setIsLoading(true);
       setError(null);
       
-      // Get first active connection
+      // First, try to use cached data if available
+      if (cachedData && cachedData.length > 0) {
+        console.log('🚀 Using cached data for dashboard instead of re-querying!');
+        
+        // Generate insights directly from cached data
+        const connections = await connectionService.getConnections();
+        const activeConnection = connections.find(conn => conn.is_active);
+        
+        if (activeConnection) {
+          // Pass cached data as base_data to avoid re-querying
+          const insightsData = await insightsService.getDynamicInsights(activeConnection.id, {
+            query: userQuery,
+            data: cachedData
+          });
+          
+          setInsights(insightsData);
+          setIsLoading(false);
+          return;
+        }
+      }
+      
+      // Try to get cached data by queryId
+      if (queryId) {
+        const cached = queryCache.getCachedDataForInsights(queryId);
+        if (cached) {
+          console.log('🗄️ Using cached data by queryId for dashboard');
+          
+          const connections = await connectionService.getConnections();
+          const activeConnection = connections.find(conn => conn.is_active);
+          
+          if (activeConnection) {
+            const insightsData = await insightsService.getDynamicInsights(activeConnection.id, {
+              query: cached.query,
+              data: cached.data
+            });
+            
+            setInsights(insightsData);
+            setIsLoading(false);
+            return;
+          }
+        }
+      }
+      
+      // Fallback: Get first active connection and fetch fresh data
+      console.log('🔄 No cached data available, fetching fresh insights from database');
+      
       const connections = await connectionService.getConnections();
       const activeConnection = connections.find(conn => conn.is_active);
       
@@ -110,7 +219,7 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
         throw new Error('No active database connection found. Please connect a database first.');
       }
       
-      // Fetch dynamic insights
+      // Fetch dynamic insights (this will query the database)
       const insightsData = await insightsService.getDynamicInsightsFromQuery(
         activeConnection.id, 
         userQuery
@@ -316,6 +425,18 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
     if (!insights?.data.sales) return null;
     
     const salesData = insights.data.sales;
+    // Ensure metrics object exists with default values
+    if (!salesData.metrics) {
+      salesData.metrics = {
+        total_products: 0,
+        total_items: 0,
+        avg_list_price: 0,
+        avg_price: 0,
+        avg_value: 0,
+        profit_margin: 0,
+        avg_cost: 0
+      };
+    }
     const productChart = insights.data.charts.find(chart => chart.id === 'product-pricing');
     
     return (
@@ -324,7 +445,7 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <MetricCard
             title="Total Products"
-            value={salesData.metrics.total_products}
+            value={salesData.metrics?.total_products || salesData.metrics?.total_items || 0}
             icon={<ChartBarIcon className="w-6 h-6" />}
             color="from-blue-500 to-indigo-600"
             description="Products in catalog"
@@ -332,7 +453,7 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           />
           <MetricCard
             title="Avg List Price"
-            value={`$${salesData.metrics.avg_list_price.toLocaleString()}`}
+            value={`$${(salesData.metrics?.avg_list_price || salesData.metrics?.avg_price || salesData.metrics?.avg_value || 0).toLocaleString()}`}
             icon={<CurrencyDollarIcon className="w-6 h-6" />}
             color="from-green-500 to-emerald-600"
             description="Average product price"
@@ -340,7 +461,7 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           />
           <CircularProgressChart
             title="Profit Margin"
-            percentage={salesData.metrics.profit_margin}
+            percentage={salesData.metrics?.profit_margin || 0}
             label="Margin"
             color="from-purple-500 to-pink-600"
             size={100}
@@ -348,7 +469,7 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           />
           <MetricCard
             title="Total Value"
-            value={`$${salesData.total_revenue.toLocaleString()}`}
+            value={`$${(salesData.total_revenue || 0).toLocaleString()}`}
             icon={<PresentationChartLineIcon className="w-6 h-6" />}
             color="from-orange-500 to-red-600"
             description="Total catalog value"
@@ -390,7 +511,7 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
                   percentage: ((item.list_price || 0) / productChart.data.reduce((sum, d) => sum + (d.list_price || 0), 0)) * 100
                 }))}
                 centerText="Products"
-                centerValue={salesData.metrics.total_products.toString()}
+                centerValue={(salesData.metrics?.total_products || salesData.metrics?.total_items || 0).toString()}
               />
             </div>
           </div>
@@ -421,6 +542,226 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
     );
   };
 
+  // Dynamic tab renderer that works with any data structure
+  const renderDynamicTab = () => {
+    if (!insights?.data || !tabs[currentTab]) return null;
+    
+    const currentTabId = tabs[currentTab].id;
+    
+    // Handle special tabs
+    if (currentTabId === 'insights') {
+      return renderInsightsTab();
+    }
+    
+    // For data tabs, render dynamically based on the data structure
+    const tabData = insights.data[currentTabId];
+    if (!tabData) return <div>No data available for this section</div>;
+    
+    return (
+      <div className="space-y-8">
+        {/* Dynamic KPIs */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {renderDynamicKPIs(tabData)}
+        </div>
+        
+        {/* Dynamic Charts */}
+        {renderDynamicCharts(tabData, currentTabId)}
+        
+        {/* Dynamic Insights */}
+        {renderDynamicInsights(tabData)}
+      </div>
+    );
+  };
+  
+  // Render dynamic KPIs based on data structure
+  const renderDynamicKPIs = (data: any) => {
+    const kpis = [];
+    
+    // Extract numeric values for KPIs
+    if (data.total_departments !== undefined) {
+      kpis.push({
+        title: 'Total Units',
+        value: data.total_departments,
+        icon: <BuildingOfficeIcon className="w-6 h-6" />,
+        color: 'from-blue-500 to-indigo-600'
+      });
+    }
+    
+    if (data.total_employees !== undefined) {
+      kpis.push({
+        title: 'Total Count',
+        value: data.total_employees,
+        icon: <UserGroupIcon className="w-6 h-6" />,
+        color: 'from-green-500 to-emerald-600'
+      });
+    }
+    
+    if (data.total_customers !== undefined) {
+      kpis.push({
+        title: 'Total Entities',
+        value: data.total_customers,
+        icon: <UserGroupIcon className="w-6 h-6" />,
+        color: 'from-purple-500 to-pink-600'
+      });
+    }
+    
+    if (data.total_revenue !== undefined) {
+      kpis.push({
+        title: 'Total Value',
+        value: `$${data.total_revenue.toLocaleString()}`,
+        icon: <CurrencyDollarIcon className="w-6 h-6" />,
+        color: 'from-orange-500 to-red-600'
+      });
+    }
+    
+    // Add metrics if available
+    if (data.metrics) {
+      Object.entries(data.metrics).slice(0, 4).forEach(([key, value]: [string, any]) => {
+        if (typeof value === 'number') {
+          kpis.push({
+            title: key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
+            value: typeof value === 'number' && key.includes('price') ? `$${value.toLocaleString()}` : value.toLocaleString(),
+            icon: <ChartBarIcon className="w-6 h-6" />,
+            color: 'from-indigo-500 to-purple-600'
+          });
+        }
+      });
+    }
+    
+    return kpis.slice(0, 4).map((kpi, index) => (
+      <MetricCard
+        key={index}
+        title={kpi.title}
+        value={kpi.value}
+        icon={kpi.icon}
+        color={kpi.color}
+        description=""
+        animated={true}
+      />
+    ));
+  };
+  
+  // Render dynamic charts based on data
+  const renderDynamicCharts = (data: any, tabId: string) => {
+    const charts = [];
+    
+    // Look for breakdown data for pie/donut charts
+    if (data.breakdown && Array.isArray(data.breakdown)) {
+      charts.push(
+        <div key="breakdown" className="bg-white rounded-xl p-6 shadow-lg">
+          <h3 className="text-lg font-semibold mb-4">Distribution Analysis</h3>
+          <div className="h-80">
+            <DonutChart
+              data={data.breakdown.map((item: any) => ({
+                name: item.department || item.name || item.category || 'Unknown',
+                value: item.employee_count || item.count || item.value || 0,
+                percentage: item.employee_percentage || item.percentage || 0
+              }))}
+              centerText="Distribution"
+              centerValue={data.breakdown.length.toString()}
+            />
+          </div>
+        </div>
+      );
+    }
+    
+    // Look for top customers/entities
+    if (data.top_customers && Array.isArray(data.top_customers)) {
+      charts.push(
+        <div key="top" className="bg-white rounded-xl p-6 shadow-lg">
+          <h3 className="text-lg font-semibold mb-4">Top Entities</h3>
+          <div className="space-y-2">
+            {data.top_customers.slice(0, 5).map((item: any, index: number) => (
+              <div key={index} className="flex justify-between items-center p-2 bg-gray-50 rounded">
+                <span>{item.name || 'Unknown'}</span>
+                <span className="font-semibold">{item.count || item.value || 0}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+    
+    // Look for trends data
+    if (data.monthly_trends && Array.isArray(data.monthly_trends)) {
+      charts.push(
+        <div key="trends" className="bg-white rounded-xl p-6 shadow-lg">
+          <h3 className="text-lg font-semibold mb-4">Trends Analysis</h3>
+          <BarChart
+            data={data.monthly_trends.map((item: any) => ({
+              name: item.period || 'Period',
+              value: item.revenue || item.value || 0
+            }))}
+            color="from-blue-500 to-cyan-600"
+          />
+        </div>
+      );
+    }
+    
+    // Use any charts from the main charts array that match this tab
+    if (insights?.data.charts) {
+      const relevantCharts = insights.data.charts.filter((chart: any) => 
+        chart.id?.includes(tabId.toLowerCase()) || 
+        chart.title?.toLowerCase().includes(tabId.toLowerCase())
+      );
+      
+      relevantCharts.forEach((chart: any) => {
+        if (chart.type === 'doughnut' || chart.type === 'pie') {
+          charts.push(
+            <div key={chart.id} className="bg-white rounded-xl p-6 shadow-lg lg:col-span-2">
+              <h3 className="text-lg font-semibold mb-4">{chart.title}</h3>
+              <div className="flex justify-center">
+                <DonutChart
+                  data={chart.data}
+                  centerText="DISTRIBUTION"
+                  centerValue={chart.data.length.toString()}
+                />
+              </div>
+            </div>
+          );
+        } else if (chart.type === 'bar') {
+          charts.push(
+            <div key={chart.id} className="bg-white rounded-xl p-6 shadow-lg">
+              <h3 className="text-lg font-semibold mb-4">{chart.title}</h3>
+              <BarChart
+                data={chart.data}
+                color="from-purple-500 to-pink-600"
+              />
+            </div>
+          );
+        }
+      });
+    }
+    
+    return charts.length > 0 ? (
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {charts}
+      </div>
+    ) : null;
+  };
+  
+  // Render dynamic insights
+  const renderDynamicInsights = (data: any) => {
+    if (!data.insights || !Array.isArray(data.insights)) return null;
+    
+    return (
+      <div className="bg-gradient-to-br from-purple-50 to-indigo-50 rounded-xl p-6 shadow-lg border border-purple-200/50">
+        <h3 className="text-lg font-semibold mb-4 flex items-center">
+          <SparklesIcon className="w-5 h-5 mr-2 text-purple-600" />
+          Key Insights
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {data.insights.map((insight: string, index: number) => (
+            <div key={index} className="flex items-start bg-white/70 rounded-lg p-3">
+              <div className="w-2 h-2 bg-purple-600 rounded-full mt-2 mr-3 flex-shrink-0" />
+              <p className="text-gray-700 text-sm">{insight}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+  
   const renderInsightsTab = () => {
     if (!insights?.data.recommendations) return null;
     
@@ -504,6 +845,15 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
             </div>
             
             <div className="flex items-center space-x-4">
+              <button
+                onClick={() => setShowSaveModal(true)}
+                className="flex items-center px-4 py-2 bg-white text-purple-600 rounded-xl hover:bg-purple-50 transition-all duration-200 shadow-lg hover:shadow-xl font-semibold"
+                title="Save to Dashboard"
+              >
+                <PlusCircleIcon className="w-5 h-5 mr-2" />
+                Save to Dashboard
+              </button>
+              
               <button
                 onClick={loadDynamicInsights}
                 className="p-3 bg-white/20 text-white rounded-xl hover:bg-white/30 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:scale-110"
@@ -613,14 +963,20 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
                 </div>
               </div>
               
-              {currentTab === 0 && renderDepartmentsTab()}
-              {currentTab === 1 && renderCustomersTab()}
-              {currentTab === 2 && renderSalesTab()}
-              {currentTab === 3 && renderInsightsTab()}
+              {renderDynamicTab()}
             </div>
           </>
         )}
       </div>
+      
+      {/* Save to Dashboard Modal */}
+      <SaveToDashboardModal
+        isOpen={showSaveModal}
+        onClose={() => setShowSaveModal(false)}
+        insightsData={insights?.data}
+        queryId={queryId}
+        chartType="insights"
+      />
     </div>
   );
 };

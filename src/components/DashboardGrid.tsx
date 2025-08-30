@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import api from '../services/api';
-import { BarChart3, Table, Eye, Trash2, Plus, Settings } from 'lucide-react';
+import { BarChart3, Table, Eye, Trash2, Plus, Settings, TrendingUp, Users, DollarSign, Package } from 'lucide-react';
+import DynamicInsightsDashboard from './DynamicInsightsDashboard';
+import MiniDonutChart from './charts/MiniDonutChart';
+import MiniBarChart from './charts/MiniBarChart';
 
 interface Card {
   id: number;
@@ -44,20 +47,22 @@ const DashboardGrid: React.FC<DashboardGridProps> = ({ dashboardId, dashboardNam
   const [tiles, setTiles] = useState<TileWithCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedInsights, setSelectedInsights] = useState<any>(null);
+  const [showInsightsModal, setShowInsightsModal] = useState(false);
 
   const fetchTiles = async () => {
     try {
       // Note: This endpoint would need to be implemented in the backend
-      const response = await api.get(`/api/v1/dashboards/${dashboardId}/tiles`);
+      const response = await api.get(`/dashboards/${dashboardId}/tiles`);
       const tilesWithCards: TileWithCard[] = [];
 
       for (const tile of response.data) {
         // Fetch card data for each tile
-        const cardResponse = await api.get(`/api/v1/cards/${tile.card_id}`);
+        const cardResponse = await api.get(`/cards/${tile.card_id}`);
         
         // Execute card to get current data
         try {
-          const dataResponse = await api.post(`/api/v1/cards/${tile.card_id}/run`, {
+          const dataResponse = await api.post(`/cards/${tile.card_id}/run`, {
             params: cardResponse.data.params || {}
           });
           
@@ -90,6 +95,164 @@ const DashboardGrid: React.FC<DashboardGridProps> = ({ dashboardId, dashboardNam
 
   const renderTileContent = (tile: TileWithCard) => {
     const { card, data } = tile;
+    const vizType = card.viz_spec.type;
+
+    // Handle insights type tiles - data is in viz_spec.config.insights_data
+    if (vizType === 'insights' && card.viz_spec.config?.insights_data) {
+      const insightsData = card.viz_spec.config.insights_data;
+      
+      // Calculate total revenue and customers across all data
+      const totalRevenue = insightsData.sales?.total_revenue || 
+                          insightsData.customers?.total_revenue || 0;
+      const totalCustomers = insightsData.customers?.total_customers || 0;
+      const totalDepartments = insightsData.departments?.total_departments || 0;
+      const totalEmployees = insightsData.departments?.total_employees || 0;
+      
+      // Prepare data for mini charts
+      const donutData = insightsData.departments?.breakdown?.slice(0, 5).map(item => ({
+        name: item.department || item.name || 'Unknown',
+        value: item.employee_count || item.count || 1,
+        percentage: item.employee_percentage || item.percentage || 0
+      })) || [];
+      
+      const barData = insightsData.sales?.monthly_trends?.map(item => ({
+        name: item.period || 'Period',
+        value: item.revenue || item.orders || 0
+      })) || insightsData.departments?.breakdown?.slice(0, 8).map(item => ({
+        name: (item.department || item.name || '').substring(0, 10),
+        value: item.employee_count || item.count || 0
+      })) || [];
+      
+      return (
+        <div className="h-full flex flex-col" style={{ maxHeight: '600px' }}>
+          {/* Compact Summary */}
+          <div className="px-4 pt-3 pb-2">
+            <p className="text-xs text-gray-600 line-clamp-2">{insightsData.summary}</p>
+          </div>
+          
+          {/* Key Metrics Row */}
+          <div className="px-4 pb-3">
+            <div className="grid grid-cols-4 gap-2">
+              <div className="text-center">
+                <div className="flex items-center justify-center w-8 h-8 mx-auto mb-1 bg-blue-100 rounded-full">
+                  <Package className="w-4 h-4 text-blue-600" />
+                </div>
+                <p className="text-lg font-bold text-gray-900">{totalDepartments}</p>
+                <p className="text-xs text-gray-500">Depts</p>
+              </div>
+              <div className="text-center">
+                <div className="flex items-center justify-center w-8 h-8 mx-auto mb-1 bg-green-100 rounded-full">
+                  <Users className="w-4 h-4 text-green-600" />
+                </div>
+                <p className="text-lg font-bold text-gray-900">{totalEmployees}</p>
+                <p className="text-xs text-gray-500">Employees</p>
+              </div>
+              <div className="text-center">
+                <div className="flex items-center justify-center w-8 h-8 mx-auto mb-1 bg-purple-100 rounded-full">
+                  <Users className="w-4 h-4 text-purple-600" />
+                </div>
+                <p className="text-lg font-bold text-gray-900">{totalCustomers}</p>
+                <p className="text-xs text-gray-500">Customers</p>
+              </div>
+              <div className="text-center">
+                <div className="flex items-center justify-center w-8 h-8 mx-auto mb-1 bg-yellow-100 rounded-full">
+                  <DollarSign className="w-4 h-4 text-yellow-600" />
+                </div>
+                <p className="text-lg font-bold text-gray-900">${(totalRevenue/1000).toFixed(0)}k</p>
+                <p className="text-xs text-gray-500">Revenue</p>
+              </div>
+            </div>
+          </div>
+          
+          {/* Charts Section */}
+          <div className="flex-1 bg-gray-50 p-4">
+            <div className="grid grid-cols-2 gap-4">
+              {/* Donut Chart */}
+              {donutData.length > 0 && (
+                <div className="bg-white rounded-lg p-3 shadow-sm">
+                  <p className="text-xs font-semibold text-gray-700 mb-2">Distribution</p>
+                  <div className="flex justify-center">
+                    <MiniDonutChart data={donutData} size={100} strokeWidth={12} />
+                  </div>
+                  <div className="mt-2 space-y-1">
+                    {donutData.slice(0, 3).map((item, idx) => (
+                      <div key={idx} className="flex items-center justify-between">
+                        <div className="flex items-center">
+                          <div 
+                            className="w-2 h-2 rounded-full mr-1"
+                            style={{ backgroundColor: ['#3B82F6', '#10B981', '#F59E0B'][idx] }}
+                          />
+                          <span className="text-xs text-gray-600 truncate max-w-[80px]">
+                            {item.name.substring(0, 15)}
+                          </span>
+                        </div>
+                        <span className="text-xs font-medium text-gray-700">
+                          {item.percentage.toFixed(0)}%
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              
+              {/* Bar Chart */}
+              {barData.length > 0 && (
+                <div className="bg-white rounded-lg p-3 shadow-sm">
+                  <p className="text-xs font-semibold text-gray-700 mb-2">Trend Analysis</p>
+                  <MiniBarChart data={barData} height={100} color="#8B5CF6" />
+                  <div className="mt-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-gray-500">Min</span>
+                      <span className="font-medium text-gray-700">
+                        {Math.max(...barData.map(d => d.value))}
+                      </span>
+                      <span className="text-gray-500">Max</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+            
+            {/* Insights List */}
+            {(insightsData.departments?.insights || insightsData.recommendations) && (
+              <div className="mt-4 bg-white rounded-lg p-3 shadow-sm">
+                <p className="text-xs font-semibold text-gray-700 mb-2 flex items-center">
+                  <TrendingUp className="w-3 h-3 mr-1 text-indigo-600" />
+                  Key Insights
+                </p>
+                <ul className="space-y-1">
+                  {(insightsData.departments?.insights || insightsData.recommendations || [])
+                    .slice(0, 2)
+                    .map((insight, idx) => (
+                      <li key={idx} className="text-xs text-gray-600 flex items-start">
+                        <span className="text-indigo-500 mr-1">→</span>
+                        <span className="line-clamp-1">{insight}</span>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            )}
+          </div>
+          
+          {/* Footer Actions */}
+          <div className="px-4 py-2 bg-gray-50 border-t border-gray-200">
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setSelectedInsights({
+                  data: insightsData,
+                  connectionId: null
+                });
+                setShowInsightsModal(true);
+              }}
+              className="w-full text-xs text-blue-600 hover:text-blue-700 font-medium py-1 rounded hover:bg-blue-50 transition-colors"
+            >
+              View Full Analysis →
+            </button>
+          </div>
+        </div>
+      );
+    }
 
     if (!data) {
       return (
@@ -99,8 +262,6 @@ const DashboardGrid: React.FC<DashboardGridProps> = ({ dashboardId, dashboardNam
         </div>
       );
     }
-
-    const vizType = card.viz_spec.type;
 
     if (vizType === 'table') {
       return (
@@ -221,14 +382,32 @@ const DashboardGrid: React.FC<DashboardGridProps> = ({ dashboardId, dashboardNam
                   </div>
                   <div className="flex items-center space-x-1">
                     <button
-                      onClick={() => {/* TODO: Implement refresh */}}
-                      className="p-1 text-gray-400 hover:text-gray-600 rounded"
-                      title="Refresh data"
+                      onClick={() => {
+                        // For insights tiles, show full modal
+                        if (tile.card.viz_spec.type === 'insights' && tile.card.viz_spec.config?.insights_data) {
+                          setSelectedInsights({
+                            data: tile.card.viz_spec.config.insights_data,
+                            connectionId: null
+                          });
+                          setShowInsightsModal(true);
+                        }
+                      }}
+                      className="p-1 text-gray-400 hover:text-blue-600 rounded"
+                      title="View details"
                     >
                       <Eye className="w-4 h-4" />
                     </button>
                     <button
-                      onClick={() => {/* TODO: Implement delete */}}
+                      onClick={async () => {
+                        if (confirm('Are you sure you want to remove this tile from the dashboard?')) {
+                          try {
+                            await api.delete(`/dashboards/${dashboardId}/tiles/${tile.id}`);
+                            fetchTiles(); // Refresh the tiles
+                          } catch (error) {
+                            console.error('Failed to delete tile:', error);
+                          }
+                        }
+                      }}
                       className="p-1 text-gray-400 hover:text-red-600 rounded"
                       title="Remove from dashboard"
                     >
@@ -245,6 +424,19 @@ const DashboardGrid: React.FC<DashboardGridProps> = ({ dashboardId, dashboardNam
             </div>
           ))}
         </div>
+      )}
+      
+      {/* Insights Modal */}
+      {showInsightsModal && selectedInsights && (
+        <DynamicInsightsDashboard
+          isOpen={showInsightsModal}
+          onClose={() => {
+            setShowInsightsModal(false);
+            setSelectedInsights(null);
+          }}
+          insights={selectedInsights}
+          connectionId={selectedInsights.connectionId}
+        />
       )}
     </div>
   );

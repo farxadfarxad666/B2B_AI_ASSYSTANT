@@ -1,7 +1,7 @@
 import openai
 import anthropic
 from config import settings
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from uuid import UUID
 import json
 import structlog
@@ -19,13 +19,21 @@ class LLMService:
     async def generate_sql(
         self, 
         question: str, 
-        schema_context: List[Dict[str, Any]],
-        connection_id: UUID
+        schema_context: Any,  # Can be List or Dict with full schema
+        connection_id: UUID,
+        cached_schema: Any = None  # Optional cached schema object
     ) -> Dict[str, Any]:
         """Generate SQL from natural language question."""
         
         # Build schema context for prompt
-        schema_prompt = self._build_schema_prompt(schema_context)
+        if cached_schema:
+            # Use enhanced schema context from cache
+            schema_prompt = self._build_enhanced_schema_prompt(cached_schema, question)
+        else:
+            # Fallback to basic schema context
+            schema_prompt = self._build_schema_prompt(
+                schema_context.get('tables', schema_context) if isinstance(schema_context, dict) else schema_context
+            )
         
         system_prompt = f"""
 You are an expert SQL analyst. Generate safe, read-only SQL queries based on user questions.
@@ -140,13 +148,88 @@ Respond with valid JSON containing:
         
         schema_text = []
         for table in schema_context:
+            table_name = table.get('full_name', table.get('table_name', table.get('name', 'unknown')))
             columns = ", ".join([
-                f"{col['name']} {col['type']}" + (" PRIMARY KEY" if col.get('is_pk') else "")
-                for col in table['columns']
+                f"{col['name']} {col.get('type', col.get('data_type', 'unknown'))}" + 
+                (" PRIMARY KEY" if col.get('is_primary_key', col.get('is_pk')) else "")
+                for col in table.get('columns', [])
             ])
-            schema_text.append(f"Table: {table['table_name']} ({columns})")
+            schema_text.append(f"Table: {table_name} ({columns})")
             if table.get('description'):
                 schema_text.append(f"  Description: {table['description']}")
+        
+        return "\n".join(schema_text)
+    
+    def _build_enhanced_schema_prompt(self, cached_schema, question: str) -> str:
+        """Build enhanced schema prompt using full cached schema."""
+        from services.schema_cache_service import DatabaseSchema
+        
+        if not cached_schema or not isinstance(cached_schema, DatabaseSchema):
+            return "No schema information available."
+        
+        # Identify potentially relevant tables based on question keywords
+        question_lower = question.lower()
+        relevant_keywords = []
+        
+        # Extract potential table/column names from question
+        if 'department' in question_lower or 'employee' in question_lower:
+            relevant_keywords.extend(['department', 'employee', 'humanresources'])
+        if 'customer' in question_lower or 'person' in question_lower:
+            relevant_keywords.extend(['customer', 'person', 'sales'])
+        if 'product' in question_lower or 'sales' in question_lower or 'order' in question_lower:
+            relevant_keywords.extend(['product', 'sales', 'order', 'production'])
+        if 'vendor' in question_lower or 'purchase' in question_lower:
+            relevant_keywords.extend(['vendor', 'purchasing', 'productvendor'])
+        
+        # Build comprehensive schema description
+        schema_text = []
+        schema_text.append(f"Database: {cached_schema.database_name} ({cached_schema.database_type})")
+        schema_text.append(f"Total Tables: {cached_schema.statistics.get('total_tables', 0)}")
+        schema_text.append(f"Total Relationships: {cached_schema.statistics.get('total_relationships', 0)}")
+        schema_text.append("\n=== RELEVANT TABLES ===")
+        
+        # First, add highly relevant tables
+        relevant_tables_added = set()
+        for schema_name, tables in cached_schema.schemas.items():
+            for table in tables:
+                table_lower = table.table_name.lower()
+                is_relevant = any(keyword in table_lower for keyword in relevant_keywords)
+                
+                if is_relevant:
+                    schema_text.append(f"\nTable: {table.full_name}")
+                    if table.row_count:
+                        schema_text.append(f"  Rows: {table.row_count:,}")
+                    
+                    # Add all columns with detailed info
+                    schema_text.append("  Columns:")
+                    for col in table.columns:
+                        col_desc = f"    - {col.name} ({col.data_type})"
+                        if col.is_primary_key:
+                            col_desc += " [PK]"
+                        if col.is_foreign_key:
+                            col_desc += f" [FK -> {col.foreign_key_table}.{col.foreign_key_column}]"
+                        schema_text.append(col_desc)
+                    
+                    # Add sample data if available
+                    if table.sample_data and len(table.sample_data) > 0:
+                        schema_text.append("  Sample Values:")
+                        sample = table.sample_data[0]
+                        for key, value in list(sample.items())[:3]:
+                            schema_text.append(f"    - {key}: {value}")
+                    
+                    relevant_tables_added.add(table.full_name)
+        
+        # Add related tables through foreign keys
+        schema_text.append("\n=== RELATED TABLES (via Foreign Keys) ===")
+        for rel in cached_schema.relationships[:10]:  # Limit to avoid too much context
+            if any(table in relevant_tables_added for table in [rel['from_table'], rel['to_table']]):
+                schema_text.append(f"  {rel['from_table']}.{rel['from_column']} -> {rel['to_table']}.{rel['to_column']}")
+        
+        # Add other important tables summary
+        schema_text.append("\n=== OTHER AVAILABLE SCHEMAS ===")
+        for schema_name in cached_schema.schemas.keys():
+            table_count = len(cached_schema.schemas[schema_name])
+            schema_text.append(f"  - {schema_name}: {table_count} tables")
         
         return "\n".join(schema_text)
     
@@ -212,6 +295,152 @@ Respond with valid JSON containing:
         else:
             # GPT-4 pricing (fallback)
             return total_tokens * 0.03 / 1000
+    
+    async def generate_multi_sql(
+        self,
+        question: str,
+        cached_schema: Any,
+        connection_id: UUID,
+        max_queries: int = 3
+    ) -> Dict[str, Any]:
+        """Generate multiple SQL queries for comprehensive data analysis."""
+        
+        if not cached_schema:
+            # Fallback to single query if no schema available
+            return await self.generate_sql(question, {}, connection_id)
+        
+        from services.schema_cache_service import DatabaseSchema
+        
+        # Build enhanced schema context
+        schema_summary = self._build_enhanced_schema_prompt(cached_schema, question)
+        
+        system_prompt = f"""
+You are an expert SQL analyst. Generate multiple complementary SQL queries to comprehensively answer the user's question.
+
+RULES:
+1. Generate 2-3 different queries that provide different perspectives on the data
+2. Only SELECT statements allowed
+3. No DDL/DML operations (CREATE, DROP, INSERT, UPDATE, DELETE)
+4. Use proper table aliases and JOIN syntax
+5. Include LIMIT clauses for large result sets
+6. Each query should provide unique insights
+
+DATABASE SCHEMA:
+{schema_summary}
+
+Respond with valid JSON containing:
+- "queries": array of query objects, each with:
+  - "sql": the generated SQL query
+  - "purpose": what this query analyzes (e.g., "Department employee distribution", "Sales trends")
+  - "expected_insights": what insights this query will provide
+- "explanation": overall explanation of the analysis approach
+- "confidence": confidence score 0-1
+"""
+
+        user_prompt = f"""Generate {max_queries} complementary SQL queries to answer: {question}
+
+Focus on different aspects like:
+- Aggregated summaries
+- Detailed breakdowns
+- Trends and patterns
+- Relationships between entities"""
+
+        try:
+            if self.openai_client:
+                result = await self._generate_multi_with_openai(system_prompt, user_prompt)
+            elif self.anthropic_client:
+                result = await self._generate_multi_with_claude(system_prompt, user_prompt)
+            else:
+                # Fallback to single query
+                single_result = await self.generate_sql(question, {}, connection_id, cached_schema)
+                result = {
+                    "queries": [{
+                        "sql": single_result["sql"],
+                        "purpose": "Main query",
+                        "expected_insights": single_result.get("explanation", "")
+                    }],
+                    "explanation": single_result.get("explanation", ""),
+                    "confidence": single_result.get("confidence", 0.8),
+                    "tokens_used": single_result.get("tokens_used", 0),
+                    "cost": single_result.get("cost", 0)
+                }
+            
+            return result
+            
+        except Exception as e:
+            logger.error("Multi-SQL generation failed", error=str(e), question=question)
+            # Fallback to single query
+            return await self.generate_sql(question, {}, connection_id, cached_schema)
+    
+    async def _generate_multi_with_openai(self, system_prompt: str, user_prompt: str) -> Dict[str, Any]:
+        """Generate multiple SQL queries using OpenAI."""
+        
+        response = await self.openai_client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt}
+            ],
+            max_tokens=3000,
+            temperature=0.1
+        )
+        
+        content = response.choices[0].message.content
+        
+        try:
+            cleaned_content = self._extract_json_from_text(content)
+            result = json.loads(cleaned_content)
+            result["tokens_used"] = response.usage.total_tokens
+            result["cost"] = self._calculate_openai_cost(response.usage.total_tokens, "gpt-4o-mini")
+            return result
+        except json.JSONDecodeError as e:
+            logger.warning("JSON parsing failed for multi-query", error=str(e))
+            # Return single query as fallback
+            return {
+                "queries": [{
+                    "sql": self._extract_sql_from_text(content),
+                    "purpose": "Main query",
+                    "expected_insights": "Data analysis"
+                }],
+                "explanation": "Generated query",
+                "confidence": 0.7,
+                "tokens_used": response.usage.total_tokens,
+                "cost": self._calculate_openai_cost(response.usage.total_tokens, "gpt-4o-mini")
+            }
+    
+    async def _generate_multi_with_claude(self, system_prompt: str, user_prompt: str) -> Dict[str, Any]:
+        """Generate multiple SQL queries using Claude."""
+        
+        combined_prompt = f"{system_prompt}\n\nUser: {user_prompt}\n\nAssistant:"
+        
+        response = await self.anthropic_client.completions.create(
+            model="claude-2.1",
+            max_tokens_to_sample=3000,
+            prompt=combined_prompt,
+            temperature=0.1
+        )
+        
+        content = response.completion
+        
+        try:
+            cleaned_content = self._extract_json_from_text(content)
+            result = json.loads(cleaned_content)
+            result["tokens_used"] = len(content.split()) * 1.3
+            result["cost"] = self._calculate_claude_cost(100, len(content.split()))
+            return result
+        except json.JSONDecodeError:
+            # Return single query as fallback
+            return {
+                "queries": [{
+                    "sql": self._extract_sql_from_text(content),
+                    "purpose": "Main query",
+                    "expected_insights": "Data analysis"
+                }],
+                "explanation": "Generated query",
+                "confidence": 0.7,
+                "tokens_used": len(content.split()) * 1.3,
+                "cost": self._calculate_claude_cost(100, len(content.split()))
+            }
     
     async def explain_query(self, sql: str) -> str:
         """Generate explanation for SQL query."""

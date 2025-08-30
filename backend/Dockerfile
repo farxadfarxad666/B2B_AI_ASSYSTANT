@@ -57,7 +57,7 @@ WORKDIR /app
 COPY . .
 
 # Create necessary directories and set permissions
-RUN mkdir -p /app/logs /app/uploads /app/exports \
+RUN mkdir -p /app/logs /app/uploads /app/exports /app/cache/schemas \
     && chown -R appuser:appuser /app
 
 # Switch to non-root user

@@ -17,6 +17,7 @@ from presentation.api.dashboard_controller import dashboard_router
 from presentation.routers.dashboard_router import router as real_dashboard_router
 from routes.webhook_router import router as webhook_router
 from routes.chat import router as chat_router
+from presentation.api.universal_insights_controller import router as universal_insights_router
 from config import settings
 import structlog
 
@@ -73,7 +74,7 @@ app = FastAPI(
 # Configure CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],  # Vite dev server
+    allow_origins=["http://localhost:5173", "http://localhost:5174"],  # Vite dev server
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -89,6 +90,7 @@ app.include_router(dashboard_router, prefix="/api/v1")
 app.include_router(real_dashboard_router, prefix="/api/v1")
 app.include_router(chat_router, prefix="/api/v1")
 app.include_router(webhook_router, prefix="/api/v1")
+app.include_router(universal_insights_router, prefix="/api/v1")
 
 @app.get("/")
 async def root():

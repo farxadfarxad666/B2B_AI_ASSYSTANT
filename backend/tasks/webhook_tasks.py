@@ -20,6 +20,20 @@ def send_webhook_async(self, payload_data: dict):
         payload_data: Webhook payload as dictionary
     """
     try:
+        # Check if webhooks are enabled
+        webhook_enabled = os.getenv('WEBHOOK_ENABLED', 'false').lower() == 'true'
+        
+        if not webhook_enabled:
+            logger.info("Webhooks disabled, skipping", 
+                       tenant_id=payload_data.get('tenant_id'),
+                       query_id=payload_data.get('query_id'))
+            return {
+                'success': False,
+                'status_code': 0,
+                'message': 'Webhooks are disabled',
+                'timestamp': datetime.now().isoformat()
+            }
+        
         logger.info("Sending async webhook", 
                    tenant_id=payload_data.get('tenant_id'),
                    query_id=payload_data.get('query_id'))
@@ -76,25 +90,30 @@ def health_check():
     try:
         logger.info("Running periodic health check")
         
-        # Test webhook connectivity
-        test_payload = {
-            "tenant_id": "health_check",
-            "query_id": "health_check_" + datetime.now().strftime("%Y%m%d_%H%M%S"),
-            "status": "health_check",
-            "event": "periodic_health_check",
-            "metadata": {
-                "source": "celery_beat",
-                "timestamp": datetime.now().isoformat()
-            },
-            "timestamp": datetime.now().isoformat()
-        }
+        # Check if webhooks are enabled before testing
+        webhook_enabled = os.getenv('WEBHOOK_ENABLED', 'false').lower() == 'true'
         
-        # Schedule webhook task
-        send_webhook_async.delay(test_payload)
+        if webhook_enabled:
+            # Test webhook connectivity
+            test_payload = {
+                "tenant_id": "health_check",
+                "query_id": "health_check_" + datetime.now().strftime("%Y%m%d_%H%M%S"),
+                "status": "health_check",
+                "event": "periodic_health_check",
+                "metadata": {
+                    "source": "celery_beat",
+                    "timestamp": datetime.now().isoformat()
+                },
+                "timestamp": datetime.now().isoformat()
+            }
+            
+            # Schedule webhook task
+            send_webhook_async.delay(test_payload)
         
         health_status = {
             'celery_worker': 'healthy',
-            'webhook_task': 'scheduled',
+            'webhook_task': 'scheduled' if webhook_enabled else 'skipped (disabled)',
+            'webhook_enabled': webhook_enabled,
             'timestamp': datetime.now().isoformat()
         }
         

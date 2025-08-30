@@ -135,234 +135,540 @@ class DynamicInsightsService:
             return []
     
     async def _generate_comprehensive_sql(self, connection_id: UUID, user_query: str) -> str:
-        """Generate comprehensive SQL that covers departments, customers, and sales for PostgreSQL"""
+        """Generate comprehensive SQL dynamically based on cached schema for ANY database"""
         
-        # PostgreSQL compatible query for AdventureWorks
-        base_query = """
-        WITH department_data AS (
-            SELECT 
-                d.name as DepartmentName,
-                d.departmentid,
-                d.groupname,
-                1 as EmployeeCount -- Default since we don't have employee department history
-            FROM humanresources.department d
-        ),
-        person_data AS (
-            SELECT 
-                p.businessentityid,
-                p.firstname || ' ' || p.lastname as PersonName,
-                p.persontype,
-                p.modifieddate
-            FROM person.person p
-            WHERE p.persontype IN ('SC', 'IN', 'SP', 'EM', 'VC')
-        ),
-        product_data AS (
-            SELECT 
-                p.productid,
-                p.name as ProductName,
-                p.listprice,
-                p.standardcost,
-                p.color,
-                p.modifieddate
-            FROM production.product p
-            WHERE p.listprice > 0
-        )
-        SELECT 
-            'Department' as DataType,
-            dd.DepartmentName as Name,
-            dd.EmployeeCount as Value1,
-            0::numeric as Value2, -- Average hourly rate placeholder
-            0::numeric as Value3, -- Total payroll placeholder
-            dd.groupname as Value4,
-            NULL::numeric as Value5,
-            NULL::timestamp as DateValue
-        FROM department_data dd
-        UNION ALL
-        SELECT 
-            'Person' as DataType,
-            pd.PersonName as Name,
-            1 as Value1, -- Person count
-            0::numeric as Value2, -- Placeholder
-            0::numeric as Value3, -- Placeholder
-            pd.persontype as Value4,
-            NULL::numeric as Value5,
-            pd.modifieddate as DateValue
-        FROM person_data pd
-        UNION ALL
-        SELECT 
-            'Product' as DataType,
-            prd.ProductName as Name,
-            1 as Value1, -- Product count
-            prd.listprice as Value2,
-            prd.standardcost as Value3,
-            prd.color as Value4,
-            NULL::numeric as Value5,
-            prd.modifieddate as DateValue
-        FROM product_data prd
-        ORDER BY DataType, Name
-        LIMIT 100
+        try:
+            # Get cached schema
+            from services.schema_cache_service import SchemaCacheService
+            schema_service = SchemaCacheService(self.connection_repository)
+            cached_schema = await schema_service.get_or_discover_schema(connection_id)
+            
+            if not cached_schema:
+                logger.error("No cached schema available")
+                return "SELECT 1 as id, 'No schema' as message"
+            
+            # Use LLM to generate comprehensive insights query based on the schema
+            insights_queries = await self._generate_insights_queries_from_schema(cached_schema, user_query)
+            
+            if not insights_queries:
+                # Fallback to a simple query
+                return self._generate_fallback_query(cached_schema)
+            
+            # Combine queries into a comprehensive result set
+            return self._combine_insights_queries(insights_queries, cached_schema)
+            
+        except Exception as e:
+            logger.error("Failed to generate comprehensive SQL", error=str(e))
+            return "SELECT 1 as id, 'Error generating query' as message"
+    
+    async def _generate_insights_queries_from_schema(self, cached_schema: Any, user_query: str) -> List[str]:
+        """Use LLM to generate insights queries based on the database schema"""
+        
+        # Build a concise schema summary for the LLM
+        schema_summary = self._build_schema_summary_for_insights(cached_schema)
+        
+        prompt = f"""
+        Based on this database schema, generate SQL queries to gather comprehensive business insights.
+        
+        Database Schema Summary:
+        {schema_summary}
+        
+        User Request: {user_query}
+        
+        Generate 3-5 SQL queries that will provide:
+        1. Key aggregated metrics (counts, sums, averages)
+        2. Category breakdowns (departments, products, customers, etc.)
+        3. Time-based trends if date columns exist
+        4. Top performers or rankings
+        5. Relationships between entities
+        
+        Each query should return results in this format:
+        - DataType (string): Category of data (e.g., 'Department', 'Customer', 'Product')
+        - Name (string): Item name
+        - Value1 (numeric): Primary metric
+        - Value2 (numeric): Secondary metric
+        - Value3 (numeric): Tertiary metric
+        - Value4 (string): Category or type
+        - Value5 (numeric): Additional metric
+        - DateValue (timestamp): Date reference
+        
+        Return ONLY valid SQL queries, one per line, no explanations.
+        Use COALESCE to handle nulls and ensure numeric fields return 0 instead of null.
         """
         
-        return base_query
+        try:
+            response = await self.llm_service.openai_client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[{"role": "user", "content": prompt}],
+                max_tokens=2000,
+                temperature=0.3
+            )
+            
+            queries_text = response.choices[0].message.content
+            # Parse queries from response
+            queries = [q.strip() for q in queries_text.split(';') if q.strip() and 'SELECT' in q.upper()]
+            
+            return queries[:5]  # Limit to 5 queries
+            
+        except Exception as e:
+            logger.error("Failed to generate insights queries via LLM", error=str(e))
+            return []
+    
+    def _build_schema_summary_for_insights(self, cached_schema: Any) -> str:
+        """Build a concise schema summary for insights generation"""
+        
+        summary_lines = []
+        summary_lines.append(f"Database: {cached_schema.database_name} ({cached_schema.database_type})")
+        summary_lines.append(f"Total Tables: {cached_schema.statistics.get('total_tables', 0)}")
+        summary_lines.append("\nKey Tables:")
+        
+        # Focus on tables likely to contain business data
+        business_keywords = ['customer', 'order', 'sale', 'product', 'employee', 'department', 
+                           'invoice', 'payment', 'transaction', 'user', 'account', 'inventory',
+                           'supplier', 'vendor', 'purchase', 'revenue', 'person', 'staff']
+        
+        relevant_tables = []
+        for schema_name, tables in cached_schema.schemas.items():
+            for table in tables:
+                table_name_lower = table.table_name.lower()
+                if any(keyword in table_name_lower for keyword in business_keywords):
+                    relevant_tables.append(table)
+        
+        # Show up to 10 most relevant tables
+        for table in relevant_tables[:10]:
+            key_columns = [col.name for col in table.columns if col.is_primary_key or col.is_foreign_key or 
+                          any(k in col.name.lower() for k in ['amount', 'price', 'total', 'count', 'date', 'name'])]
+            summary_lines.append(f"  - {table.full_name}: {len(table.columns)} columns, key: {', '.join(key_columns[:5])}")
+        
+        return "\n".join(summary_lines)
+    
+    def _combine_insights_queries(self, queries: List[str], cached_schema: Any) -> str:
+        """Combine multiple insights queries into a single comprehensive query"""
+        
+        if not queries:
+            return self._generate_fallback_query(cached_schema)
+        
+        # If we have multiple queries, combine them with UNION ALL
+        combined_parts = []
+        for i, query in enumerate(queries):
+            # Wrap each query to ensure consistent column names
+            wrapped = f"""
+            SELECT 
+                COALESCE(DataType, 'Unknown') as DataType,
+                COALESCE(Name, 'Unknown') as Name,
+                COALESCE(Value1, 0) as Value1,
+                COALESCE(Value2, 0) as Value2,
+                COALESCE(Value3, 0) as Value3,
+                COALESCE(Value4, 'N/A') as Value4,
+                COALESCE(Value5, 0) as Value5,
+                COALESCE(DateValue, CURRENT_TIMESTAMP) as DateValue
+            FROM ({query}) as query_{i}
+            """
+            combined_parts.append(wrapped)
+        
+        combined_query = " UNION ALL ".join(combined_parts)
+        return f"{combined_query} LIMIT 500"
+    
+    def _generate_fallback_query(self, cached_schema: Any) -> str:
+        """Generate a simple fallback query when LLM fails"""
+        
+        # Find the first table with data
+        for schema_name, tables in cached_schema.schemas.items():
+            if tables:
+                table = tables[0]
+                return f"""
+                SELECT 
+                    '{table.table_name}' as DataType,
+                    CAST(1 as VARCHAR(255)) as Name,
+                    COUNT(*) as Value1,
+                    0 as Value2,
+                    0 as Value3,
+                    'Fallback' as Value4,
+                    0 as Value5,
+                    CURRENT_TIMESTAMP as DateValue
+                FROM {table.full_name}
+                LIMIT 10
+                """
+        
+        return "SELECT 1 as id, 'No tables found' as message"
     
     async def _analyze_departments(self, connection_id: UUID, df: pd.DataFrame) -> Dict[str, Any]:
-        """Analyze department data and calculate percentages"""
+        """Analyze organizational/department-like data dynamically"""
         
-        dept_data = df[df['DataType'] == 'Department'] if 'DataType' in df.columns else df
+        # Look for department-like data (could be Department, Organization, Division, Team, etc.)
+        dept_keywords = ['department', 'division', 'team', 'organization', 'branch', 'office', 'group']
+        dept_data = pd.DataFrame()
+        
+        if 'datatype' in df.columns:
+            df_lower = df.copy()
+            df_lower['datatype_lower'] = df['datatype'].str.lower() if df['datatype'].dtype == 'object' else df['datatype']
+            for keyword in dept_keywords:
+                mask = df_lower['datatype_lower'].str.contains(keyword, na=False)
+                if mask.any():
+                    dept_data = df[mask]
+                    break
+        
+        if dept_data.empty and 'DataType' in df.columns:
+            # Try with uppercase column
+            for keyword in dept_keywords:
+                mask = df['DataType'].str.lower().str.contains(keyword, na=False)
+                if mask.any():
+                    dept_data = df[mask]
+                    break
         
         if dept_data.empty:
-            return {"total_departments": 0, "breakdown": [], "insights": []}
+            # No department-like data found, try to infer from data patterns
+            return self._infer_organizational_insights(df)
         
-        total_employees = dept_data['Value1'].sum() if 'Value1' in dept_data.columns else 0
-        total_payroll = dept_data['Value3'].sum() if 'Value3' in dept_data.columns else 0
+        # Process department data dynamically
+        total_count = dept_data['Value1'].sum() if 'Value1' in dept_data.columns else len(dept_data)
+        total_value = dept_data['Value3'].sum() if 'Value3' in dept_data.columns else 0
         
         breakdown = []
         for _, row in dept_data.iterrows():
-            employees = row.get('Value1', 0) or 0
-            payroll = row.get('Value3', 0) or 0
-            avg_rate = row.get('Value2', 0) or 0
+            count = float(row.get('Value1', 1) or 1)
+            value = float(row.get('Value3', 0) or 0)
+            secondary = float(row.get('Value2', 0) or 0)
             
             breakdown.append({
-                "department": row.get('Name', 'Unknown'),
-                "employee_count": int(employees),
-                "employee_percentage": round((employees / total_employees * 100) if total_employees > 0 else 0, 1),
-                "avg_hourly_rate": round(float(avg_rate), 2),
-                "total_payroll": round(float(payroll), 2),
-                "payroll_percentage": round((payroll / total_payroll * 100) if total_payroll > 0 else 0, 1)
+                "department": str(row.get('Name', row.get('name', 'Unknown'))),
+                "employee_count": int(count),
+                "employee_percentage": round((count / total_count * 100) if total_count > 0 else 0, 1),
+                "avg_hourly_rate": round(secondary, 2),
+                "total_payroll": round(value, 2),
+                "payroll_percentage": round((value / total_value * 100) if total_value > 0 else 0, 1)
             })
         
-        # Sort by employee count
+        # Sort by count
         breakdown.sort(key=lambda x: x["employee_count"], reverse=True)
         
         insights = [
-            f"Largest department by employees: {breakdown[0]['department']} ({breakdown[0]['employee_percentage']}%)" if breakdown else "No department data",
-            f"Total departments analyzed: {len(breakdown)}",
-            f"Average employees per department: {round(total_employees / len(breakdown))} employees" if breakdown else "No data"
+            f"Largest unit: {breakdown[0]['department']} ({breakdown[0]['employee_percentage']}%)" if breakdown else "No organizational data",
+            f"Total units analyzed: {len(breakdown)}",
+            f"Average size per unit: {round(total_count / len(breakdown)) if breakdown else 0}"
         ]
         
         return {
             "total_departments": len(breakdown),
-            "total_employees": int(total_employees),
-            "total_payroll": round(float(total_payroll), 2),
-            "breakdown": breakdown,
+            "total_employees": int(total_count),
+            "total_payroll": round(float(total_value), 2),
+            "breakdown": breakdown[:10],  # Limit to top 10
             "insights": insights
+        }
+    
+    def _infer_organizational_insights(self, df: pd.DataFrame) -> Dict[str, Any]:
+        """Infer organizational insights from generic data"""
+        
+        # Try to find any grouping or categorical data
+        if df.empty:
+            return {"total_departments": 0, "breakdown": [], "insights": ["No organizational data available"]}
+        
+        # Look for categorical columns that might represent groups
+        categorical_cols = []
+        for col in df.columns:
+            if df[col].dtype == 'object' and df[col].nunique() < 50:  # Reasonable number of categories
+                categorical_cols.append(col)
+        
+        if not categorical_cols:
+            return {"total_departments": 0, "breakdown": [], "insights": ["No categorical data found"]}
+        
+        # Use the first categorical column as proxy for departments
+        group_col = categorical_cols[0]
+        grouped = df.groupby(group_col).size().reset_index(name='count')
+        
+        breakdown = []
+        total = grouped['count'].sum()
+        for _, row in grouped.iterrows():
+            breakdown.append({
+                "department": str(row[group_col]),
+                "employee_count": int(row['count']),
+                "employee_percentage": round((row['count'] / total * 100) if total > 0 else 0, 1),
+                "avg_hourly_rate": 0,
+                "total_payroll": 0,
+                "payroll_percentage": 0
+            })
+        
+        breakdown.sort(key=lambda x: x["employee_count"], reverse=True)
+        
+        return {
+            "total_departments": len(breakdown),
+            "total_employees": int(total),
+            "total_payroll": 0,
+            "breakdown": breakdown[:10],
+            "insights": [
+                f"Data grouped by {group_col}",
+                f"Total groups: {len(breakdown)}",
+                f"Largest group: {breakdown[0]['department'] if breakdown else 'N/A'}"
+            ]
         }
     
     async def _analyze_customers(self, connection_id: UUID, df: pd.DataFrame) -> Dict[str, Any]:
-        """Analyze person data and calculate metrics"""
+        """Analyze customer/person/user data dynamically"""
         
-        person_data = df[df['DataType'] == 'Person'] if 'DataType' in df.columns else pd.DataFrame()
+        # Look for customer-like data
+        customer_keywords = ['customer', 'client', 'person', 'user', 'account', 'member', 'contact', 'buyer']
+        customer_data = pd.DataFrame()
         
-        if person_data.empty:
-            return {"total_customers": 0, "metrics": {}, "top_customers": [], "insights": []}
+        if 'datatype' in df.columns or 'DataType' in df.columns:
+            dtype_col = 'DataType' if 'DataType' in df.columns else 'datatype'
+            for keyword in customer_keywords:
+                mask = df[dtype_col].str.lower().str.contains(keyword, na=False)
+                if mask.any():
+                    customer_data = df[mask]
+                    break
         
-        # Calculate key metrics
-        total_people = len(person_data)
+        if customer_data.empty:
+            # Try to find any entity that looks like customer data
+            return self._infer_customer_insights(df)
         
-        # Analyze by person type
-        person_types = person_data['Value4'].value_counts() if 'Value4' in person_data.columns else {}
+        # Process customer data dynamically
+        total_customers = len(customer_data)
+        total_revenue = customer_data['Value2'].sum() if 'Value2' in customer_data.columns else 0
+        total_orders = customer_data['Value1'].sum() if 'Value1' in customer_data.columns else total_customers
+        avg_value = customer_data['Value5'].mean() if 'Value5' in customer_data.columns else 0
         
-        # Create person breakdown
-        person_breakdown = []
-        for person_type, count in person_types.items():
-            person_type_name = {
-                'SC': 'Store Contact',
-                'IN': 'Individual Customer', 
-                'SP': 'Sales Person',
-                'EM': 'Employee',
-                'VC': 'Vendor Contact'
-            }.get(person_type, person_type)
-            
-            person_breakdown.append({
-                "name": person_type_name,
-                "count": int(count),
-                "percentage": round((count / total_people * 100) if total_people > 0 else 0, 1)
-            })
+        # Group by category if available
+        category_col = 'Value4' if 'Value4' in customer_data.columns else None
+        customer_breakdown = []
         
-        person_breakdown.sort(key=lambda x: x["count"], reverse=True)
+        if category_col and customer_data[category_col].notna().any():
+            category_counts = customer_data[category_col].value_counts()
+            for category, count in category_counts.items():
+                customer_breakdown.append({
+                    "name": str(category),
+                    "count": int(count),
+                    "percentage": round((count / total_customers * 100) if total_customers > 0 else 0, 1),
+                    "revenue": float(customer_data[customer_data[category_col] == category]['Value2'].sum() if 'Value2' in customer_data.columns else 0)
+                })
+        else:
+            # Create a simple breakdown by value ranges
+            if 'Value2' in customer_data.columns:
+                top_customers = customer_data.nlargest(10, 'Value2')
+                for _, row in top_customers.iterrows():
+                    customer_breakdown.append({
+                        "name": str(row.get('Name', row.get('name', 'Customer'))),
+                        "count": 1,
+                        "percentage": round((1 / total_customers * 100) if total_customers > 0 else 0, 1),
+                        "revenue": float(row.get('Value2', 0))
+                    })
+        
+        customer_breakdown.sort(key=lambda x: x.get('revenue', x['count']), reverse=True)
         
         insights = [
-            f"Total people in database: {total_people}",
-            f"Largest group: {person_breakdown[0]['name']} ({person_breakdown[0]['percentage']}%)" if person_breakdown else "No person data",
-            f"Person types available: {len(person_types)}"
+            f"Total entities: {total_customers}",
+            f"Total value: ${total_revenue:,.2f}" if total_revenue > 0 else "No revenue data",
+            f"Categories identified: {len(customer_breakdown)}"
         ]
         
         return {
-            "total_customers": total_people,
-            "total_revenue": 0,  # No revenue data in person table
-            "total_orders": 0,   # No order data in person table
-            "avg_order_value": 0,
-            "high_value_customers": 0,
-            "top_customers": person_breakdown,  # Using person breakdown instead
+            "total_customers": total_customers,
+            "total_revenue": float(total_revenue),
+            "total_orders": int(total_orders),
+            "avg_order_value": float(avg_value),
+            "high_value_customers": len([c for c in customer_breakdown if c.get('revenue', 0) > avg_value]),
+            "top_customers": customer_breakdown[:10],
             "metrics": {
-                "person_types": len(person_types),
-                "largest_group_percentage": person_breakdown[0]['percentage'] if person_breakdown else 0
+                "categories": len(customer_breakdown),
+                "avg_per_category": round(total_customers / len(customer_breakdown)) if customer_breakdown else 0
             },
             "insights": insights
         }
     
+    def _infer_customer_insights(self, df: pd.DataFrame) -> Dict[str, Any]:
+        """Infer customer insights from generic data"""
+        
+        if df.empty:
+            return {"total_customers": 0, "metrics": {}, "top_customers": [], "insights": ["No customer data available"]}
+        
+        # Use any name-like column as proxy for customers
+        name_cols = [col for col in df.columns if 'name' in col.lower() or col.lower() in ['name', 'title', 'description']]
+        
+        if name_cols:
+            # Count unique values in name column
+            total = df[name_cols[0]].nunique()
+            top_items = df[name_cols[0]].value_counts().head(10)
+            
+            breakdown = []
+            for name, count in top_items.items():
+                breakdown.append({
+                    "name": str(name),
+                    "count": int(count),
+                    "percentage": round((count / len(df) * 100), 1),
+                    "revenue": 0
+                })
+            
+            return {
+                "total_customers": total,
+                "total_revenue": 0,
+                "total_orders": len(df),
+                "avg_order_value": 0,
+                "high_value_customers": 0,
+                "top_customers": breakdown,
+                "metrics": {"unique_entries": total},
+                "insights": [f"Found {total} unique entries in {name_cols[0]}"]
+            }
+        
+        return {
+            "total_customers": len(df),
+            "total_revenue": 0,
+            "total_orders": 0,
+            "avg_order_value": 0,
+            "high_value_customers": 0,
+            "top_customers": [],
+            "metrics": {},
+            "insights": ["Unable to identify customer-specific data"]
+        }
+    
     async def _analyze_sales(self, connection_id: UUID, df: pd.DataFrame) -> Dict[str, Any]:
-        """Analyze product data as sales proxy"""
+        """Analyze sales/revenue/product data dynamically"""
         
-        product_data = df[df['DataType'] == 'Product'] if 'DataType' in df.columns else df
+        # Look for sales-like data
+        sales_keywords = ['sale', 'order', 'revenue', 'product', 'invoice', 'transaction', 'payment', 'purchase']
+        sales_data = pd.DataFrame()
         
-        if product_data.empty:
-            return {"total_revenue": 0, "trends": [], "growth_rate": 0, "insights": []}
+        if 'datatype' in df.columns or 'DataType' in df.columns:
+            dtype_col = 'DataType' if 'DataType' in df.columns else 'datatype'
+            for keyword in sales_keywords:
+                mask = df[dtype_col].str.lower().str.contains(keyword, na=False)
+                if mask.any():
+                    sales_data = df[mask]
+                    break
         
-        # Calculate product metrics
-        total_products = len(product_data)
-        total_list_value = product_data['Value2'].sum() if 'Value2' in product_data.columns else 0
-        total_cost = product_data['Value3'].sum() if 'Value3' in product_data.columns else 0
-        avg_list_price = product_data['Value2'].mean() if 'Value2' in product_data.columns else 0
-        avg_cost = product_data['Value3'].mean() if 'Value3' in product_data.columns else 0
+        if sales_data.empty:
+            # Try to infer from numeric columns
+            return self._infer_sales_insights(df)
         
-        # Product categories by color
-        color_breakdown = []
-        if 'Value4' in product_data.columns:
-            color_counts = product_data['Value4'].value_counts()
-            for color, count in color_counts.items():
-                if color and color != 'None':
-                    color_breakdown.append({
-                        "category": color,
+        # Process sales data dynamically
+        total_items = len(sales_data)
+        total_revenue = sales_data['Value2'].sum() if 'Value2' in sales_data.columns else sales_data['Value1'].sum() if 'Value1' in sales_data.columns else 0
+        total_cost = sales_data['Value3'].sum() if 'Value3' in sales_data.columns else 0
+        avg_price = sales_data['Value2'].mean() if 'Value2' in sales_data.columns else 0
+        avg_cost = sales_data['Value3'].mean() if 'Value3' in sales_data.columns else 0
+        
+        # Category breakdown
+        category_breakdown = []
+        if 'Value4' in sales_data.columns:
+            categories = sales_data['Value4'].value_counts()
+            for category, count in categories.items():
+                if category and str(category).lower() not in ['none', 'null', 'n/a']:
+                    category_revenue = sales_data[sales_data['Value4'] == category]['Value2'].sum() if 'Value2' in sales_data.columns else 0
+                    category_breakdown.append({
+                        "category": str(category),
                         "product_count": int(count),
-                        "percentage": round((count / total_products * 100) if total_products > 0 else 0, 1)
+                        "percentage": round((count / total_items * 100) if total_items > 0 else 0, 1),
+                        "revenue": float(category_revenue)
                     })
         
-        color_breakdown.sort(key=lambda x: x["product_count"], reverse=True)
+        category_breakdown.sort(key=lambda x: x.get('revenue', x['product_count']), reverse=True)
         
-        # Price range analysis
-        high_end_products = len(product_data[product_data['Value2'] >= avg_list_price]) if 'Value2' in product_data.columns else 0
-        profit_margin = ((avg_list_price - avg_cost) / avg_list_price * 100) if avg_list_price > 0 else 0
+        # Calculate metrics
+        profit_margin = ((avg_price - avg_cost) / avg_price * 100) if avg_price > 0 else 0
+        high_value_items = len(sales_data[sales_data['Value2'] >= avg_price]) if 'Value2' in sales_data.columns and avg_price > 0 else 0
+        
+        # Create trends (could be enhanced with date analysis if DateValue column has real dates)
+        trends = []
+        if 'DateValue' in sales_data.columns:
+            try:
+                sales_data['DateValue'] = pd.to_datetime(sales_data['DateValue'])
+                monthly = sales_data.groupby(pd.Grouper(key='DateValue', freq='M')).agg({
+                    'Value2': 'sum' if 'Value2' in sales_data.columns else 'count',
+                    'Value1': 'count'
+                }).reset_index()
+                
+                for _, row in monthly.iterrows():
+                    trends.append({
+                        "period": row['DateValue'].strftime('%Y-%m'),
+                        "revenue": float(row.get('Value2', 0)),
+                        "orders": int(row.get('Value1', 0)),
+                        "customers": int(row.get('Value1', 0)),
+                        "avg_order_value": float(row.get('Value2', 0) / row.get('Value1', 1) if row.get('Value1', 0) > 0 else 0)
+                    })
+            except:
+                pass
+        
+        if not trends:
+            # Create a single summary trend
+            trends = [{
+                "period": "Current Period",
+                "revenue": round(float(total_revenue), 2),
+                "orders": total_items,
+                "customers": total_items,
+                "avg_order_value": round(float(avg_price), 2)
+            }]
+        
+        # Calculate growth rate
+        growth_rate = 0
+        if len(trends) >= 2:
+            latest = trends[-1]['revenue']
+            previous = trends[-2]['revenue']
+            growth_rate = ((latest - previous) / previous * 100) if previous > 0 else 0
+        elif profit_margin > 0:
+            growth_rate = profit_margin  # Use profit margin as proxy
         
         insights = [
-            f"Total products in catalog: {total_products}",
-            f"Average list price: ${avg_list_price:,.2f}",
-            f"Average profit margin: {profit_margin:.1f}%",
-            f"High-end products (above avg price): {high_end_products} ({round(high_end_products/total_products*100, 1)}%)" if total_products > 0 else "No product data"
+            f"Total items analyzed: {total_items}",
+            f"Total value: ${total_revenue:,.2f}" if total_revenue > 0 else "No revenue data",
+            f"Average price: ${avg_price:,.2f}" if avg_price > 0 else "No pricing data",
+            f"Profit margin: {profit_margin:.1f}%" if profit_margin > 0 else "Unable to calculate margin"
         ]
         
-        # Create monthly trends based on product data (simulated)
+        return {
+            "total_revenue": round(float(total_revenue), 2),
+            "monthly_trends": trends[:12],  # Limit to 12 months
+            "growth_rate": round(growth_rate, 1),
+            "best_month": max(trends, key=lambda x: x['revenue']) if trends else None,
+            "product_categories": category_breakdown[:10],  # Top 10 categories
+            "metrics": {
+                "total_items": total_items,
+                "avg_price": round(float(avg_price), 2),
+                "avg_cost": round(float(avg_cost), 2),
+                "profit_margin": round(profit_margin, 1),
+                "high_value_items": high_value_items
+            },
+            "insights": insights
+        }
+    
+    def _infer_sales_insights(self, df: pd.DataFrame) -> Dict[str, Any]:
+        """Infer sales insights from generic numeric data"""
+        
+        if df.empty:
+            return {"total_revenue": 0, "trends": [], "growth_rate": 0, "insights": ["No sales data available"]}
+        
+        # Find numeric columns that might represent values
+        numeric_cols = df.select_dtypes(include=[np.number]).columns.tolist()
+        
+        if not numeric_cols:
+            return {"total_revenue": 0, "trends": [], "growth_rate": 0, "insights": ["No numeric data found"]}
+        
+        # Use the first numeric column as revenue proxy
+        value_col = numeric_cols[0]
+        total_value = df[value_col].sum()
+        avg_value = df[value_col].mean()
+        
         trends = [{
-            "period": "Current Catalog",
-            "revenue": round(float(total_list_value), 2),
-            "orders": total_products,
-            "customers": total_products,  # Proxy
-            "avg_order_value": round(float(avg_list_price), 2)
+            "period": "Current Dataset",
+            "revenue": float(total_value),
+            "orders": len(df),
+            "customers": len(df),
+            "avg_order_value": float(avg_value)
         }]
         
         return {
-            "total_revenue": round(float(total_list_value), 2),
+            "total_revenue": float(total_value),
             "monthly_trends": trends,
-            "growth_rate": round(profit_margin, 1),  # Using profit margin as growth proxy
-            "best_month": trends[0] if trends else None,
-            "product_categories": color_breakdown,
+            "growth_rate": 0,
+            "best_month": trends[0],
+            "product_categories": [],
             "metrics": {
-                "total_products": total_products,
-                "avg_list_price": round(float(avg_list_price), 2),
-                "avg_cost": round(float(avg_cost), 2),
-                "profit_margin": round(profit_margin, 1)
+                "total_items": len(df),
+                "avg_value": float(avg_value),
+                "column_analyzed": value_col
             },
-            "insights": insights
+            "insights": [
+                f"Analyzed {value_col} column",
+                f"Total value: {total_value:,.2f}",
+                f"Average: {avg_value:,.2f}"
+            ]
         }
     
     async def _generate_key_metrics(self, connection_id: UUID, df: pd.DataFrame) -> List[InsightMetric]:

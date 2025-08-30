@@ -471,6 +471,202 @@ class DashboardService:
                 color="bg-gradient-to-r from-indigo-500 to-indigo-600"
             )
         ]
+    
+    async def create_dashboard(self, user_id: UUID, name: str, collection_id: int) -> Dict[str, Any]:
+        """Create a new dashboard in a collection"""
+        from infrastructure.repositories.dashboard_repository import DashboardRepository
+        from infrastructure.database.internal_db import get_internal_db
+        
+        # Get database session
+        async for db in get_internal_db():
+            dashboard_repo = DashboardRepository(db)
+            dashboard = await dashboard_repo.create(
+                name=name,
+                collection_id=collection_id,
+                owner_user_id=user_id
+            )
+            # Commit is already done in repository
+            return dashboard
+    
+    async def create_card(self, user_id: UUID, name: str, collection_id: int, 
+                         datasource_id: Optional[str] = None, sql: Optional[str] = None,
+                         params: Optional[Dict] = None, viz_spec: Optional[Dict] = None,
+                         nl_prompt: Optional[str] = None) -> Dict[str, Any]:
+        """Create a new card"""
+        from infrastructure.repositories.card_repository import CardRepository
+        from infrastructure.database.internal_db import get_internal_db
+        
+        async for db in get_internal_db():
+            card_repo = CardRepository(db)
+            card = await card_repo.create(
+                name=name,
+                collection_id=collection_id,
+                owner_user_id=user_id,
+                datasource_id=datasource_id or "",
+                sql=sql or "",
+                params_json=params,
+                viz_spec_json=viz_spec or {},
+                nl_prompt=nl_prompt
+            )
+            # Commit is already done in repository
+            return card
+    
+    async def add_tile_to_dashboard(self, user_id: UUID, dashboard_id: int, card_id: int,
+                                   layout_w: int = 6, layout_h: int = 8,
+                                   layout_x: Optional[int] = None, layout_y: Optional[int] = None) -> Dict[str, Any]:
+        """Add a tile to a dashboard"""
+        from infrastructure.repositories.dashboard_tile_repository import DashboardTileRepository
+        from infrastructure.database.internal_db import get_internal_db
+        
+        async for db in get_internal_db():
+            tile_repo = DashboardTileRepository(db)
+            
+            # Get next available position if not specified
+            if layout_x is None or layout_y is None:
+                existing_tiles = await tile_repo.get_by_dashboard(dashboard_id)
+                if existing_tiles:
+                    max_y = max(tile.layout_y + tile.layout_h for tile in existing_tiles)
+                    layout_x = 0
+                    layout_y = max_y
+                else:
+                    layout_x = 0
+                    layout_y = 0
+            
+            tile = await tile_repo.create(
+                dashboard_id=dashboard_id,
+                card_id=card_id,
+                layout_x=layout_x,
+                layout_y=layout_y,
+                layout_w=layout_w,
+                layout_h=layout_h
+            )
+            # Commit is already done in repository
+            return tile
+    
+    async def run_card(self, user_id: UUID, card_id: int, params: Optional[Dict] = None) -> Dict[str, Any]:
+        """Execute a card and return results"""
+        from infrastructure.repositories.card_repository import CardRepository
+        from infrastructure.database.internal_db import get_internal_db
+        
+        async for db in get_internal_db():
+            card_repo = CardRepository(db)
+            card = await card_repo.get_by_id(card_id)
+            
+            if not card:
+                raise Exception(f"Card {card_id} not found")
+            
+            # For now, return mock data - implement actual query execution later
+            return {
+                "columns": ["name", "value"],
+                "rows": [["Revenue", 125000], ["Orders", 342]],
+                "viz_spec": card.viz_spec_json
+            }
+    
+    async def save_from_chat_viz_spec(self, user_id: UUID, tenant_id: UUID, viz_spec: Dict) -> Dict[str, Any]:
+        """Save a visualization from chat as a card"""
+        from infrastructure.repositories.collection_repository import CollectionRepository
+        from infrastructure.database.internal_db import get_internal_db
+        
+        async for db in get_internal_db():
+            collection_repo = CollectionRepository(db)
+            
+            # Ensure personal collection exists
+            collection = await collection_repo.ensure_personal_collection(user_id, tenant_id)
+            
+            # Create card with viz spec
+            return await self.create_card(
+                user_id=user_id,
+                name=viz_spec.get('title', 'Untitled Chart'),
+                collection_id=collection.id,
+                viz_spec=viz_spec
+            )
+    
+    async def get_dashboard_tiles(self, user_id: UUID, dashboard_id: int) -> List[Dict[str, Any]]:
+        """Get all tiles in a dashboard"""
+        from infrastructure.repositories.dashboard_tile_repository import DashboardTileRepository
+        from infrastructure.database.internal_db import get_internal_db
+        
+        async for db in get_internal_db():
+            tile_repo = DashboardTileRepository(db)
+            tiles = await tile_repo.get_by_dashboard(dashboard_id)
+            return tiles
+    
+    async def get_card(self, user_id: UUID, card_id: int) -> Dict[str, Any]:
+        """Get a card by ID"""
+        from infrastructure.repositories.card_repository import CardRepository
+        from infrastructure.database.internal_db import get_internal_db
+        
+        async for db in get_internal_db():
+            card_repo = CardRepository(db)
+            card = await card_repo.get_by_id(card_id)
+            if not card:
+                raise Exception(f"Card {card_id} not found")
+            return card
+    
+    async def add_to_dashboard_from_chat(self, user_id: UUID, tenant_id: UUID, viz_spec: Dict,
+                                        dashboard_id: Optional[int] = None,
+                                        dashboard_name: Optional[str] = None) -> tuple:
+        """Add a chart from chat to a dashboard"""
+        from infrastructure.repositories.collection_repository import CollectionRepository
+        from infrastructure.repositories.dashboard_repository import DashboardRepository
+        from infrastructure.database.internal_db import get_internal_db
+        
+        async for db in get_internal_db():
+            collection_repo = CollectionRepository(db)
+            dashboard_repo = DashboardRepository(db)
+            
+            # Ensure personal collection exists
+            collection = await collection_repo.ensure_personal_collection(user_id, tenant_id)
+            
+            # Create or get dashboard
+            if dashboard_id:
+                dashboard = await dashboard_repo.get_by_id(dashboard_id)
+            elif dashboard_name:
+                dashboard = await self.create_dashboard(user_id, dashboard_name, collection.id)
+            else:
+                # Create default dashboard
+                dashboard = await self.create_dashboard(user_id, "My Dashboard", collection.id)
+            
+            # Create card
+            card = await self.create_card(
+                user_id=user_id,
+                name=viz_spec.get('title', 'Untitled Chart'),
+                collection_id=collection.id,
+                viz_spec=viz_spec
+            )
+            
+            # Add tile to dashboard
+            tile = await self.add_tile_to_dashboard(
+                user_id=user_id,
+                dashboard_id=dashboard.id,
+                card_id=card.id
+            )
+            
+            return card, tile
+    
+    async def delete_tile(self, user_id: UUID, dashboard_id: int, tile_id: int) -> bool:
+        """Delete a tile from a dashboard"""
+        from infrastructure.repositories.dashboard_tile_repository import DashboardTileRepository
+        from infrastructure.repositories.dashboard_repository import DashboardRepository
+        from infrastructure.database.internal_db import get_internal_db
+        
+        async for db in get_internal_db():
+            dashboard_repo = DashboardRepository(db)
+            tile_repo = DashboardTileRepository(db)
+            
+            # Verify dashboard ownership
+            dashboard = await dashboard_repo.get_by_id(dashboard_id)
+            if not dashboard or dashboard.owner_user_id != user_id:
+                return False
+            
+            # Delete the tile
+            tile = await tile_repo.get_by_id(tile_id)
+            if not tile or tile.dashboard_id != dashboard_id:
+                return False
+            
+            await db.delete(tile)
+            await db.commit()
+            return True
 
 
 # No global instance needed - use dependency injection

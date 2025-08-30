@@ -217,6 +217,110 @@ async def get_all_dashboards(
         )
 
 
+@router.get("/")
+async def list_dashboards(
+    current_user: JWTPayload = Depends(get_current_user),
+    db: AsyncSession = Depends(get_internal_db)
+) -> Dict[str, Any]:
+    """List all dashboards for the current user"""
+    try:
+        # For now, return mock data - you can implement actual database queries later
+        dashboards = [
+            {
+                "id": "dashboard-1",
+                "name": "Sales Overview",
+                "description": "Monitor sales performance and trends",
+                "tiles_count": 6,
+                "created_at": datetime.now().isoformat(),
+                "is_public": False
+            },
+            {
+                "id": "dashboard-2", 
+                "name": "Customer Analytics",
+                "description": "Track customer behavior and insights",
+                "tiles_count": 4,
+                "created_at": datetime.now().isoformat(),
+                "is_public": False
+            }
+        ]
+        
+        return {
+            "dashboards": dashboards,
+            "total": len(dashboards)
+        }
+    except Exception as e:
+        logger.error("Failed to list dashboards", error=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to list dashboards: {str(e)}"
+        )
+
+
+@router.post("/")
+async def create_dashboard(
+    dashboard_data: Dict[str, Any],
+    current_user: JWTPayload = Depends(get_current_user),
+    db: AsyncSession = Depends(get_internal_db)
+) -> Dict[str, Any]:
+    """Create a new dashboard"""
+    try:
+        # Create new dashboard (mock implementation)
+        new_dashboard = {
+            "id": f"dashboard-{datetime.now().timestamp()}",
+            "name": dashboard_data.get("name", "New Dashboard"),
+            "description": dashboard_data.get("description", ""),
+            "tiles_count": 0,
+            "created_at": datetime.now().isoformat(),
+            "is_public": dashboard_data.get("is_public", False)
+        }
+        
+        logger.info("Dashboard created", dashboard_id=new_dashboard["id"])
+        return new_dashboard
+        
+    except Exception as e:
+        logger.error("Failed to create dashboard", error=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to create dashboard: {str(e)}"
+        )
+
+
+@router.post("/{dashboard_id}/tiles")
+async def add_tile_to_dashboard(
+    dashboard_id: str,
+    tile_data: Dict[str, Any],
+    current_user: JWTPayload = Depends(get_current_user),
+    db: AsyncSession = Depends(get_internal_db)
+) -> Dict[str, Any]:
+    """Add a tile to a dashboard"""
+    try:
+        # Add tile to dashboard (mock implementation)
+        new_tile = {
+            "id": f"tile-{datetime.now().timestamp()}",
+            "dashboard_id": dashboard_id,
+            "title": tile_data.get("title", "New Tile"),
+            "type": tile_data.get("type", "insights"),
+            "position_x": tile_data.get("position_x", 0),
+            "position_y": tile_data.get("position_y", 0),
+            "width": tile_data.get("width", 6),
+            "height": tile_data.get("height", 4),
+            "config": tile_data.get("config", {}),
+            "created_at": datetime.now().isoformat()
+        }
+        
+        logger.info("Tile added to dashboard", 
+                   dashboard_id=dashboard_id, 
+                   tile_id=new_tile["id"])
+        return new_tile
+        
+    except Exception as e:
+        logger.error("Failed to add tile to dashboard", error=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to add tile: {str(e)}"
+        )
+
+
 @router.post("/insights/{connection_id}")
 async def get_dynamic_insights(
     connection_id: UUID,
