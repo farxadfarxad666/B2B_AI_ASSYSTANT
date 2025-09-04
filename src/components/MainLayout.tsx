@@ -189,7 +189,7 @@ const MainLayout: React.FC = () => {
                       ? 'bg-blue-100 text-blue-800'
                       : 'bg-gray-100 text-gray-800'
                   }`}>
-                    {user?.role?.charAt(0).toUpperCase() + user?.role?.slice(1)}
+                    {user?.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : 'User'}
                   </span>
                 </div>
               </div>
@@ -226,17 +226,6 @@ const MainLayout: React.FC = () => {
 };
 
 // Placeholder components for other pages
-const DataSourcesPage: React.FC = () => (
-  <div className="flex-1 flex items-center justify-center">
-    <div className="text-center">
-      <CircleStackIcon className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-      <h2 className="text-2xl font-semibold text-gray-600">Data Sources</h2>
-      <p className="text-gray-500 mt-2">Manage your database connections</p>
-      <p className="text-sm text-gray-400 mt-4">Coming soon...</p>
-    </div>
-  </div>
-);
-
 const SettingsPage: React.FC = () => (
   <div className="flex-1 flex items-center justify-center">
     <div className="text-center">

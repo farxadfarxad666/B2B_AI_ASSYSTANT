@@ -25,10 +25,17 @@ query_router = APIRouter(prefix="/queries", tags=["queries"])
 
 async def get_query_service(db: AsyncSession = Depends(get_internal_db)) -> QueryService:
     """Dependency to get query service."""
+    logger.debug("Creating query service dependencies")
     query_repo = QueryRepository(db)
     connection_repo = ConnectionRepository(db)
+    logger.debug("Creating LLMService instance")
     llm_service = LLMService()
-    return QueryService(query_repo, llm_service, connection_repo)
+    logger.debug("LLMService instance created", 
+                has_openai=bool(llm_service.openai_client),
+                has_anthropic=bool(llm_service.anthropic_client))
+    service = QueryService(query_repo, llm_service, connection_repo)
+    logger.debug("QueryService created")
+    return service
 
 
 @query_router.post("/ask", response_model=QueryResponse)
@@ -139,6 +146,11 @@ async def get_query_result(
         # Get full result
         result = await query_service.get_query_result(query_id)
         
+        # Check for AI Intelligence metadata
+        ai_metadata = None
+        if hasattr(query_data, 'ai_metadata') and query_data.ai_metadata:
+            ai_metadata = query_data.ai_metadata
+        
         return QueryResultResponse(
             id=query_id,
             question=query_data.question,
@@ -150,7 +162,8 @@ async def get_query_result(
             execution_time_ms=result.execution_time_ms,
             cached=result.cached,
             created_at=result.created_at,
-            completed_at=query_data.completed_at
+            completed_at=query_data.completed_at,
+            ai_intelligence=ai_metadata  # Include AI metadata if available
         )
         
     except HTTPException:

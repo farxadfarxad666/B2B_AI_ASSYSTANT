@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Plus, BarChart3, Calendar, Users } from 'lucide-react';
 import api from '../services/api';
 import DashboardGrid from './DashboardGrid';

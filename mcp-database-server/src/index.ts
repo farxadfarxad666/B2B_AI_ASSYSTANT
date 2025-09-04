@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { DatabaseManager } from './database/manager.js';
 import { SchemaInspector } from './database/schema.js';
 import { QueryGenerator } from './database/query-generator.js';
+import { InteractiveAITeacher } from './ai-learning/interactive-teacher.js';
 
 // Connection configuration schema
 const ConnectionConfigSchema = z.object({
@@ -28,6 +29,7 @@ class DatabaseMCPServer {
   private dbManager: DatabaseManager;
   private schemaInspector: SchemaInspector;
   private queryGenerator: QueryGenerator;
+  private aiTeacher: InteractiveAITeacher;
 
   constructor() {
     this.server = new Server(
@@ -45,6 +47,7 @@ class DatabaseMCPServer {
     this.dbManager = new DatabaseManager();
     this.schemaInspector = new SchemaInspector(this.dbManager);
     this.queryGenerator = new QueryGenerator();
+    this.aiTeacher = new InteractiveAITeacher(this.dbManager);
 
     this.setupHandlers();
   }
@@ -161,6 +164,44 @@ class DatabaseMCPServer {
               },
               required: ['connectionId']
             }
+          },
+          {
+            name: 'learn_from_query_failure',
+            description: 'Interactive learning when a query fails - AI asks questions to understand the correct approach',
+            inputSchema: {
+              type: 'object',
+              properties: {
+                failedQuery: { type: 'string', description: 'The SQL query that failed' },
+                error: { type: 'string', description: 'The error message' },
+                userIntent: { type: 'string', description: 'What the user was trying to achieve' },
+                connectionId: { type: 'string' }
+              },
+              required: ['failedQuery', 'error', 'userIntent']
+            }
+          },
+          {
+            name: 'teach_correct_query',
+            description: 'Teach the AI the correct query for a given intent',
+            inputSchema: {
+              type: 'object',
+              properties: {
+                originalQuery: { type: 'string', description: 'The incorrect query' },
+                correctedQuery: { type: 'string', description: 'The correct query' },
+                explanation: { type: 'string', description: 'Explanation of what was wrong and why' }
+              },
+              required: ['originalQuery', 'correctedQuery', 'explanation']
+            }
+          },
+          {
+            name: 'get_learning_suggestions',
+            description: 'Get AI suggestions for fixing a query based on past learnings',
+            inputSchema: {
+              type: 'object',
+              properties: {
+                query: { type: 'string', description: 'The query to get suggestions for' }
+              },
+              required: ['query']
+            }
           }
         ]
       };
@@ -197,6 +238,15 @@ class DatabaseMCPServer {
           
           case 'generate_business_context':
             return await this.handleGenerateBusinessContext(args);
+          
+          case 'learn_from_query_failure':
+            return await this.handleLearnFromFailure(args);
+          
+          case 'teach_correct_query':
+            return await this.handleTeachCorrectQuery(args);
+          
+          case 'get_learning_suggestions':
+            return await this.handleGetLearningSuggestions(args);
           
           default:
             throw new Error(`Unknown tool: ${name}`);
@@ -445,6 +495,103 @@ class DatabaseMCPServer {
             connectionId,
             businessContext,
             generatedAt: new Date().toISOString()
+          }, null, 2)
+        }
+      ]
+    };
+  }
+
+  private async handleLearnFromFailure(args: any) {
+    const { failedQuery, error, userIntent, connectionId } = args;
+    
+    console.error(`[AI Learning] Query failed: ${failedQuery}`);
+    console.error(`[AI Learning] Error: ${error}`);
+    console.error(`[AI Learning] User intent: ${userIntent}`);
+    
+    // Use the interactive teacher to analyze the failure
+    const analysis = await this.aiTeacher.analyzeFailure({
+      query: failedQuery,
+      error: error,
+      context: {
+        userIntent: userIntent,
+        tables: []
+      }
+    });
+    
+    // Get interactive correction
+    const correction = await this.aiTeacher.interactiveCorrection(
+      failedQuery,
+      error,
+      userIntent
+    );
+    
+    return {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({
+            originalQuery: failedQuery,
+            detectedIssues: analysis.detectedIssues,
+            questions: analysis.questions,
+            suggestions: analysis.suggestions,
+            correctedQuery: correction.correctedQuery,
+            learnings: correction.learnings,
+            confidence: correction.confidence,
+            interactivePrompt: "Please review the corrected query and provide feedback if it's still incorrect."
+          }, null, 2)
+        }
+      ]
+    };
+  }
+
+  private async handleTeachCorrectQuery(args: any) {
+    const { originalQuery, correctedQuery, explanation } = args;
+    
+    console.error(`[AI Learning] Teaching correct query`);
+    console.error(`[AI Learning] Original: ${originalQuery}`);
+    console.error(`[AI Learning] Corrected: ${correctedQuery}`);
+    console.error(`[AI Learning] Explanation: ${explanation}`);
+    
+    // Learn from the correction
+    const feedback = await this.aiTeacher.learnFromCorrection(
+      originalQuery,
+      correctedQuery,
+      explanation
+    );
+    
+    return {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({
+            learned: true,
+            feedback: feedback,
+            message: "Thank you! I've learned from this correction and will apply it in future queries.",
+            patternsLearned: feedback.patterns.length
+          }, null, 2)
+        }
+      ]
+    };
+  }
+
+  private async handleGetLearningSuggestions(args: any) {
+    const { query } = args;
+    
+    const suggestion = this.aiTeacher.getSuggestedCorrection(query);
+    const learnings = this.aiTeacher.exportLearnings();
+    
+    return {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({
+            query: query,
+            suggestedCorrection: suggestion,
+            totalLearnings: learnings.history.size,
+            commonMistakes: Array.from(learnings.patterns.entries()).map(([mistake, correction]) => ({
+              mistake,
+              correction
+            }))
           }, null, 2)
         }
       ]

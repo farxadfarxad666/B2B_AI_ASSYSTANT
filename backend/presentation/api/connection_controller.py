@@ -198,27 +198,43 @@ async def create_connection(
             from uuid import uuid4
             tenant_id = uuid4()  # Generate a unique tenant_id for system connections
         
-        db_connection = DatabaseConnection(
-            database_type=request.database_type,
-            host=request.host,
-            port=request.port,
-            database=request.database,
-            username=request.username,
-            password=request.password,
-            schema=request.schema
-        )
+        # Create appropriate connection based on database type
+        connection_data = {
+            "database_type": request.database_type,
+            "mongodb_connection_string": request.mongodb_connection_string,
+            "mongodb_auth_database": request.mongodb_auth_database,
+            "supabase_url": request.supabase_url,
+            "supabase_key": request.supabase_key,
+        }
+        
+        # For traditional databases
+        if request.database_type not in ['mongodb', 'supabase', 'excel']:
+            connection_data.update({
+                "host": request.host,
+                "port": request.port,
+                "database": request.database,
+                "username": request.username,
+                "password": request.password,
+                "schema": request.schema
+            })
+        
+        db_connection = DatabaseConnection(**connection_data)
         
         customer_connection = await connection_service.create_connection(
             tenant_id=tenant_id,
             name=request.name,
-            connection=db_connection
+            connection=db_connection,
+            mongodb_connection_string=request.mongodb_connection_string,
+            mongodb_auth_database=request.mongodb_auth_database,
+            supabase_url=request.supabase_url,
+            supabase_key=request.supabase_key
         )
         
         return ConnectionResponse(
             id=customer_connection.id,
             tenant_id=customer_connection.tenant_id,
             name=customer_connection.name,
-            database_type=customer_connection.database_type.value,
+            database_type=customer_connection.database_type.value if hasattr(customer_connection.database_type, 'value') else customer_connection.database_type,
             host=customer_connection.host,
             port=customer_connection.port,
             database_name=customer_connection.database_name,
@@ -227,7 +243,13 @@ async def create_connection(
             status=customer_connection.status,
             last_scan_at=customer_connection.last_scan_at,
             created_at=customer_connection.created_at,
-            updated_at=customer_connection.updated_at
+            updated_at=customer_connection.updated_at,
+            mongodb_connection_string=customer_connection.mongodb_connection_string,
+            mongodb_auth_database=customer_connection.mongodb_auth_database,
+            supabase_url=customer_connection.supabase_url,
+            supabase_key=customer_connection.supabase_key,
+            excel_file_name=customer_connection.excel_file_name if hasattr(customer_connection, 'excel_file_name') else None,
+            excel_file_size=customer_connection.excel_file_size if hasattr(customer_connection, 'excel_file_size') else None
         )
         
     except Exception as e:

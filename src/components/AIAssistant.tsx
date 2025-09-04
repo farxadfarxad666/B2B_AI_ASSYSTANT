@@ -9,28 +9,24 @@ import {
   PaperAirplaneIcon, 
   MicrophoneIcon, 
   DocumentTextIcon, 
-  ChartBarIcon,
-  DatabaseIcon,
   SparklesIcon,
   ClockIcon,
-  XMarkIcon,
   CheckCircleIcon,
   ExclamationTriangleIcon,
   PresentationChartBarIcon
 } from '@heroicons/react/24/outline';
-import { ChartBarIcon as ChartBarSolidIcon } from '@heroicons/react/24/solid';
 
 interface Message {
   id: string;
   type: 'user' | 'assistant';
   content: string;
   timestamp: Date;
-  status?: 'sending' | 'sent' | 'error' | 'processing' | 'completed' | 'failed';
+  status?: 'sending' | 'sent' | 'error' | 'processing' | 'completed' | 'failed' | 'pending' | 'discovering_schema';
   queryId?: string;
   queryResponse?: QueryResponse;
-  queryResult?: any;
+  queryResult?: unknown;
   showDataPreview?: boolean;
-  cachedData?: any[];
+  cachedData?: unknown[];
 }
 
 const AIAssistant: React.FC = () => {
@@ -42,7 +38,7 @@ const AIAssistant: React.FC = () => {
   const [showSchemaDiscovery, setShowSchemaDiscovery] = useState(false);
   const [currentUserQuery, setCurrentUserQuery] = useState<string>('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -129,6 +125,7 @@ const AIAssistant: React.FC = () => {
         }
       ]);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.full_name]);
 
   const generateHumanResponse = (question: string): string => {
@@ -220,7 +217,7 @@ const AIAssistant: React.FC = () => {
           }
           
           // Hide schema discovery modal if it was showing
-          if (showSchemaDiscovery && status.status !== 'discovering_schema') {
+          if (showSchemaDiscovery && status.message !== 'discovering_schema') {
             setShowSchemaDiscovery(false);
           }
           
@@ -232,7 +229,7 @@ const AIAssistant: React.FC = () => {
             console.log('Query completed with data:', queryData);
             console.log('Total records:', queryData.length);
             console.log('First record:', queryData[0]);
-            console.log('All department names:', queryData.map((d: any) => d.name || d.Name));
+            console.log('All department names:', queryData.map((d: Record<string, unknown>) => d.name || d.Name));
             
             if (queryData && queryData.length > 0) {
               // Store result in cache
@@ -289,14 +286,17 @@ const AIAssistant: React.FC = () => {
         }
       );
 
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error submitting query:', error);
       
       // Add error message
+      const errorMsg = error instanceof Error ? error.message : 'Unknown error';
+      const errorDetail = (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail || errorMsg;
+      
       const errorMessage: Message = {
         id: (Date.now() + 2).toString(),
         type: 'assistant',
-        content: `Sorry, I encountered an error processing your request: ${error.response?.data?.detail || error.message || 'Unknown error'}`,
+        content: `Sorry, I encountered an error processing your request: ${errorDetail}`,
         timestamp: new Date(),
         status: 'error'
       };
@@ -308,13 +308,33 @@ const AIAssistant: React.FC = () => {
   };
 
   const formatQueryResponse = (queryResponse: QueryResponse): string => {
-    const { status, row_count, error_message, question } = queryResponse;
+    const { status, row_count, error_message, question, processing_details } = queryResponse;
+    
+    // Handle learning status with professional message
+    if (status === 'learning' && processing_details) {
+      return processing_details.professional_message || 
+        'System Intelligence Enhancement in Progress\n\n' +
+        (processing_details.substatus || processing_details.message || 
+        'Our AI is analyzing your database structure to optimize this query. This one-time learning process will enhance all future queries.');
+    }
+    
+    // Handle retry after learning
+    if (status === 'processing' && processing_details?.stage === 'retry_with_learning') {
+      return processing_details.professional_message || 
+        'Executing Enhanced Query\n\n' +
+        (processing_details.substatus || 'AI optimization complete. Processing your request with improved parameters.');
+    }
     
     if (status === 'processing') {
       return generateHumanResponse(question || 'your question');
     }
     
     if (status === 'failed') {
+      // Check if this is a learning-related failure with professional message
+      if (error_message?.includes("continuously improving") || 
+          error_message?.includes("enhanced our understanding")) {
+        return error_message;
+      }
       return `I apologize, but I ran into some trouble analyzing your data. 😔\n\nThe issue seems to be: ${error_message || 'Unknown error'}\n\nLet me try a different approach, or you can rephrase your question to help me understand better. I'm here to help! 💪`;
     }
     
@@ -422,6 +442,22 @@ const AIAssistant: React.FC = () => {
                 {/* Business Dashboard Button - Only show if no ChatDataPreview */}
                 {message.type === 'assistant' && message.queryId && !message.showDataPreview && (
                   <div className="mt-4 space-y-3">
+                    {message.status === 'learning' && (
+                      <div className="flex items-center space-x-3 p-3 bg-gradient-to-r from-indigo-50 to-purple-50 rounded-lg border border-indigo-200">
+                        <div className="flex-shrink-0">
+                          <div className="w-8 h-8 bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full flex items-center justify-center">
+                            <SparklesIcon className="w-5 h-5 text-white animate-pulse" />
+                          </div>
+                        </div>
+                        <div className="flex-1">
+                          <p className="text-sm font-medium text-indigo-900">System Intelligence Enhancement</p>
+                          <p className="text-xs text-indigo-700 mt-1">Optimizing query with AI learning... (15-30 seconds)</p>
+                          <div className="mt-2 w-full bg-indigo-100 rounded-full h-1.5">
+                            <div className="bg-gradient-to-r from-indigo-500 to-purple-500 h-1.5 rounded-full animate-pulse" style={{ width: '60%' }}></div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                     {message.status === 'processing' && (
                       <div className="flex items-center space-x-2">
                         <div className="w-4 h-4 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
@@ -528,13 +564,33 @@ const AIAssistant: React.FC = () => {
           <form onSubmit={handleSubmit} className="relative">
             <div className="flex items-center space-x-4 bg-white border border-gray-200 rounded-2xl shadow-sm">
               <div className="flex-1 relative">
-                <input
+                <textarea
                   ref={inputRef}
-                  type="text"
                   value={inputValue}
-                  onChange={(e) => setInputValue(e.target.value)}
+                  onChange={(e) => {
+                    setInputValue(e.target.value);
+                    // Auto-resize textarea
+                    e.target.style.height = 'auto';
+                    e.target.style.height = Math.min(e.target.scrollHeight, 150) + 'px';
+                  }}
+                  onKeyPress={(e) => {
+                    // Send on Enter (without Shift)
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSendMessage();
+                    }
+                  }}
                   placeholder="Ask me anything about your data..."
-                  className="w-full px-6 py-4 bg-transparent border-none outline-none text-gray-800 placeholder-gray-500 text-lg rounded-2xl"
+                  className="w-full px-6 py-4 bg-transparent border-none outline-none text-gray-800 placeholder-gray-500 text-lg rounded-2xl resize-none overflow-y-auto"
+                  style={{
+                    minHeight: '60px',
+                    maxHeight: '150px',
+                    lineHeight: '1.5',
+                    wordWrap: 'break-word',
+                    whiteSpace: 'pre-wrap',
+                    overflowWrap: 'break-word'
+                  }}
+                  rows={2}
                   disabled={isLoading}
                 />
               </div>
@@ -573,7 +629,7 @@ const AIAssistant: React.FC = () => {
       <DynamicInsightsDashboard 
         isOpen={showDashboard} 
         onClose={() => setShowDashboard(false)}
-        userQuery={currentUserQuery || "Give me full information about departments customers and sales please"}
+        userQuery={currentUserQuery}
         cachedData={(() => {
           // Get cached data for the most recent completed query
           const latestMessage = messages

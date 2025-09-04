@@ -9,6 +9,7 @@ services:
       - "8000:8000"
     environment:
       - DEBUG=true
+      - LOG_LEVEL=DEBUG
       - INTERNAL_DATABASE_URL=postgresql+asyncpg://postgres:password@postgres:5432/ai_analyst
       - REDIS_URL=redis://redis:6379
       - CELERY_BROKER_URL=redis://redis:6379/0
@@ -23,6 +24,7 @@ services:
       - ./uploads:/app/uploads
       - ./exports:/app/exports
       - ../mcp-database-server:/mcp-database-server
+      - ./ai_learning:/app/ai_learning  # AI Intelligence learning database
     depends_on:
       - postgres
       - redis
@@ -96,6 +98,7 @@ services:
       - ./uploads:/app/uploads
       - ./exports:/app/exports
       - ../mcp-database-server:/mcp-database-server
+      - ./ai_learning:/app/ai_learning  # AI Intelligence learning database
     depends_on:
       - postgres
       - redis

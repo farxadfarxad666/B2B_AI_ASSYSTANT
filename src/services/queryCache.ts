@@ -50,7 +50,7 @@ class QueryCacheService {
   /**
    * Get cached query result
    */
-  getResult(queryId: string): CachedQueryResult | null {
+  private getResult(queryId: string): CachedQueryResult | null {
     const cached = this.cache.get(queryId);
     
     if (!cached) {
@@ -72,19 +72,12 @@ class QueryCacheService {
   /**
    * Get the most recent query result for a connection
    */
-  getLatestForConnection(connectionId?: string): CachedQueryResult | null {
+  private getLatestForConnection(connectionId?: string): CachedQueryResult | null {
     const entries = Array.from(this.cache.values())
       .filter(entry => !connectionId || entry.connectionId === connectionId)
       .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
 
     return entries.length > 0 ? entries[0] : null;
-  }
-
-  /**
-   * Check if query result is cached and fresh
-   */
-  isCached(queryId: string): boolean {
-    return this.getResult(queryId) !== null;
   }
 
   /**
@@ -122,69 +115,6 @@ class QueryCacheService {
     };
   }
 
-  /**
-   * Search cached queries by question similarity
-   */
-  findSimilarQuery(question: string, connectionId?: string): CachedQueryResult | null {
-    const entries = Array.from(this.cache.values())
-      .filter(entry => entry.status === 'completed')
-      .filter(entry => !connectionId || entry.connectionId === connectionId);
-
-    // Simple similarity check - could be enhanced with better algorithms
-    const questionWords = question.toLowerCase().split(' ');
-    
-    for (const entry of entries) {
-      const entryWords = entry.question.toLowerCase().split(' ');
-      const commonWords = questionWords.filter(word => entryWords.includes(word));
-      
-      // If 70% of words match, consider it similar
-      if (commonWords.length / questionWords.length >= 0.7) {
-        console.log(`🔍 Found similar cached query: "${entry.question}"`);
-        return entry;
-      }
-    }
-
-    return null;
-  }
-
-  /**
-   * Clear specific query from cache
-   */
-  clearQuery(queryId: string): boolean {
-    const deleted = this.cache.delete(queryId);
-    if (deleted) {
-      console.log(`🗑️ Cleared cache for query: ${queryId}`);
-    }
-    return deleted;
-  }
-
-  /**
-   * Clear all cached data
-   */
-  clearAll(): void {
-    this.cache.clear();
-    console.log('🗑️ Cleared all cached query results');
-  }
-
-  /**
-   * Get cache statistics
-   */
-  getStats(): {
-    totalQueries: number;
-    cacheSize: number;
-    oldestEntry?: Date;
-    newestEntry?: Date;
-  } {
-    const entries = Array.from(this.cache.values());
-    const timestamps = entries.map(e => e.timestamp);
-    
-    return {
-      totalQueries: entries.length,
-      cacheSize: this.getApproximateCacheSize(),
-      oldestEntry: timestamps.length > 0 ? new Date(Math.min(...timestamps.map(d => d.getTime()))) : undefined,
-      newestEntry: timestamps.length > 0 ? new Date(Math.max(...timestamps.map(d => d.getTime()))) : undefined
-    };
-  }
 
   private cleanOldEntries(): void {
     if (this.cache.size <= this.maxCacheSize) {

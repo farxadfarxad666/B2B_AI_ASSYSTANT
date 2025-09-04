@@ -2,7 +2,6 @@ import React from 'react';
 import { 
   CheckCircleIcon, 
   XCircleIcon, 
-  ClockIcon,
   SparklesIcon
 } from '@heroicons/react/24/outline';
 

@@ -111,7 +111,7 @@ const UniversalInsightsDashboard: React.FC<UniversalInsightsDashboardProps> = ({
     const charts = universalInsightsService.generateChartConfig(data, columns);
     
     // Add distribution charts
-    charts.forEach(chartConfig => {
+    charts.forEach((chartConfig: { type: 'bar' | 'pie' | 'donut' | 'line' | 'scatter' | 'heatmap'; title: string; dataKey: string; aggregation: string }) => {
       const chartData = universalInsightsService.formatDataForChart(
         data,
         chartConfig.type,

@@ -3,8 +3,6 @@ import {
   ChartBarIcon, 
   PresentationChartLineIcon,
   UserGroupIcon,
-  ArrowTrendingUpIcon,
-  ArrowTrendingDownIcon,
   SparklesIcon,
   ExclamationTriangleIcon,
   BuildingOfficeIcon,
@@ -18,7 +16,6 @@ import {
 import { insightsService, DynamicInsightsResponse } from '../services/insights';
 import { connectionService } from '../services/connections';
 import { queryCache } from '../services/queryCache';
-import AnimatedKPICard from './AnimatedKPICard';
 import CircularProgressChart from './charts/CircularProgressChart';
 import DonutChart from './charts/DonutChart';
 import BarChart from './charts/BarChart';
@@ -29,9 +26,9 @@ interface DynamicInsightsDashboardProps {
   isOpen: boolean;
   onClose: () => void;
   userQuery?: string;
-  queryResult?: any;
   cachedData?: any[];
   queryId?: string;
+  insightsData?: any;  // For when called from DashboardGrid
 }
 
 interface TabData {
@@ -45,10 +42,10 @@ interface TabData {
 const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({ 
   isOpen, 
   onClose, 
-  userQuery = "Give me full information about departments customers and sales please",
-  queryResult,
+  userQuery,
   cachedData,
-  queryId
+  queryId,
+  insightsData
 }) => {
   const [currentTab, setCurrentTab] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -65,10 +62,10 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
       // Dynamically detect and create tabs based on actual data
       const dataKeys = Object.keys(insights.data);
       
-      dataKeys.forEach(key => {
-        const data = insights.data[key];
-        if (!data || typeof data !== 'object') return;
-        
+      dataKeys.forEach((key) => {
+        // TypeScript fix: use type assertion to index insights.data
+        if (!(insights.data as Record<string, unknown>)[key] || typeof (insights.data as Record<string, unknown>)[key] !== 'object' || Array.isArray((insights.data as Record<string, unknown>)[key])) return;
+
         // Map data types to user-friendly names and icons
         let tabConfig = null;
         
@@ -166,6 +163,32 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
       setIsLoading(true);
       setError(null);
       
+      // If insights data is already provided (from DashboardGrid), use it directly
+      if (insightsData) {
+        console.log('📊 Using provided insights data directly');
+        
+        // Format the insights data if needed
+        const formattedInsights: DynamicInsightsResponse = {
+          success: true,
+          message: 'Insights loaded successfully',
+          data: {
+            title: insightsData.title || 'Data Analysis',
+            summary: insightsData.summary || '',
+            key_metrics: insightsData.key_metrics || insightsData.keyMetrics || [],
+            departments: insightsData.departments || {} as any,
+            customers: insightsData.customers || {} as any,
+            sales: insightsData.sales || {} as any,
+            charts: insightsData.charts || [],
+            recommendations: insightsData.recommendations || [],
+            generated_at: insightsData.generated_at || new Date().toISOString()
+          }
+        };
+        
+        setInsights(formattedInsights);
+        setIsLoading(false);
+        return;
+      }
+      
       // First, try to use cached data if available
       if (cachedData && cachedData.length > 0) {
         console.log('🚀 Using cached data for dashboard instead of re-querying!');
@@ -176,12 +199,12 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
         
         if (activeConnection) {
           // Pass cached data as base_data to avoid re-querying
-          const insightsData = await insightsService.getDynamicInsights(activeConnection.id, {
-            query: userQuery,
+          const fetchedInsights = await insightsService.getDynamicInsights(activeConnection.id, {
+            query: userQuery || 'Analyze this data',
             data: cachedData
           });
           
-          setInsights(insightsData);
+          setInsights(fetchedInsights);
           setIsLoading(false);
           return;
         }
@@ -197,12 +220,12 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           const activeConnection = connections.find(conn => conn.is_active);
           
           if (activeConnection) {
-            const insightsData = await insightsService.getDynamicInsights(activeConnection.id, {
+            const fetchedInsights = await insightsService.getDynamicInsights(activeConnection.id, {
               query: cached.query,
               data: cached.data
             });
             
-            setInsights(insightsData);
+            setInsights(fetchedInsights);
             setIsLoading(false);
             return;
           }
@@ -220,12 +243,12 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
       }
       
       // Fetch dynamic insights (this will query the database)
-      const insightsData = await insightsService.getDynamicInsightsFromQuery(
+      const fetchedInsights = await insightsService.getDynamicInsightsFromQuery(
         activeConnection.id, 
-        userQuery
+        userQuery || 'Analyze the data and provide insights'
       );
       
-      setInsights(insightsData);
+      setInsights(fetchedInsights);
       
     } catch (error: any) {
       console.error('Failed to load dynamic insights:', error);
@@ -372,7 +395,7 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
                 Person Types Distribution
               </h4>
               <DonutChart
-                data={personTypes.map(type => ({
+                data={personTypes.map((type: any) => ({
                   name: type.name,
                   value: type.count || 0,
                   percentage: type.percentage || 0
@@ -384,7 +407,7 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
             
             {/* Customer Metrics Grid */}
             <div className="space-y-4">
-              {personTypes.slice(0, 6).map((type, index) => (
+              {personTypes.slice(0, 6).map((type: any, index: number) => (
                 <div key={index} className="bg-white/90 backdrop-blur-xl rounded-xl p-4 border border-gray-200/50 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-3">
@@ -429,12 +452,9 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
     if (!salesData.metrics) {
       salesData.metrics = {
         total_products: 0,
-        total_items: 0,
         avg_list_price: 0,
-        avg_price: 0,
-        avg_value: 0,
-        profit_margin: 0,
-        avg_cost: 0
+        avg_cost: 0,
+        profit_margin: 0
       };
     }
     const productChart = insights.data.charts.find(chart => chart.id === 'product-pricing');
@@ -445,7 +465,7 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <MetricCard
             title="Total Products"
-            value={salesData.metrics?.total_products || salesData.metrics?.total_items || 0}
+            value={salesData.metrics?.total_products || 0}
             icon={<ChartBarIcon className="w-6 h-6" />}
             color="from-blue-500 to-indigo-600"
             description="Products in catalog"
@@ -453,7 +473,7 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           />
           <MetricCard
             title="Avg List Price"
-            value={`$${(salesData.metrics?.avg_list_price || salesData.metrics?.avg_price || salesData.metrics?.avg_value || 0).toLocaleString()}`}
+            value={`$${(salesData.metrics?.avg_list_price || 0).toLocaleString()}`}
             icon={<CurrencyDollarIcon className="w-6 h-6" />}
             color="from-green-500 to-emerald-600"
             description="Average product price"
@@ -511,7 +531,7 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
                   percentage: ((item.list_price || 0) / productChart.data.reduce((sum, d) => sum + (d.list_price || 0), 0)) * 100
                 }))}
                 centerText="Products"
-                centerValue={(salesData.metrics?.total_products || salesData.metrics?.total_items || 0).toString()}
+                centerValue={(salesData.metrics?.total_products || 0).toString()}
               />
             </div>
           </div>
@@ -554,7 +574,7 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
     }
     
     // For data tabs, render dynamically based on the data structure
-    const tabData = insights.data[currentTabId];
+    const tabData = (insights.data as any)[currentTabId];
     if (!tabData) return <div>No data available for this section</div>;
     
     return (
@@ -692,6 +712,7 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
               name: item.period || 'Period',
               value: item.revenue || item.value || 0
             }))}
+            maxValue={Math.max(...data.monthly_trends.map((item: any) => item.revenue || item.value || 0))}
             color="from-blue-500 to-cyan-600"
           />
         </div>
@@ -725,6 +746,7 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
               <h3 className="text-lg font-semibold mb-4">{chart.title}</h3>
               <BarChart
                 data={chart.data}
+                maxValue={Math.max(...chart.data.map((item: any) => item.value || 0))}
                 color="from-purple-500 to-pink-600"
               />
             </div>

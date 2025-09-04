@@ -6,6 +6,7 @@ from cryptography.fernet import Fernet
 from config import settings
 from typing import Dict, Optional
 from sqlalchemy import text
+from decimal import Decimal
 import asyncio
 import structlog
 import os
@@ -67,6 +68,34 @@ class CustomerDatabaseManager:
     
     def _build_connection_url(self, connection: DatabaseConnection) -> str:
         """Build database URL from connection parameters."""
+        # Special handling for Supabase
+        if connection.database_type == DatabaseType.SUPABASE:
+            # Supabase provides a PostgreSQL database
+            # Extract host and database from the Supabase URL if provided
+            if hasattr(connection, 'supabase_url') and connection.supabase_url:
+                # Supabase URL format: https://[project-ref].supabase.co
+                # Database host format: db.[project-ref].supabase.co
+                import re
+                match = re.match(r'https://([^.]+)\.supabase\.co', connection.supabase_url)
+                if match:
+                    project_ref = match.group(1)
+                    # Supabase pooler connection for IPv4 support
+                    # This pooler host works for all EU-Central-1 projects
+                    host = "aws-1-eu-central-1.pooler.supabase.com"
+                    port = 5432  # Standard PostgreSQL port for pooler
+                    database = "postgres"
+                    username = f"postgres.{project_ref}"  # Username includes project ref for routing
+                    # Get the database password
+                    password = getattr(connection, 'supabase_key', '') or connection.password or ''
+                    
+                    if not password:
+                        logger.error("Supabase key is missing for connection")
+                        raise InvalidConnectionCredentialsError("Supabase API key is required")
+                    
+                    return f"postgresql+asyncpg://{username}:{password}@{host}:{port}/{database}"
+            # Fallback to treating it as a regular PostgreSQL connection
+            return f"postgresql+asyncpg://{connection.username}:{connection.password}@{connection.host}:{connection.port}/{connection.database}"
+        
         resolved_host = self._resolve_host(connection.host)
         
         # Handle special container port mappings (only for local development)
@@ -85,6 +114,11 @@ class CustomerDatabaseManager:
             return f"postgresql+asyncpg://{connection.username}:{connection.password}@{resolved_host}:{port}/{connection.database}"
         elif connection.database_type == DatabaseType.MYSQL:
             return f"mysql+aiomysql://{connection.username}:{connection.password}@{resolved_host}:{port}/{connection.database}"
+        elif connection.database_type == DatabaseType.MONGODB:
+            # MongoDB connections are handled differently
+            if hasattr(connection, 'mongodb_connection_string') and connection.mongodb_connection_string:
+                return connection.mongodb_connection_string
+            raise InvalidConnectionCredentialsError("MongoDB connection string is required")
         else:
             raise InvalidConnectionCredentialsError(
                 f"Unsupported database type: {connection.database_type}"
@@ -93,16 +127,24 @@ class CustomerDatabaseManager:
     async def test_connection(self, connection: DatabaseConnection) -> bool:
         """Test if connection to customer database is valid."""
         original_host = connection.host
-        resolved_host = self._resolve_host(connection.host)
+        resolved_host = self._resolve_host(connection.host) if connection.host else None
         
         try:
             connection_url = self._build_connection_url(connection)
+            # Mask password in the connection URL for logging
+            if connection.password:
+                connection_url_masked = connection_url.replace(connection.password, "***")
+            elif hasattr(connection, 'supabase_key') and connection.supabase_key:
+                connection_url_masked = connection_url.replace(connection.supabase_key, "***")
+            else:
+                connection_url_masked = connection_url
+            
             logger.info("Testing database connection", 
                        original_host=original_host, 
                        resolved_host=resolved_host, 
                        port=connection.port,
-                       database=connection.database,
-                       connection_url_masked=connection_url.replace(connection.password, "***"))
+                       database=getattr(connection, 'database', None),
+                       connection_url_masked=connection_url_masked)
             
             test_db = BaseDatabase(connection_url)
             
@@ -162,12 +204,17 @@ class CustomerDatabaseManager:
     async def get_schema_info(self, connection: DatabaseConnection) -> list:
         """Get database schema information."""
         try:
-            # Create a temporary connection for schema exploration
-            connection_url = self._build_connection_url(connection)
-            test_db = BaseDatabase(connection_url)
+            schemas = {}
+            row_counts = {}
+            column_rows = []
+            rows = []
             
-            if connection.database_type == DatabaseType.POSTGRESQL:
-                # Query to get all schemas, tables, and columns for PostgreSQL
+            if connection.database_type in [DatabaseType.POSTGRESQL, DatabaseType.SUPABASE]:
+                # Create a temporary connection for schema exploration
+                connection_url = self._build_connection_url(connection)
+                test_db = BaseDatabase(connection_url)
+                
+                # Query to get all schemas, tables, and columns for PostgreSQL/Supabase
                 query = text("""
                     SELECT 
                         schemaname as schema_name,
@@ -229,23 +276,160 @@ class CustomerDatabaseManager:
                     
                     column_result = await session.execute(column_query)
                     column_rows = column_result.fetchall()
+                    
+                    # Get actual row counts for tables and views
+                    row_counts = {}
+                    for row in rows:
+                        schema_name, table_name, table_type = row
+                        try:
+                            # Use proper escaping for identifiers
+                            count_query = text(f'SELECT COUNT(*) FROM "{schema_name}"."{table_name}"')
+                            count_result = await session.execute(count_query)
+                            count = count_result.scalar()
+                            row_counts[f"{schema_name}.{table_name}"] = count if count is not None else 0
+                        except Exception as e:
+                            # If count fails (e.g., for complex views), default to 0
+                            logger.debug(f"Could not count rows for {schema_name}.{table_name}: {str(e)}")
+                            row_counts[f"{schema_name}.{table_name}"] = 0
                     break
-            
-            await test_db.close()
-            
-            # Get row counts for tables
-            async for session in test_db.get_session():
-                row_count_query = text("""
-                    SELECT schemaname, relname, n_live_tup as row_count
-                    FROM pg_stat_user_tables 
-                    WHERE schemaname NOT IN ('information_schema', 'pg_catalog')
+                
+                await test_db.close()
+                
+            elif connection.database_type == DatabaseType.MYSQL:
+                # Create a temporary connection for schema exploration
+                connection_url = self._build_connection_url(connection)
+                test_db = BaseDatabase(connection_url)
+                
+                # Query to get all tables for MySQL
+                query = text("""
+                    SELECT 
+                        TABLE_SCHEMA as schema_name,
+                        TABLE_NAME as table_name,
+                        CASE 
+                            WHEN TABLE_TYPE = 'BASE TABLE' THEN 'table'
+                            WHEN TABLE_TYPE = 'VIEW' THEN 'view'
+                            ELSE LOWER(TABLE_TYPE)
+                        END as table_type
+                    FROM information_schema.tables
+                    WHERE TABLE_SCHEMA NOT IN ('information_schema', 'mysql', 'performance_schema', 'sys')
+                    ORDER BY TABLE_SCHEMA, TABLE_NAME
                 """)
-                row_count_result = await session.execute(row_count_query)
-                row_counts = {f"{row[0]}.{row[1]}": row[2] for row in row_count_result.fetchall()}
-                break
+                
+                async for session in test_db.get_session():
+                    result = await session.execute(query)
+                    rows = result.fetchall()
+                    
+                    # Get column information for MySQL
+                    column_query = text("""
+                        SELECT 
+                            c.TABLE_SCHEMA,
+                            c.TABLE_NAME,
+                            c.COLUMN_NAME,
+                            c.DATA_TYPE,
+                            c.IS_NULLABLE,
+                            c.COLUMN_DEFAULT,
+                            IF(c.COLUMN_KEY = 'PRI', true, false) as is_primary,
+                            IF(c.COLUMN_KEY = 'MUL', true, false) as is_foreign
+                        FROM information_schema.columns c
+                        WHERE c.TABLE_SCHEMA NOT IN ('information_schema', 'mysql', 'performance_schema', 'sys')
+                        ORDER BY c.TABLE_SCHEMA, c.TABLE_NAME, c.ORDINAL_POSITION
+                    """)
+                    
+                    column_result = await session.execute(column_query)
+                    column_rows = column_result.fetchall()
+                    
+                    # Get actual row counts for MySQL tables and views
+                    row_counts = {}
+                    for row in rows:
+                        schema_name, table_name, table_type = row
+                        try:
+                            count_query = text(f"SELECT COUNT(*) FROM `{schema_name}`.`{table_name}`")
+                            count_result = await session.execute(count_query)
+                            count = count_result.scalar()
+                            row_counts[f"{schema_name}.{table_name}"] = count
+                        except Exception as e:
+                            # If count fails (e.g., for complex views), default to 0
+                            logger.debug(f"Could not count rows for {schema_name}.{table_name}: {str(e)}")
+                            row_counts[f"{schema_name}.{table_name}"] = 0
+                    break
+                
+                await test_db.close()
+                
+            elif connection.database_type == DatabaseType.MONGODB:
+                # MongoDB doesn't use SQL, return collections as tables
+                import motor.motor_asyncio
+                
+                if connection.mongodb_connection_string:
+                    client = motor.motor_asyncio.AsyncIOMotorClient(connection.mongodb_connection_string)
+                else:
+                    # Build connection string from parts
+                    auth_db = connection.mongodb_auth_database or 'admin'
+                    connection_string = f"mongodb://{connection.username}:{connection.password}@{connection.host}:{connection.port}/{auth_db}"
+                    client = motor.motor_asyncio.AsyncIOMotorClient(connection_string)
+                
+                db = client[connection.database]
+                
+                # Get all collections
+                collection_names = await db.list_collection_names()
+                
+                # Use database name as schema for MongoDB
+                schema_name = connection.database
+                rows = [(schema_name, coll_name, 'collection') for coll_name in collection_names]
+                
+                # Get sample document from each collection to infer schema
+                for coll_name in collection_names:
+                    collection = db[coll_name]
+                    sample_doc = await collection.find_one()
+                    doc_count = await collection.count_documents({})
+                    row_counts[f"{schema_name}.{coll_name}"] = doc_count
+                    
+                    if sample_doc:
+                        # Extract field information from sample document
+                        for field_name, field_value in sample_doc.items():
+                            # Determine field type
+                            if isinstance(field_value, bool):
+                                field_type = 'boolean'
+                            elif isinstance(field_value, int):
+                                field_type = 'integer'
+                            elif isinstance(field_value, float):
+                                field_type = 'double'
+                            elif isinstance(field_value, str):
+                                field_type = 'string'
+                            elif isinstance(field_value, dict):
+                                field_type = 'object'
+                            elif isinstance(field_value, list):
+                                field_type = 'array'
+                            else:
+                                field_type = str(type(field_value).__name__)
+                            
+                            column_rows.append((
+                                schema_name,
+                                coll_name,
+                                field_name,
+                                field_type,
+                                'YES',  # MongoDB fields are always nullable
+                                None,   # No default values in MongoDB
+                                field_name == '_id',  # _id is primary key
+                                False   # Foreign keys not explicit in MongoDB
+                            ))
+                
+                client.close()
+                
+            elif connection.database_type == DatabaseType.EXCEL:
+                # Excel doesn't have a traditional schema, return sheets as tables
+                # This would need actual Excel file reading logic
+                schema_name = 'Excel'
+                # For now, return empty schema for Excel
+                rows = []
+                column_rows = []
+                logger.info("Excel schema retrieval not yet implemented")
+            
+            else:
+                # Unknown database type
+                logger.warning(f"Schema retrieval not implemented for {connection.database_type}")
+                return []
             
             # Organize data by schema
-            schemas = {}
             for row in rows:
                 schema_name, table_name, table_type = row
                 if schema_name not in schemas:
@@ -294,34 +478,84 @@ class CustomerDatabaseManager:
     async def get_table_sample_data(self, connection: DatabaseConnection, schema_name: str, table_name: str, limit: int = 5) -> list:
         """Get sample data from a specific table."""
         try:
-            # Create a temporary connection for data retrieval
-            connection_url = self._build_connection_url(connection)
-            test_db = BaseDatabase(connection_url)
-            
-            # Get sample data
-            query = text(f"SELECT * FROM {schema_name}.{table_name} LIMIT {limit}")
-            
-            async for session in test_db.get_session():
-                result = await session.execute(query)
-                rows = result.fetchall()
-                columns = result.keys()
-                break
-            
-            await test_db.close()
-            
-            # Convert to list of dictionaries
             sample_data = []
-            for row in rows:
-                row_dict = {}
-                for i, col_name in enumerate(columns):
-                    value = row[i]
-                    # Convert values to JSON-serializable format
-                    if hasattr(value, 'isoformat'):  # datetime objects
-                        value = value.isoformat()
-                    elif isinstance(value, (bytes, memoryview)):
-                        value = str(value)
-                    row_dict[col_name] = value
-                sample_data.append(row_dict)
+            
+            if connection.database_type in [DatabaseType.POSTGRESQL, DatabaseType.SUPABASE, DatabaseType.MYSQL]:
+                # SQL databases use similar query pattern
+                connection_url = self._build_connection_url(connection)
+                test_db = BaseDatabase(connection_url)
+                
+                # Build appropriate query based on database type
+                if connection.database_type == DatabaseType.MYSQL:
+                    # MySQL uses backticks for identifiers
+                    query = text(f"SELECT * FROM `{schema_name}`.`{table_name}` LIMIT {limit}")
+                else:
+                    # PostgreSQL/Supabase use double quotes or no quotes
+                    query = text(f"SELECT * FROM {schema_name}.{table_name} LIMIT {limit}")
+                
+                async for session in test_db.get_session():
+                    result = await session.execute(query)
+                    rows = result.fetchall()
+                    columns = result.keys()
+                    break
+                
+                await test_db.close()
+                
+                # Convert to list of dictionaries
+                for row in rows:
+                    row_dict = {}
+                    for i, col_name in enumerate(columns):
+                        value = row[i]
+                        # Convert values to JSON-serializable format
+                        if hasattr(value, 'isoformat'):  # datetime objects
+                            value = value.isoformat()
+                        elif isinstance(value, (bytes, memoryview)):
+                            value = str(value)
+                        elif isinstance(value, Decimal):
+                            value = float(value)
+                        elif value is None:
+                            value = None
+                        else:
+                            value = value if isinstance(value, (int, float, bool, str)) else str(value)
+                        row_dict[col_name] = value
+                    sample_data.append(row_dict)
+                    
+            elif connection.database_type == DatabaseType.MONGODB:
+                # MongoDB sample data
+                import motor.motor_asyncio
+                
+                if connection.mongodb_connection_string:
+                    client = motor.motor_asyncio.AsyncIOMotorClient(connection.mongodb_connection_string)
+                else:
+                    auth_db = connection.mongodb_auth_database or 'admin'
+                    connection_string = f"mongodb://{connection.username}:{connection.password}@{connection.host}:{connection.port}/{auth_db}"
+                    client = motor.motor_asyncio.AsyncIOMotorClient(connection_string)
+                
+                db = client[connection.database or schema_name]
+                collection = db[table_name]
+                
+                # Get sample documents
+                cursor = collection.find().limit(limit)
+                async for document in cursor:
+                    # Convert ObjectId and other MongoDB types to strings
+                    doc_dict = {}
+                    for key, value in document.items():
+                        if hasattr(value, '__str__'):
+                            doc_dict[key] = str(value)
+                        else:
+                            doc_dict[key] = value
+                    sample_data.append(doc_dict)
+                
+                client.close()
+                
+            elif connection.database_type == DatabaseType.EXCEL:
+                # Excel sample data would need actual file reading
+                logger.warning("Excel sample data retrieval not yet implemented")
+                sample_data = []
+            
+            else:
+                logger.warning(f"Sample data retrieval not implemented for {connection.database_type}")
+                sample_data = []
             
             return sample_data
             

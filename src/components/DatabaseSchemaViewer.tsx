@@ -8,7 +8,6 @@ import {
   CubeIcon,
   KeyIcon,
   LinkIcon,
-  DocumentDuplicateIcon,
   EyeIcon,
   InformationCircleIcon
 } from '@heroicons/react/24/outline';

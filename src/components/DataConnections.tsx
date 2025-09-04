@@ -1,24 +1,23 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   PlusIcon, 
   CircleStackIcon, 
-  PencilIcon, 
   TrashIcon,
   EyeIcon,
   CheckCircleIcon,
   XCircleIcon,
-  BoltIcon
+  BoltIcon,
+  CloudArrowUpIcon,
+  DocumentArrowDownIcon
 } from '@heroicons/react/24/outline';
 import { connectionService, DatabaseConnection, CreateConnectionRequest } from '../services/connections';
 import ConnectionTestModal from './ConnectionTestModal';
-import ConnectionStatusBadge from './ConnectionStatusBadge';
 import DatabaseSchemaViewer from './DatabaseSchemaViewer';
 
 const DataConnections: React.FC = () => {
   const [connections, setConnections] = useState<DatabaseConnection[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [selectedConnection, setSelectedConnection] = useState<DatabaseConnection | null>(null);
   const [testingConnection, setTestingConnection] = useState<string | null>(null);
   const [deleteConfirmation, setDeleteConfirmation] = useState<{
     isOpen: boolean;
@@ -140,6 +139,10 @@ const DataConnections: React.FC = () => {
         return <div className={`${iconClass} bg-red-500 rounded-lg flex items-center justify-center text-white font-bold text-xs`}>MS</div>;
       case 'oracle':
         return <div className={`${iconClass} bg-red-600 rounded-lg flex items-center justify-center text-white font-bold text-xs`}>OR</div>;
+      case 'supabase':
+        return <div className={`${iconClass} bg-gradient-to-r from-green-400 to-blue-500 rounded-lg flex items-center justify-center text-white font-bold text-xs`}>SB</div>;
+      case 'excel':
+        return <div className={`${iconClass} bg-green-600 rounded-lg flex items-center justify-center text-white font-bold text-xs`}>XL</div>;
       default:
         return <CircleStackIcon className={`${iconClass} text-gray-500`} />;
     }
@@ -222,6 +225,10 @@ const DataConnections: React.FC = () => {
                             ? 'bg-gradient-to-br from-orange-500 to-orange-600'
                             : connection.database_type === 'sqlite'
                             ? 'bg-gradient-to-br from-gray-500 to-gray-600'
+                            : connection.database_type === 'supabase'
+                            ? 'bg-gradient-to-br from-green-400 via-blue-500 to-blue-600'
+                            : connection.database_type === 'excel'
+                            ? 'bg-gradient-to-br from-green-500 to-green-600'
                             : 'bg-gradient-to-br from-purple-500 to-purple-600'
                         }`}>
                           {getDatabaseIcon(connection.database_type, 'w-7 h-7 text-white')}
@@ -236,6 +243,12 @@ const DataConnections: React.FC = () => {
                                 ? 'bg-orange-100 text-orange-800'
                                 : connection.database_type === 'sqlite'
                                 ? 'bg-gray-100 text-gray-800'
+                                : connection.database_type === 'supabase'
+                                ? 'bg-gradient-to-r from-green-100 to-blue-100 text-blue-800'
+                                : connection.database_type === 'excel'
+                                ? 'bg-green-100 text-green-800'
+                                : connection.database_type === 'mongodb'
+                                ? 'bg-emerald-100 text-emerald-800'
                                 : 'bg-purple-100 text-purple-800'
                             }`}>
                               {connection.database_type.toUpperCase()}
@@ -258,41 +271,117 @@ const DataConnections: React.FC = () => {
                     {/* Connection Details */}
                     <div className="bg-gray-50/50 rounded-xl p-4 mb-6 space-y-3">
                       <div className="grid grid-cols-1 gap-3">
-                        <div className="flex items-center space-x-3">
-                          <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center">
-                            <CircleStackIcon className="w-4 h-4 text-blue-600" />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Host</p>
-                            <p className="text-sm font-semibold text-gray-900 truncate">
-                              {connection.host || 'localhost'}:{connection.port || '5432'}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-center space-x-3">
-                          <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center">
-                            <CircleStackIcon className="w-4 h-4 text-emerald-600" />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Database</p>
-                            <p className="text-sm font-semibold text-gray-900 truncate">
-                              {connection.database_name || 'N/A'}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-center space-x-3">
-                          <div className="w-8 h-8 rounded-lg bg-purple-100 flex items-center justify-center">
-                            <svg className="w-4 h-4 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                            </svg>
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">User</p>
-                            <p className="text-sm font-semibold text-gray-900 truncate">
-                              {connection.username || 'N/A'}
-                            </p>
-                          </div>
-                        </div>
+                        {connection.database_type === 'supabase' ? (
+                          <>
+                            <div className="flex items-center space-x-3">
+                              <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center">
+                                <CloudArrowUpIcon className="w-4 h-4 text-blue-600" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Project URL</p>
+                                <p className="text-sm font-semibold text-gray-900 truncate">
+                                  {connection.supabase_url || 'API Key Connection'}
+                                </p>
+                              </div>
+                            </div>
+                          </>
+                        ) : connection.database_type === 'mongodb' ? (
+                          <>
+                            <div className="flex items-center space-x-3">
+                              <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center">
+                                <CircleStackIcon className="w-4 h-4 text-emerald-600" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Connection String</p>
+                                <p className="text-sm font-semibold text-gray-900 truncate">
+                                  {connection.mongodb_connection_string ? 
+                                    connection.mongodb_connection_string.replace(/\/\/([^:]+):([^@]+)@/, '//***:***@') 
+                                    : 'MongoDB Connection'}
+                                </p>
+                              </div>
+                            </div>
+                            {connection.mongodb_auth_database && (
+                              <div className="flex items-center space-x-3">
+                                <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center">
+                                  <svg className="w-4 h-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                                  </svg>
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Auth Database</p>
+                                  <p className="text-sm font-semibold text-gray-900 truncate">
+                                    {connection.mongodb_auth_database}
+                                  </p>
+                                </div>
+                              </div>
+                            )}
+                          </>
+                        ) : connection.database_type === 'excel' ? (
+                          <>
+                            <div className="flex items-center space-x-3">
+                              <div className="w-8 h-8 rounded-lg bg-green-100 flex items-center justify-center">
+                                <DocumentArrowDownIcon className="w-4 h-4 text-green-600" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">File Name</p>
+                                <p className="text-sm font-semibold text-gray-900 truncate">
+                                  {connection.excel_file_name || 'Excel File'}
+                                </p>
+                              </div>
+                            </div>
+                            {connection.excel_file_size && (
+                              <div className="flex items-center space-x-3">
+                                <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center">
+                                  <CircleStackIcon className="w-4 h-4 text-blue-600" />
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">File Size</p>
+                                  <p className="text-sm font-semibold text-gray-900 truncate">
+                                    {(connection.excel_file_size / 1024).toFixed(2)} KB
+                                  </p>
+                                </div>
+                              </div>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            <div className="flex items-center space-x-3">
+                              <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center">
+                                <CircleStackIcon className="w-4 h-4 text-blue-600" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Host</p>
+                                <p className="text-sm font-semibold text-gray-900 truncate">
+                                  {connection.host || 'localhost'}:{connection.port || '5432'}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex items-center space-x-3">
+                              <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center">
+                                <CircleStackIcon className="w-4 h-4 text-emerald-600" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Database</p>
+                                <p className="text-sm font-semibold text-gray-900 truncate">
+                                  {connection.database_name || 'N/A'}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex items-center space-x-3">
+                              <div className="w-8 h-8 rounded-lg bg-purple-100 flex items-center justify-center">
+                                <svg className="w-4 h-4 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                                </svg>
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">User</p>
+                                <p className="text-sm font-semibold text-gray-900 truncate">
+                                  {connection.username || 'N/A'}
+                                </p>
+                              </div>
+                            </div>
+                          </>
+                        )}
                       </div>
                       
                       {connection.last_scan_at && (
@@ -327,6 +416,16 @@ const DataConnections: React.FC = () => {
                           <EyeIcon className="w-4 h-4" />
                           <span>Explore</span>
                         </button>
+                        
+                        {connection.database_type === 'excel' && (
+                          <button
+                            onClick={() => connectionService.downloadExcelFile(connection.id)}
+                            className="flex items-center space-x-2 px-4 py-2.5 text-sm font-semibold bg-gradient-to-r from-purple-500 to-purple-600 text-white rounded-xl hover:from-purple-600 hover:to-purple-700 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:scale-105"
+                          >
+                            <DocumentArrowDownIcon className="w-4 h-4" />
+                            <span>Download</span>
+                          </button>
+                        )}
                       </div>
 
                       <div className="flex items-center space-x-2">
@@ -416,18 +515,89 @@ const CreateConnectionModal: React.FC<{
     database_name: '',
     username: '',
     password: '',
-    ssl_enabled: false
+    ssl_enabled: false,
+    supabase_url: '',
+    supabase_key: '',
+    excel_file: undefined,
+    mongodb_connection_string: '',
+    mongodb_auth_database: 'admin'
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [connectionMethod, setConnectionMethod] = useState<'url' | 'key'>('url');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [selectedFileName, setSelectedFileName] = useState<string>('');
+  
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setFormData({ ...formData, excel_file: file });
+      setSelectedFileName(file.name);
+    }
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    
+    const file = e.dataTransfer.files?.[0];
+    if (file && (file.name.endsWith('.xlsx') || file.name.endsWith('.xls'))) {
+      setFormData({ ...formData, excel_file: file });
+      setSelectedFileName(file.name);
+    } else {
+      setError('Please upload a valid Excel file (.xlsx or .xls)');
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    
+    // Validate based on connection type
+    if (!formData.name) {
+      setError('Connection name is required');
+      return;
+    }
+    
+    if (formData.database_type === 'supabase') {
+      if (!formData.supabase_url) {
+        setError('Supabase URL is required');
+        return;
+      }
+      if (!formData.supabase_key) {
+        setError('Database password is required for Supabase');
+        return;
+      }
+    } else if (formData.database_type === 'excel') {
+      if (!formData.excel_file) {
+        setError('Excel file is required');
+        return;
+      }
+    } else if (formData.database_type === 'mongodb') {
+      if (!formData.mongodb_connection_string) {
+        setError('MongoDB connection string is required');
+        return;
+      }
+    } else {
+      if (!formData.host || !formData.database_name || !formData.username || !formData.password) {
+        setError('All database connection fields are required');
+        return;
+      }
+    }
+    
     setLoading(true);
 
     try {
-      const connection = await connectionService.createConnection(formData);
+      let connectionData = { ...formData };
+      
+      // Both URL and key are required for Supabase
+      
+      const connection = await connectionService.createConnection(connectionData);
       onSuccess(connection);
     } catch (err: any) {
       let errorMessage = 'Failed to create connection';
@@ -493,24 +663,155 @@ const CreateConnectionModal: React.FC<{
               <label className="block text-sm font-medium text-gray-700 mb-1">Database Type</label>
               <select
                 value={formData.database_type}
-                onChange={(e) => setFormData({ 
-                  ...formData, 
-                  database_type: e.target.value as any,
-                  port: e.target.value === 'postgresql' ? 5432 : 
-                        e.target.value === 'mysql' ? 3306 : 
-                        e.target.value === 'mssql' ? 1433 : 
-                        e.target.value === 'oracle' ? 1521 : 5432
-                })}
+                onChange={(e) => {
+                  const dbType = e.target.value as any;
+                  setFormData({ 
+                    ...formData, 
+                    database_type: dbType,
+                    port: dbType === 'postgresql' ? 5432 : 
+                          dbType === 'mysql' ? 3306 : 
+                          dbType === 'mssql' ? 1433 : 
+                          dbType === 'oracle' ? 1521 : 
+                          dbType === 'mongodb' ? 27017 : 5432
+                  });
+                  setError('');
+                  setSelectedFileName('');
+                }}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
               >
-                <option value="postgresql">PostgreSQL</option>
-                <option value="mysql">MySQL</option>
-                <option value="sqlite">SQLite</option>
-                <option value="mssql">SQL Server</option>
-                <option value="oracle">Oracle</option>
+                <optgroup label="Traditional Databases">
+                  <option value="postgresql">PostgreSQL</option>
+                  <option value="mysql">MySQL</option>
+                  <option value="sqlite">SQLite</option>
+                  <option value="mssql">SQL Server</option>
+                  <option value="oracle">Oracle</option>
+                </optgroup>
+                <optgroup label="NoSQL Databases">
+                  <option value="mongodb">MongoDB</option>
+                </optgroup>
+                <optgroup label="Cloud Services">
+                  <option value="supabase">Supabase</option>
+                </optgroup>
+                <optgroup label="File-based">
+                  <option value="excel">Excel File</option>
+                </optgroup>
               </select>
             </div>
 
+            {/* Supabase Connection Options */}
+            {formData.database_type === 'supabase' && (
+              <div className="space-y-4 p-4 bg-blue-50 rounded-lg">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Supabase Project URL</label>
+                  <input
+                    type="text"
+                    value={formData.supabase_url}
+                    onChange={(e) => setFormData({ ...formData, supabase_url: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                    placeholder="https://your-project.supabase.co"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    Find your project URL in Supabase Dashboard → Settings → API
+                  </p>
+                </div>
+                
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Database Password <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="password"
+                    value={formData.supabase_key}
+                    onChange={(e) => setFormData({ ...formData, supabase_key: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                    placeholder="Your Supabase database password"
+                    required
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    Go to Supabase Dashboard → Settings → Database → Connection string → Copy password
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Excel File Upload */}
+            {formData.database_type === 'excel' && (
+              <div className="space-y-4 p-4 bg-green-50 rounded-lg">
+                <div
+                  onDragOver={handleDragOver}
+                  onDrop={handleDrop}
+                  className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-indigo-500 transition-colors cursor-pointer"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <CloudArrowUpIcon className="w-12 h-12 text-gray-400 mx-auto mb-3" />
+                  <p className="text-sm font-medium text-gray-700 mb-1">
+                    {selectedFileName || 'Click to upload or drag and drop'}
+                  </p>
+                  <p className="text-xs text-gray-500">Excel files (.xlsx, .xls) up to 10MB</p>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".xlsx,.xls"
+                    onChange={handleFileChange}
+                    className="hidden"
+                  />
+                </div>
+                {selectedFileName && (
+                  <div className="flex items-center justify-between p-3 bg-white rounded-lg border border-gray-200">
+                    <div className="flex items-center space-x-2">
+                      <DocumentArrowDownIcon className="w-5 h-5 text-green-600" />
+                      <span className="text-sm font-medium text-gray-700">{selectedFileName}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFormData({ ...formData, excel_file: undefined });
+                        setSelectedFileName('');
+                      }}
+                      className="text-red-600 hover:text-red-700 text-sm"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* MongoDB Connection Options */}
+            {formData.database_type === 'mongodb' && (
+              <div className="space-y-4 p-4 bg-emerald-50 rounded-lg">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">MongoDB Connection String</label>
+                  <input
+                    type="text"
+                    value={formData.mongodb_connection_string}
+                    onChange={(e) => setFormData({ ...formData, mongodb_connection_string: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                    placeholder="mongodb://username:password@host:port/database"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    Example: mongodb://user:pass@localhost:27017/mydb or mongodb+srv://cluster.mongodb.net/
+                  </p>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Authentication Database (Optional)</label>
+                  <input
+                    type="text"
+                    value={formData.mongodb_auth_database}
+                    onChange={(e) => setFormData({ ...formData, mongodb_auth_database: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                    placeholder="admin"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    The database to authenticate against (default: admin)
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Traditional Database Fields */}
+            {!['supabase', 'excel', 'mongodb'].includes(formData.database_type) && (
+              <>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Host</label>
@@ -520,7 +821,7 @@ const CreateConnectionModal: React.FC<{
                   onChange={(e) => setFormData({ ...formData, host: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                   placeholder="localhost"
-                  required
+                  required={!['supabase', 'excel', 'mongodb'].includes(formData.database_type)}
                 />
               </div>
               <div>
@@ -530,7 +831,7 @@ const CreateConnectionModal: React.FC<{
                   value={formData.port}
                   onChange={(e) => setFormData({ ...formData, port: parseInt(e.target.value) })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                  required
+                  required={!['supabase', 'excel', 'mongodb'].includes(formData.database_type)}
                 />
               </div>
             </div>
@@ -543,7 +844,7 @@ const CreateConnectionModal: React.FC<{
                 onChange={(e) => setFormData({ ...formData, database_name: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                 placeholder="my_database"
-                required
+                required={!['supabase', 'excel'].includes(formData.database_type)}
               />
             </div>
 
@@ -555,7 +856,7 @@ const CreateConnectionModal: React.FC<{
                 onChange={(e) => setFormData({ ...formData, username: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                 placeholder="username"
-                required
+                required={!['supabase', 'excel'].includes(formData.database_type)}
               />
             </div>
 
@@ -567,7 +868,7 @@ const CreateConnectionModal: React.FC<{
                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                 placeholder="password"
-                required
+                required={!['supabase', 'excel'].includes(formData.database_type)}
               />
             </div>
 
@@ -583,6 +884,8 @@ const CreateConnectionModal: React.FC<{
                 Enable SSL
               </label>
             </div>
+              </>
+            )}
 
             <div className="flex space-x-3 pt-4">
               <button

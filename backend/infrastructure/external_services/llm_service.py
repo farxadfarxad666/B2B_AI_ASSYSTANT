@@ -5,6 +5,8 @@ from typing import List, Dict, Any, Optional
 from uuid import UUID
 import json
 import structlog
+import asyncio
+from openai import AsyncOpenAI
 
 logger = structlog.get_logger()
 
@@ -13,8 +15,46 @@ class LLMService:
     """Service for LLM integrations (Claude, OpenAI)."""
     
     def __init__(self):
-        self.openai_client = openai.AsyncOpenAI(api_key=settings.openai_api_key) if settings.openai_api_key else None
-        self.anthropic_client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key) if settings.anthropic_api_key else None
+        logger.debug(" LLMService init starting",
+                    openai_key_exists=bool(settings.openai_api_key),
+                    openai_key_length=len(settings.openai_api_key) if settings.openai_api_key else 0,
+                    openai_key_preview=settings.openai_api_key[:20] if settings.openai_api_key else None,
+                    anthropic_key_exists=bool(settings.anthropic_api_key))
+        
+        # Initialize OpenAI client with error handling
+        self.openai_client = None
+        if settings.openai_api_key:
+            try:
+                logger.debug(" Creating OpenAI client")
+                self.openai_client = AsyncOpenAI(
+                    api_key=settings.openai_api_key,
+                    timeout=60.0,  # 60 second timeout for complex queries
+                    max_retries=3   # Retry up to 3 times for better reliability
+                )
+                logger.debug(" OpenAI client created successfully", 
+                           client_type=type(self.openai_client).__name__)
+            except Exception as e:
+                logger.debug(" Failed to create OpenAI client", 
+                           error=str(e),
+                           error_type=type(e).__name__)
+        else:
+            logger.debug(" No OpenAI API key found in settings")
+        
+        # Initialize Anthropic client with error handling  
+        self.anthropic_client = None
+        if settings.anthropic_api_key:
+            try:
+                logger.debug(" Creating Anthropic client")
+                self.anthropic_client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
+                logger.debug(" Anthropic client created successfully")
+            except Exception as e:
+                logger.debug(" Failed to create Anthropic client", error=str(e))
+        else:
+            logger.debug(" No Anthropic API key found in settings")
+            
+        logger.debug(" LLMService initialization complete",
+                    has_openai_client=bool(self.openai_client),
+                    has_anthropic_client=bool(self.anthropic_client))
     
     async def generate_sql(
         self, 
@@ -25,50 +65,107 @@ class LLMService:
     ) -> Dict[str, Any]:
         """Generate SQL from natural language question."""
         
+        logger.debug(" === LLM SERVICE: generate_sql called ===",
+                   question_preview=question[:100],
+                   has_schema_context=bool(schema_context),
+                   has_cached_schema=bool(cached_schema),
+                   schema_context_type=type(schema_context).__name__ if schema_context else None,
+                   cached_schema_type=type(cached_schema).__name__ if cached_schema else None,
+                   tables_count=len(schema_context.get('tables', [])) if isinstance(schema_context, dict) else 0,
+                   sample_table=schema_context.get('tables', [{}])[0].get('full_name', 'N/A') if isinstance(schema_context, dict) and schema_context.get('tables') else 'N/A')
+        
         # Build schema context for prompt
         if cached_schema:
+            logger.info("→ LLM: Using enhanced schema prompt from cached_schema")
             # Use enhanced schema context from cache
             schema_prompt = self._build_enhanced_schema_prompt(cached_schema, question)
         else:
+            logger.info("→ LLM: Using basic schema prompt from schema_context")
             # Fallback to basic schema context
             schema_prompt = self._build_schema_prompt(
                 schema_context.get('tables', schema_context) if isinstance(schema_context, dict) else schema_context
             )
         
+        logger.info("→ LLM: Schema prompt built",
+                   prompt_length=len(schema_prompt),
+                   prompt_preview=schema_prompt[:200] if schema_prompt else None)
+        
         system_prompt = f"""
 You are an expert SQL analyst. Generate safe, read-only SQL queries based on user questions.
 
-RULES:
+CRITICAL RULES:
 1. Only SELECT statements allowed
 2. No DDL/DML operations (CREATE, DROP, INSERT, UPDATE, DELETE)
 3. Use proper table aliases and JOIN syntax
 4. Include LIMIT clauses for large result sets
 5. Handle NULL values appropriately
+6. **IMPORTANT**: ONLY use columns that are EXPLICITLY listed in the schema below
+7. **NEVER ASSUME** columns exist - if a column like 'salary', 'price', 'amount' is not in the schema, DO NOT USE IT
+8. If the requested data doesn't exist, explain what's available instead
 
 DATABASE SCHEMA:
 {schema_prompt}
 
+COLUMN VALIDATION:
+- Before using ANY column, verify it exists in the table schema above
+- Common columns that might NOT exist: salary, wage, price, cost, amount, revenue
+- If a requested metric doesn't exist, suggest alternative columns that ARE available
+
 Respond with valid JSON containing:
-- "sql": the generated SQL query
-- "explanation": brief explanation of the query
+- "sql": the generated SQL query (or null if requested data doesn't exist)
+- "explanation": brief explanation of the query or why it can't be generated
 - "confidence": confidence score 0-1
+- "missing_data": list of requested data that doesn't exist in the schema
+- "alternatives": suggested alternative queries using available columns
 """
 
         user_prompt = f"Generate SQL for: {question}"
         
+        logger.info("→ LLM: Prompts prepared",
+                   system_prompt_length=len(system_prompt),
+                   user_prompt_length=len(user_prompt))
+        
+        # Check if prompt is complete
+        if "Respond with valid JSON containing:" in system_prompt:
+            logger.debug("System prompt appears complete")
+        else:
+            logger.warning("System prompt may be truncated!")
+            
         try:
             # Try OpenAI first (GPT-4o-mini is cost-effective and fast)
             if self.openai_client:
-                result = await self._generate_with_openai(system_prompt, user_prompt, "gpt-4o-mini")
+                # Use gpt-4o for better SQL generation accuracy
+                model = "gpt-4o"  # Changed from gpt-4o-mini for better accuracy
+                logger.info(f"→ LLM: Calling OpenAI API ({model})")
+                result = await self._generate_with_openai(system_prompt, user_prompt, model)
+                logger.info("✓ LLM: OpenAI response received",
+                           sql_preview=result.get("sql", "")[:100],
+                           confidence=result.get("confidence"))
             elif self.anthropic_client:
+                logger.info("→ LLM: Calling Claude API")
                 result = await self._generate_with_claude(system_prompt, user_prompt)
+                logger.info("✓ LLM: Claude response received",
+                           sql_preview=result.get("sql", "")[:100],
+                           confidence=result.get("confidence"))
             else:
-                raise Exception("No LLM service configured")
+                logger.error("❌ LLM: No LLM service configured!",
+                            has_openai=bool(self.openai_client),
+                            has_anthropic=bool(self.anthropic_client))
+                # Return a debug response to see what's happening
+                return {
+                    "sql": "SELECT 'No LLM configured - this is a debug message' as debug FROM database_type",
+                    "explanation": "No LLM service is configured",
+                    "confidence": 0.0,
+                    "tokens_used": 0,
+                    "cost": 0.0
+                }
             
+            logger.info("=== LLM SERVICE: SQL generation complete ===",
+                       final_sql=result.get("sql", "")[:150])
             return result
             
         except Exception as e:
-            logger.error("SQL generation failed", error=str(e), question=question)
+            logger.error("❌ LLM: SQL generation failed", error=str(e), question=question)
             raise
     
     async def _generate_with_claude(self, system_prompt: str, user_prompt: str) -> Dict[str, Any]:
@@ -107,27 +204,81 @@ Respond with valid JSON containing:
                 "cost": self._calculate_claude_cost(100, len(content.split()))  # Rough estimate
             }
     
-    async def _generate_with_openai(self, system_prompt: str, user_prompt: str, model: str = "gpt-4o-mini") -> Dict[str, Any]:
-        """Generate SQL using OpenAI."""
+    async def _generate_with_openai(self, system_prompt: str, user_prompt: str, model: str = "gpt-4o") -> Dict[str, Any]:
+        """Generate SQL using OpenAI with timeout and retry."""
         
-        response = await self.openai_client.chat.completions.create(
-            model=model,
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt}
-            ],
-            max_tokens=2000,
-            temperature=0.1
-        )
+        try:
+            # Create request WITHOUT asyncio.wait_for - rely on client timeout
+            response = await self.openai_client.chat.completions.create(
+                model=model,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt}
+                ],
+                max_tokens=2000,
+                temperature=0.1
+            )
+        except asyncio.TimeoutError:
+            logger.error("OpenAI API timeout after 30 seconds")
+            # Return a fallback that indicates timeout
+            return {
+                "sql": None,
+                "explanation": "OpenAI API timeout - please try again",
+                "confidence": 0.0,
+                "tokens_used": 0,
+                "cost": 0.0,
+                "error": "timeout"
+            }
+        except Exception as e:
+            logger.error(f"OpenAI API error: {str(e)}")
+            return {
+                "sql": None,
+                "explanation": f"OpenAI API error: {str(e)}",
+                "confidence": 0.0,
+                "tokens_used": 0,
+                "cost": 0.0,
+                "error": str(e)
+            }
         
+        # Check if response has content
+        if not response.choices or not response.choices[0].message:
+            logger.error("OpenAI returned empty response")
+            return {
+                "sql": None,
+                "explanation": "OpenAI returned empty response",
+                "confidence": 0.0,
+                "tokens_used": 0,
+                "cost": 0.0,
+                "error": "empty_response"
+            }
+        
+        # Debug logging to see what we got
+        logger.debug(f"OpenAI response type: {type(response)}")
+        logger.debug(f"Response choices: {response.choices}")
+        if response.choices:
+            logger.debug(f"First choice: {response.choices[0]}")
+            logger.debug(f"Message: {response.choices[0].message}")
+            
         content = response.choices[0].message.content
+        
+        # Check if content is None or empty
+        if not content:
+            logger.error(f"OpenAI returned None content. Full response: {response}")
+            return {
+                "sql": None,
+                "explanation": "OpenAI returned no content",
+                "confidence": 0.0,
+                "tokens_used": response.usage.total_tokens if response.usage else 0,
+                "cost": 0.0,
+                "error": "no_content"
+            }
         
         try:
             # Clean up content to extract JSON
             cleaned_content = self._extract_json_from_text(content)
             result = json.loads(cleaned_content)
             result["tokens_used"] = response.usage.total_tokens
-            result["cost"] = self._calculate_openai_cost(response.usage.total_tokens, "gpt-4o-mini")
+            result["cost"] = self._calculate_openai_cost(response.usage.total_tokens, model)
             return result
         except json.JSONDecodeError as e:
             logger.warning("JSON parsing failed, trying SQL extraction", 
@@ -135,15 +286,22 @@ Respond with valid JSON containing:
             sql = self._extract_sql_from_text(content)
             return {
                 "sql": sql,
-                "explanation": "Generated by GPT-4o-mini",
+                "explanation": "Generated by GPT-4o",
                 "confidence": 0.8,
                 "tokens_used": response.usage.total_tokens,
-                "cost": self._calculate_openai_cost(response.usage.total_tokens, "gpt-4o-mini")
+                "cost": self._calculate_openai_cost(response.usage.total_tokens, model)
             }
     
     def _build_schema_prompt(self, schema_context: List[Dict[str, Any]]) -> str:
         """Build schema description for prompt."""
+        logger.info("→ _build_schema_prompt called",
+                   schema_type=type(schema_context).__name__,
+                   is_list=isinstance(schema_context, list),
+                   is_dict=isinstance(schema_context, dict),
+                   length=len(schema_context) if schema_context else 0)
+        
         if not schema_context:
+            logger.warning("❌ No schema context provided!")
             return "No schema information available."
         
         schema_text = []
@@ -162,9 +320,28 @@ Respond with valid JSON containing:
     
     def _build_enhanced_schema_prompt(self, cached_schema, question: str) -> str:
         """Build enhanced schema prompt using full cached schema."""
-        from services.schema_cache_service import DatabaseSchema
         
-        if not cached_schema or not isinstance(cached_schema, DatabaseSchema):
+        logger.info("→ _build_enhanced_schema_prompt called",
+                   schema_type=type(cached_schema).__name__,
+                   has_database_name=hasattr(cached_schema, 'database_name') if cached_schema else False,
+                   is_dict=isinstance(cached_schema, dict),
+                   question_preview=question[:50])
+        
+        if not cached_schema:
+            logger.warning("❌ No cached schema provided!")
+            return "No schema information available."
+        
+        # Handle both DatabaseSchema objects and serialized dicts
+        if hasattr(cached_schema, 'database_name'):
+            logger.info("→ Schema is a DatabaseSchema object")
+            # It's a DatabaseSchema object
+            pass
+        elif isinstance(cached_schema, dict):
+            logger.info("→ Schema is a dict (serialized)")
+            # It's already serialized, use it as-is
+            pass
+        else:
+            logger.warning("❌ Unknown schema type!", type=type(cached_schema).__name__)
             return "No schema information available."
         
         # Identify potentially relevant tables based on question keywords
@@ -183,52 +360,103 @@ Respond with valid JSON containing:
         
         # Build comprehensive schema description
         schema_text = []
-        schema_text.append(f"Database: {cached_schema.database_name} ({cached_schema.database_type})")
-        schema_text.append(f"Total Tables: {cached_schema.statistics.get('total_tables', 0)}")
-        schema_text.append(f"Total Relationships: {cached_schema.statistics.get('total_relationships', 0)}")
+        
+        # Handle both object and dict forms
+        if isinstance(cached_schema, dict):
+            db_name = cached_schema.get('database_name', 'Unknown')
+            db_type = cached_schema.get('database_type', 'Unknown')
+            statistics = cached_schema.get('statistics', {})
+            schemas = cached_schema.get('schemas', {})
+        else:
+            db_name = cached_schema.database_name
+            db_type = cached_schema.database_type
+            statistics = cached_schema.statistics
+            schemas = cached_schema.schemas
+        
+        logger.info("→ Schema info extracted",
+                   database=db_name,
+                   type=db_type,
+                   total_tables=statistics.get('total_tables', 0),
+                   schemas_count=len(schemas))
+        
+        schema_text.append(f"Database: {db_name} ({db_type})")
+        schema_text.append(f"Total Tables: {statistics.get('total_tables', 0)}")
+        schema_text.append(f"Total Relationships: {statistics.get('total_relationships', 0)}")
         schema_text.append("\n=== RELEVANT TABLES ===")
         
         # First, add highly relevant tables
         relevant_tables_added = set()
-        for schema_name, tables in cached_schema.schemas.items():
+        tables_checked = 0
+        for schema_name, tables in schemas.items():
+            logger.info(f"→ Checking schema '{schema_name}' with {len(tables)} tables")
             for table in tables:
-                table_lower = table.table_name.lower()
+                # Handle both object and dict forms for tables
+                if isinstance(table, dict):
+                    table_name = table.get('table_name', '')
+                    full_name = table.get('full_name', '')
+                    row_count = table.get('row_count', 0)
+                    columns = table.get('columns', [])
+                else:
+                    table_name = table.table_name
+                    full_name = table.full_name
+                    row_count = table.row_count
+                    columns = table.columns
+                
+                table_lower = table_name.lower()
                 is_relevant = any(keyword in table_lower for keyword in relevant_keywords)
                 
                 if is_relevant:
-                    schema_text.append(f"\nTable: {table.full_name}")
-                    if table.row_count:
-                        schema_text.append(f"  Rows: {table.row_count:,}")
+                    schema_text.append(f"\nTable: {full_name}")
+                    if row_count:
+                        schema_text.append(f"  Rows: {row_count:,}")
                     
                     # Add all columns with detailed info
                     schema_text.append("  Columns:")
-                    for col in table.columns:
-                        col_desc = f"    - {col.name} ({col.data_type})"
-                        if col.is_primary_key:
+                    for col in columns:
+                        # Handle both object and dict forms for columns
+                        if isinstance(col, dict):
+                            col_name = col.get('name', '')
+                            col_type = col.get('data_type', '') or col.get('type', '')
+                            is_pk = col.get('is_primary_key', False)
+                            is_fk = col.get('is_foreign_key', False)
+                            fk_table = col.get('foreign_key_table', '')
+                            fk_column = col.get('foreign_key_column', '')
+                        else:
+                            col_name = col.name
+                            col_type = col.data_type
+                            is_pk = col.is_primary_key
+                            is_fk = col.is_foreign_key
+                            fk_table = col.foreign_key_table if is_fk else ''
+                            fk_column = col.foreign_key_column if is_fk else ''
+                        
+                        col_desc = f"    - {col_name} ({col_type})"
+                        if is_pk:
                             col_desc += " [PK]"
-                        if col.is_foreign_key:
-                            col_desc += f" [FK -> {col.foreign_key_table}.{col.foreign_key_column}]"
+                        if is_fk and fk_table:
+                            col_desc += f" [FK -> {fk_table}.{fk_column}]"
                         schema_text.append(col_desc)
                     
                     # Add sample data if available
-                    if table.sample_data and len(table.sample_data) > 0:
+                    sample_data = table.get('sample_data', []) if isinstance(table, dict) else (table.sample_data if hasattr(table, 'sample_data') else [])
+                    if sample_data and len(sample_data) > 0:
                         schema_text.append("  Sample Values:")
-                        sample = table.sample_data[0]
+                        sample = sample_data[0]
                         for key, value in list(sample.items())[:3]:
                             schema_text.append(f"    - {key}: {value}")
                     
-                    relevant_tables_added.add(table.full_name)
+                    relevant_tables_added.add(full_name)
         
         # Add related tables through foreign keys
         schema_text.append("\n=== RELATED TABLES (via Foreign Keys) ===")
-        for rel in cached_schema.relationships[:10]:  # Limit to avoid too much context
+        relationships = cached_schema.get('relationships', []) if isinstance(cached_schema, dict) else (cached_schema.relationships if hasattr(cached_schema, 'relationships') else [])
+        for rel in relationships[:10]:  # Limit to avoid too much context
             if any(table in relevant_tables_added for table in [rel['from_table'], rel['to_table']]):
                 schema_text.append(f"  {rel['from_table']}.{rel['from_column']} -> {rel['to_table']}.{rel['to_column']}")
         
         # Add other important tables summary
         schema_text.append("\n=== OTHER AVAILABLE SCHEMAS ===")
-        for schema_name in cached_schema.schemas.keys():
-            table_count = len(cached_schema.schemas[schema_name])
+        for schema_name in schemas.keys():
+            table_count = len(schemas[schema_name])
             schema_text.append(f"  - {schema_name}: {table_count} tables")
         
         return "\n".join(schema_text)
@@ -391,7 +619,7 @@ Focus on different aspects like:
             cleaned_content = self._extract_json_from_text(content)
             result = json.loads(cleaned_content)
             result["tokens_used"] = response.usage.total_tokens
-            result["cost"] = self._calculate_openai_cost(response.usage.total_tokens, "gpt-4o-mini")
+            result["cost"] = self._calculate_openai_cost(response.usage.total_tokens, model)
             return result
         except json.JSONDecodeError as e:
             logger.warning("JSON parsing failed for multi-query", error=str(e))
@@ -405,7 +633,7 @@ Focus on different aspects like:
                 "explanation": "Generated query",
                 "confidence": 0.7,
                 "tokens_used": response.usage.total_tokens,
-                "cost": self._calculate_openai_cost(response.usage.total_tokens, "gpt-4o-mini")
+                "cost": self._calculate_openai_cost(response.usage.total_tokens, model)
             }
     
     async def _generate_multi_with_claude(self, system_prompt: str, user_prompt: str) -> Dict[str, Any]:

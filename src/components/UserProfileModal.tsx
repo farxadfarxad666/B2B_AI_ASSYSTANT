@@ -9,7 +9,7 @@ interface UserProfileModalProps {
     email?: string;
     role?: string;
     created_at?: string;
-    tenant_id?: string;
+    tenant_id?: string | null;
   } | null;
 }
 
@@ -66,7 +66,7 @@ const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onClose, us
                   <div className="mt-1">
                     <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${getRoleColor(user.role || 'user')}`}>
                       <ShieldCheckIcon className="w-4 h-4 mr-1" />
-                      {user.role?.charAt(0).toUpperCase() + user.role?.slice(1)}
+                      {user.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : 'User'}
                     </span>
                   </div>
                 </div>

@@ -7,3 +7,6 @@ class DatabaseType(str, Enum):
     SNOWFLAKE = "snowflake"
     BIGQUERY = "bigquery"
     REDSHIFT = "redshift"
+    SUPABASE = "supabase"
+    EXCEL = "excel"
+    MONGODB = "mongodb"

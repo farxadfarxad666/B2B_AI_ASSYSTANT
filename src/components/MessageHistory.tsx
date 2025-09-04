@@ -15,6 +15,16 @@ interface HistoryMessage {
   completed_at?: string;
 }
 
+interface ConversationMessage {
+  id: string;
+  type: string;
+  content: string;
+  timestamp: Date;
+  status: string;
+  queryId?: string;
+  queryResponse?: any;
+}
+
 const MessageHistory = () => {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
@@ -85,7 +95,7 @@ const MessageHistory = () => {
       const queryDetails = response.data;
       
       // Build conversation history from the query
-      const conversationHistory = [
+      const conversationHistory: ConversationMessage[] = [
         {
           id: '1',
           type: 'user',
@@ -151,7 +161,7 @@ const MessageHistory = () => {
     }
   };
 
-  const formatQueryResponseForChat = (queryResponse: any): string => {
+  const formatQueryResponseForChat = (queryResponse: { status: string; row_count?: number; error_message?: string; question?: string }): string => {
     const { status, row_count, error_message, question } = queryResponse;
     
     if (status === 'failed') {

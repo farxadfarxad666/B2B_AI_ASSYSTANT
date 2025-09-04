@@ -29,6 +29,8 @@ class QueryResultResponse(BaseModel):
     cached: bool
     created_at: datetime
     completed_at: Optional[datetime]
+    # AI Intelligence metadata (optional)
+    ai_intelligence: Optional[Dict[str, Any]] = None
 
 
 class QueryHistoryResponse(BaseModel):

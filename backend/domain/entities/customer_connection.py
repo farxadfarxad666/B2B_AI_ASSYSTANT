@@ -13,11 +13,11 @@ class CustomerConnection:
         name: str,
         connection_type: str,
         database_type: DatabaseType,
-        host: str,
-        port: int,
-        database_name: str,
-        username: str,
-        password: str,
+        host: Optional[str] = None,
+        port: Optional[int] = None,
+        database_name: Optional[str] = None,
+        username: Optional[str] = None,
+        password: Optional[str] = None,
         schema_name: Optional[str] = None,
         ssl_mode: str = "prefer",
         encrypted_credentials: Optional[str] = None,
@@ -27,7 +27,13 @@ class CustomerConnection:
         last_scan_at: Optional[datetime] = None,
         error_message: Optional[str] = None,
         created_at: Optional[datetime] = None,
-        updated_at: Optional[datetime] = None
+        updated_at: Optional[datetime] = None,
+        supabase_url: Optional[str] = None,
+        supabase_key: Optional[str] = None,
+        excel_file_path: Optional[str] = None,
+        excel_file_data: Optional[bytes] = None,
+        mongodb_connection_string: Optional[str] = None,
+        mongodb_auth_database: Optional[str] = None
     ):
         self.id = id or uuid4()
         self.tenant_id = tenant_id
@@ -48,6 +54,12 @@ class CustomerConnection:
         self.error_message = error_message
         self.created_at = created_at or datetime.now()
         self.updated_at = updated_at or datetime.now()
+        self.supabase_url = supabase_url
+        self.supabase_key = supabase_key
+        self.excel_file_path = excel_file_path
+        self.excel_file_data = excel_file_data
+        self.mongodb_connection_string = mongodb_connection_string
+        self.mongodb_auth_database = mongodb_auth_database
     
     def mark_as_scanned(self):
         """Mark connection as recently scanned."""

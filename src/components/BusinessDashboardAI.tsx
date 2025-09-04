@@ -3,7 +3,7 @@ import {
   ChartBarIcon, 
   PresentationChartLineIcon,
   UserGroupIcon,
-  TrendingUpIcon,
+  ArrowTrendingUpIcon,
   ArrowPathIcon,
   SparklesIcon
 } from '@heroicons/react/24/outline';
@@ -40,7 +40,7 @@ const BusinessDashboardAI: React.FC<BusinessDashboardAIProps> = ({ isOpen, onClo
     {
       id: 'sales-performance',
       name: 'Sales Performance',
-      icon: <TrendingUpIcon className="w-6 h-6" />,
+      icon: <ArrowTrendingUpIcon className="w-6 h-6" />,
       description: 'Key sales metrics and revenue trends',
       insights: [
         "Sales revenue is up 23% compared to last quarter, with a strong uptick in customer acquisition.",
@@ -206,27 +206,38 @@ const BusinessDashboardAI: React.FC<BusinessDashboardAIProps> = ({ isOpen, onClo
       case 'bar':
         return (
           <div className="space-y-3">
-            {chart.data.map((item, index) => (
-              <div key={index} className="flex items-center space-x-3">
-                <div className="w-20 text-sm text-gray-600 font-medium">
-                  {Object.values(item)[0]}
-                </div>
-                <div className="flex-1">
-                  <div className="bg-gray-200 rounded-full h-3 relative overflow-hidden">
-                    <div 
-                      className={`h-full ${chart.color} transition-all duration-1000 ease-out`}
-                      style={{ width: `${Math.min((Number(Object.values(item)[1]) || 0) / Math.max(...chart.data.map(d => Number(Object.values(d)[1]) || 0)) * 100, 100)}%` }}
-                    />
+            {chart.data.map((item, index) => {
+              const values = Object.values(item) as [string, number | string];
+              const label = values[0];
+              const value = values[1];
+              const numValue = Number(value) || 0;
+              const maxValue = Math.max(...chart.data.map(d => {
+                const vals = Object.values(d) as [string, number | string];
+                return Number(vals[1]) || 0;
+              }));
+              
+              return (
+                <div key={index} className="flex items-center space-x-3">
+                  <div className="w-20 text-sm text-gray-600 font-medium">
+                    {label}
+                  </div>
+                  <div className="flex-1">
+                    <div className="bg-gray-200 rounded-full h-3 relative overflow-hidden">
+                      <div 
+                        className={`h-full ${chart.color} transition-all duration-1000 ease-out`}
+                        style={{ width: `${Math.min((numValue / maxValue) * 100, 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                  <div className="w-24 text-sm font-semibold text-gray-800 text-right">
+                    {typeof value === 'number' ? 
+                      value.toLocaleString() : 
+                      value
+                    }
                   </div>
                 </div>
-                <div className="w-24 text-sm font-semibold text-gray-800 text-right">
-                  {typeof Object.values(item)[1] === 'number' ? 
-                    Object.values(item)[1].toLocaleString() : 
-                    Object.values(item)[1]
-                  }
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         );
       
@@ -290,7 +301,7 @@ const BusinessDashboardAI: React.FC<BusinessDashboardAIProps> = ({ isOpen, onClo
                     metric.trend === 'down' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-700'
                   }`}>
                     <span>{metric.change}</span>
-                    <TrendingUpIcon className={`w-3 h-3 ${metric.trend === 'down' ? 'transform rotate-180' : ''}`} />
+                    <ArrowTrendingUpIcon className={`w-3 h-3 ${metric.trend === 'down' ? 'transform rotate-180' : ''}`} />
                   </div>
                 </div>
               </div>

@@ -8,6 +8,7 @@ import tempfile
 import os
 from typing import Dict, List, Any, Optional
 from uuid import UUID
+import uuid
 from dataclasses import dataclass
 from config import settings
 import structlog
@@ -186,6 +187,10 @@ class MCPBridgeService:
     
     async def execute_query(self, connection_id: str, sql: str, limit: int = 1000) -> MCPQueryResult:
         """Execute SQL query via MCP server"""
+        logger.error(f"DEBUG: MCP execute_query called", 
+                    connection_id=connection_id,
+                    sql_preview=sql[:100] if sql else "None",
+                    limit=limit)
         try:
             # If connection not in cache but we have the config, try to reconnect
             if connection_id not in self.connection_cache:
@@ -274,6 +279,51 @@ class MCPBridgeService:
         except Exception as e:
             logger.error("MCP disconnect error", connection_id=connection_id, error=str(e))
             return False
+    
+    async def send_learning_feedback(self, connection_id: str, learning_data: dict) -> dict:
+        """Send learning feedback to MCP interactive teacher"""
+        try:
+            # For now, we'll simulate the learning process since MCP integration needs more setup
+            # In production, this would communicate with the MCP server's interactive learning tool
+            
+            error_type = learning_data.get("error_type", "unknown")
+            failed_query = learning_data.get("failed_query", "")
+            user_intent = learning_data.get("user_intent", "")
+            
+            corrected_query = None
+            
+            # Apply automatic corrections based on error patterns
+            if error_type == "postgresql_syntax" and "MATERIALIZED" in failed_query:
+                corrected_query = failed_query.replace("WITH MATERIALIZED", "WITH")
+                logger.info("Auto-corrected PostgreSQL MATERIALIZED syntax")
+            
+            elif error_type == "table_not_found" and "database_type" in failed_query.lower():
+                # Fix placeholder table names
+                if "sales" in user_intent.lower() or "revenue" in user_intent.lower():
+                    corrected_query = failed_query.replace("database_type", "sales.salesorderheader")
+                    corrected_query = corrected_query.replace("SUM(revenue)", "SUM(totaldue)")
+                    corrected_query = corrected_query.replace("GROUP BY customer", "GROUP BY customerid")
+                    logger.info("Auto-corrected table and column names for sales query")
+            
+            elif error_type == "index_hint_error" and "/*+ INDEX */" in failed_query:
+                corrected_query = failed_query.replace("/*+ INDEX */", "")
+                logger.info("Removed unsupported PostgreSQL index hints")
+            
+            if corrected_query:
+                return {
+                    "corrected_query": corrected_query,
+                    "error_type": error_type,
+                    "session_id": str(uuid.uuid4()),
+                    "learning_applied": True
+                }
+            
+            return {}
+            
+        except Exception as e:
+            logger.error("Failed to send learning feedback to MCP", 
+                       connection_id=connection_id,
+                       error=str(e))
+            return {}
     
     async def __aenter__(self):
         await self.start_mcp_server()

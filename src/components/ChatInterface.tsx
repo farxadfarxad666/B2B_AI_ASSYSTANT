@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, Bot, User, Loader2, BarChart3, Table, FileText, Save, Plus, AlertCircle } from 'lucide-react';
+import { Send, Bot, User, Loader2, BarChart3, Save, Plus, AlertCircle } from 'lucide-react';
 import api from '../services/api';
+import '../styles/ChatInterface.css';
 
 interface VizSpec {
   type: string;
@@ -41,12 +42,13 @@ const ChatInterface = () => {
   ]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [connectionId, setConnectionId] = useState<string>('');
+  const [connectionId] = useState<string>('');
   const [showDashboardModal, setShowDashboardModal] = useState(false);
   const [selectedVizSpec, setSelectedVizSpec] = useState<VizSpec | null>(null);
-  const [dashboards, setDashboards] = useState<any[]>([]);
+  const [dashboards, setDashboards] = useState<Array<{ id: string; name: string; description?: string }>>([]);
   const [newDashboardName, setNewDashboardName] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -335,13 +337,27 @@ const ChatInterface = () => {
           {connectionId && (
             <>
               <textarea
+                ref={textareaRef}
                 value={inputValue}
-                onChange={(e) => setInputValue(e.target.value)}
+                onChange={(e) => {
+                  setInputValue(e.target.value);
+                  // Auto-resize textarea
+                  e.target.style.height = 'auto';
+                  e.target.style.height = Math.min(e.target.scrollHeight, 200) + 'px';
+                }}
                 onKeyPress={handleKeyPress}
                 placeholder="Ask me anything about your business data..."
-                className="flex-1 p-4 border border-gray-300 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 resize-none bg-white/90"
-                rows={1}
-                style={{ maxHeight: '120px' }}
+                className="flex-1 p-4 border border-gray-300 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 bg-white/90 overflow-y-auto"
+                rows={4}
+                style={{ 
+                  minHeight: '100px',
+                  maxHeight: '250px',
+                  lineHeight: '1.6',
+                  wordWrap: 'break-word',
+                  whiteSpace: 'pre-wrap',
+                  overflowWrap: 'break-word',
+                  resize: 'vertical'
+                }}
               />
               <button
                 onClick={handleSend}
@@ -371,7 +387,7 @@ const ChatInterface = () => {
                   {dashboards.map((dashboard) => (
                     <button
                       key={dashboard.id}
-                      onClick={() => handleDashboardSelection(dashboard.id)}
+                      onClick={() => handleDashboardSelection(Number(dashboard.id))}
                       className="w-full text-left p-2 border rounded-lg hover:bg-gray-50"
                     >
                       {dashboard.name}

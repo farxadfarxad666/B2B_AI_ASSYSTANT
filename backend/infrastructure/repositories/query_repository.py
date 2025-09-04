@@ -94,9 +94,11 @@ class QueryRepository:
                 if processing_details is not None:
                     # Store processing details in the result field temporarily
                     # This will be overwritten when actual results come in
-                    if query.result is None:
+                    if query.result is None or not isinstance(query.result, dict):
                         query.result = {}
-                    query.result = {**query.result, "processing_details": processing_details}
+                    # Ensure we have a dict before trying to merge
+                    existing_result = query.result if isinstance(query.result, dict) else {}
+                    query.result = {**existing_result, "processing_details": processing_details}
                 
                 await self.session.commit()
                 await self.session.refresh(query)

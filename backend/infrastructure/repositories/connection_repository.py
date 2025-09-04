@@ -91,7 +91,13 @@ class ConnectionRepository:
             last_scan_at=model.last_scan_at,
             error_message=model.error_message,
             created_at=model.created_at,
-            updated_at=model.updated_at
+            updated_at=model.updated_at,
+            mongodb_connection_string=getattr(model, 'mongodb_connection_string', None),
+            mongodb_auth_database=getattr(model, 'mongodb_auth_database', None),
+            supabase_url=getattr(model, 'supabase_url', None),
+            supabase_key=getattr(model, 'supabase_key', None),
+            excel_file_path=getattr(model, 'excel_file_path', None),
+            excel_file_data=getattr(model, 'excel_file_data', None)
         )
     
     async def create(self, **kwargs) -> CustomerConnection:
@@ -138,16 +144,18 @@ class ConnectionRepository:
             logger.error("Failed to get connection by ID", connection_id=connection_id, error=str(e))
             raise
     
-    async def update_status(self, connection_id: UUID, is_active: bool) -> bool:
-        """Update connection active status."""
+    async def update_status(self, connection_id: UUID, status: str = None, is_active: bool = None) -> bool:
+        """Update connection status and active state."""
         try:
             result = await self.session.execute(
                 select(ConnectionModel).where(ConnectionModel.id == connection_id)
             )
             model = result.scalars().first()
             if model:
-                model.is_active = is_active
-                model.status = "active" if is_active else "inactive"
+                if is_active is not None:
+                    model.is_active = is_active
+                if status is not None:
+                    model.status = status
                 await self.session.commit()
                 return True
             return False

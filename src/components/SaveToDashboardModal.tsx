@@ -79,11 +79,49 @@ const SaveToDashboardModal: React.FC<SaveToDashboardModalProps> = ({
         dashboardId = newDashboard.id;
       }
 
+      // Transform insights to dynamic format if needed
+      const dynamicInsights = {
+        metadata: {
+          id: queryId || `insights-${Date.now()}`,
+          title: getTileTitle(),
+          generated_at: new Date().toISOString(),
+          query_id: queryId,
+          source: {
+            type: 'database' as const,
+            connection_id: insightsData.connectionId
+          }
+        },
+        data: {
+          columns: insightsData.columns || [],
+          rows: insightsData.rows || [],
+          totalRecords: insightsData.totalRecords || 0,
+          sampleData: insightsData.sampleData || []
+        },
+        analysis: {
+          distributions: insightsData.distributions || {},
+          statistics: insightsData.statistics || {},
+          keyMetrics: insightsData.keyMetrics || insightsData.key_metrics || [],
+          insights: insightsData.insights || [],
+          ...insightsData.analysis // Include any other analysis fields
+        },
+        visualizations: insightsData.visualizations || {
+          recommended: [],
+          saved: []
+        },
+        recommendations: insightsData.recommendations || {},
+        // Preserve any additional fields from original insights
+        ...insightsData
+      };
+
       // Add insights tile to dashboard
+      if (!dashboardId) {
+        throw new Error('Dashboard ID is required');
+      }
+
       const tileData = {
         dashboard_id: dashboardId,
         title: getTileTitle(),
-        type: chartType,
+        type: 'dynamic_insights',
         position_x: 0,
         position_y: 0,
         width: 6,
@@ -92,11 +130,11 @@ const SaveToDashboardModal: React.FC<SaveToDashboardModalProps> = ({
           query_id: queryId,
           chart_type: chartType,
           data_source: 'insights',
-          insights_data: insightsData
+          insights_data: dynamicInsights
         }
       };
 
-      await dashboardService.addTile(dashboardId!, tileData);
+      await dashboardService.addTile(dashboardId, tileData);
 
       setSavedSuccessfully(true);
       setTimeout(() => {

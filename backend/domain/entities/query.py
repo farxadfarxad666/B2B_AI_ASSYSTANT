@@ -1,6 +1,6 @@
 from datetime import datetime
 from uuid import UUID, uuid4
-from typing import Optional
+from typing import Optional, Dict, Any
 from shared.constants import QueryStatus
 
 
@@ -23,6 +23,7 @@ class Query:
         llm_cost: Optional[float] = None,
         cached: bool = False,
         error_message: Optional[str] = None,
+        ai_metadata: Optional[Dict[str, Any]] = None,
         id: Optional[UUID] = None,
         created_at: Optional[datetime] = None,
         completed_at: Optional[datetime] = None
@@ -42,6 +43,7 @@ class Query:
         self.llm_cost = llm_cost
         self.cached = cached
         self.error_message = error_message
+        self.ai_metadata = ai_metadata  # Store AI Intelligence metadata
         self.created_at = created_at or datetime.now()
         self.completed_at = completed_at
     

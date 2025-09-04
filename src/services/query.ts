@@ -9,7 +9,7 @@ export interface QueryRequest {
 export interface QueryResponse {
   id: string;  // Backend returns 'id', not 'query_id'
   query_id?: string;  // Keep for backward compatibility
-  status: 'processing' | 'completed' | 'failed' | 'pending';
+  status: 'processing' | 'completed' | 'failed' | 'pending' | 'discovering_schema';
   question: string;
   generated_sql?: string;
   result_preview?: any[];
@@ -22,6 +22,11 @@ export interface QueryResponse {
   message?: string;
   created_at: string;
   cached?: boolean;
+  processing_details?: {
+    stage?: string;
+    progress?: number;
+    message?: string;
+  };
 }
 
 export interface QueryResult {

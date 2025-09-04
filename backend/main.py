@@ -8,6 +8,9 @@ DDD-based architecture with:
 - Presentation: API Controllers and Schemas
 """
 
+# MUST BE FIRST - Configure logging before any other imports
+import logging_config
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
@@ -18,27 +21,10 @@ from presentation.routers.dashboard_router import router as real_dashboard_route
 from routes.webhook_router import router as webhook_router
 from routes.chat import router as chat_router
 from presentation.api.universal_insights_controller import router as universal_insights_router
+from routers.ai_learning_router import router as ai_learning_router
+from presentation.api.learning_controller import learning_router
 from config import settings
 import structlog
-
-# Configure logging
-structlog.configure(
-    processors=[
-        structlog.stdlib.filter_by_level,
-        structlog.stdlib.add_logger_name,
-        structlog.stdlib.add_log_level,
-        structlog.stdlib.PositionalArgumentsFormatter(),
-        structlog.processors.TimeStamper(fmt="iso"),
-        structlog.processors.StackInfoRenderer(),
-        structlog.processors.format_exc_info,
-        structlog.processors.UnicodeDecoder(),
-        structlog.processors.JSONRenderer()
-    ],
-    context_class=dict,
-    logger_factory=structlog.stdlib.LoggerFactory(),
-    wrapper_class=structlog.stdlib.BoundLogger,
-    cache_logger_on_first_use=True,
-)
 
 logger = structlog.get_logger()
 
@@ -91,6 +77,8 @@ app.include_router(real_dashboard_router, prefix="/api/v1")
 app.include_router(chat_router, prefix="/api/v1")
 app.include_router(webhook_router, prefix="/api/v1")
 app.include_router(universal_insights_router, prefix="/api/v1")
+app.include_router(ai_learning_router)
+app.include_router(learning_router, prefix="/api/v1")
 
 @app.get("/")
 async def root():
