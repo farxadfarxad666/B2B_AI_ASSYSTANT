@@ -575,18 +575,14 @@ export const UserManagement: React.FC = () => {
             </div>
             <div className="grid grid-cols-4 items-center gap-4">
               <Label htmlFor="edit_tenant" className="text-right font-medium">Organization</Label>
-              <Select value={editForm.tenant_id || ''} onValueChange={(value) => setEditForm({ ...editForm, tenant_id: value })}>
-                <SelectTrigger className="col-span-3">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {tenants.map((tenant) => (
-                    <SelectItem key={tenant.id} value={tenant.id}>
-                      {tenant.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="col-span-3">
+                <Input
+                  id="edit_tenant"
+                  value={tenants.find(t => t.id === editForm.tenant_id)?.name || 'No organization'}
+                  disabled
+                  className="bg-gray-50"
+                />
+              </div>
             </div>
             <div className="grid grid-cols-4 items-center gap-4">
               <Label htmlFor="edit_is_active" className="text-right font-medium">Active</Label>

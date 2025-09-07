@@ -1,0 +1,316 @@
+# Performance Optimization Testing Makefile
+
+.PHONY: help perf-up perf-down perf-test cache-test query-test perf-monitor
+
+help:
+	@echo "Performance Optimization Commands"
+	@echo "================================="
+	@echo ""
+	@echo "Setup:"
+	@echo "  make perf-up      - Start performance stack"
+	@echo "  make perf-down    - Stop performance stack"
+	@echo ""
+	@echo "Testing:"
+	@echo "  make cache-test   - Test intelligent caching"
+	@echo "  make query-test   - Test query optimization"
+	@echo "  make index-test   - Test index recommendations"
+	@echo "  make perf-load    - Run load tests"
+	@echo ""
+	@echo "Monitoring:"
+	@echo "  make perf-monitor - View performance metrics"
+	@echo "  make cache-stats  - View cache statistics"
+	@echo "  make query-plans  - Analyze query plans"
+	@echo ""
+
+# Setup commands
+perf-up:
+	@echo "Starting performance optimization stack..."
+	docker-compose -f docker-compose-performance.yml up -d
+	@echo ""
+	@echo "Waiting for services to be ready..."
+	@sleep 10
+	@echo ""
+	@echo "Services available at:"
+	@echo "  API:            http://localhost:8000"
+	@echo "  MinIO Console:  http://localhost:9001 (minioadmin/minioadmin)"
+	@echo "  Redis Commander: http://localhost:8081"
+	@echo "  pgAdmin:        http://localhost:5050 (admin@example.com/admin)"
+	@echo "  Prometheus:     http://localhost:9091"
+	@echo "  Grafana:        http://localhost:3000 (admin/admin)"
+
+perf-down:
+	@echo "Stopping performance optimization stack..."
+	docker-compose -f docker-compose-performance.yml down
+
+perf-clean:
+	@echo "Cleaning up performance volumes..."
+	docker-compose -f docker-compose-performance.yml down -v
+
+# Cache testing
+cache-test:
+	@echo "Testing Intelligent Cache System..."
+	@echo ""
+	@echo "1. Testing L1 (Redis) Cache..."
+	@docker-compose -f docker-compose-performance.yml exec backend python3 -c "
+	import asyncio
+	from services.performance import get_intelligent_cache
+	
+	async def test():
+	    cache = await get_intelligent_cache()
+	    
+	    # Test cache hit/miss
+	    print('Testing cache operations...')
+	    value1, meta1 = await cache.get_or_compute(
+	        'test_key_1',
+	        lambda: 'computed_value_1'
+	    )
+	    print(f'First call (miss): {meta1}')
+	    
+	    value2, meta2 = await cache.get_or_compute(
+	        'test_key_1',
+	        lambda: 'computed_value_2'
+	    )
+	    print(f'Second call (hit): {meta2}')
+	    
+	    # Get statistics
+	    stats = await cache.get_statistics()
+	    print(f'\nCache Statistics:')
+	    for k, v in stats.items():
+	        print(f'  {k}: {v}')
+	
+	asyncio.run(test())
+	"
+
+cache-warmup:
+	@echo "Warming up cache with sample data..."
+	@docker-compose -f docker-compose-performance.yml exec backend python3 -c "
+	import asyncio
+	from services.performance import get_intelligent_cache
+	
+	async def warmup():
+	    cache = await get_intelligent_cache()
+	    
+	    # Warmup with common queries
+	    keys_and_fns = [
+	        ('user_100', lambda: {'id': 100, 'name': 'User 100'}),
+	        ('product_200', lambda: {'id': 200, 'name': 'Product 200'}),
+	        ('report_daily', lambda: {'data': 'Daily report data'}),
+	    ]
+	    
+	    await cache.warmup_cache(keys_and_fns)
+	    print('Cache warmed up successfully')
+	
+	asyncio.run(warmup())
+	"
+
+cache-stats:
+	@echo "Cache Statistics:"
+	@curl -s http://localhost:8000/api/cache/stats | python3 -m json.tool
+
+cache-clear:
+	@echo "Clearing all cache layers..."
+	@docker-compose -f docker-compose-performance.yml exec backend python3 -c "
+	import asyncio
+	from services.performance import get_intelligent_cache
+	
+	async def clear():
+	    cache = await get_intelligent_cache()
+	    await cache.clear_cache()
+	    print('All cache layers cleared')
+	
+	asyncio.run(clear())
+	"
+
+# Query optimization testing
+query-test:
+	@echo "Testing Query Optimization Engine..."
+	@docker-compose -f docker-compose-performance.yml exec backend python3 -c "
+	import asyncio
+	from services.performance import get_optimization_engine
+	
+	async def test():
+	    engine = await get_optimization_engine('postgresql://postgres:password@postgres/b2b_assistant')
+	    
+	    # Analyze a sample query
+	    query = 'SELECT * FROM users WHERE email = test@example.com'
+	    print(f'Analyzing query: {query}')
+	    
+	    plan = await engine.analyze_query_plan(query)
+	    print(f'Efficiency Score: {plan.efficiency_score}/100')
+	    print(f'Execution Time: {plan.execution_time_ms}ms')
+	    print(f'Sequential Scans: {plan.sequential_scans}')
+	    print(f'Index Scans: {plan.index_scans}')
+	    
+	    if plan.bottlenecks:
+	        print('Bottlenecks:')
+	        for b in plan.bottlenecks:
+	            print(f'  - {b}')
+	
+	asyncio.run(test())
+	"
+
+index-test:
+	@echo "Testing Index Recommendations..."
+	@docker-compose -f docker-compose-performance.yml exec backend python3 -c "
+	import asyncio
+	from services.performance import get_optimization_engine
+	
+	async def test():
+	    engine = await get_optimization_engine('postgresql://postgres:password@postgres/b2b_assistant')
+	    
+	    # Sample slow queries
+	    slow_queries = [
+	        'SELECT * FROM users WHERE email = test@example.com',
+	        'SELECT * FROM orders WHERE user_id = 123 AND status = pending',
+	        'SELECT u.*, o.* FROM users u JOIN orders o ON u.id = o.user_id WHERE u.created_at > 2024-01-01'
+	    ]
+	    
+	    print('Analyzing slow queries for index recommendations...\n')
+	    recommendations = await engine.suggest_indexes(slow_queries)
+	    
+	    for i, rec in enumerate(recommendations, 1):
+	        print(f'{i}. Table: {rec.table_name}')
+	        print(f'   Columns: {rec.column_names}')
+	        print(f'   Type: {rec.index_type.value}')
+	        print(f'   Improvement: {rec.estimated_improvement:.1f}%')
+	        print(f'   DDL: {rec.ddl}')
+	        print(f'   Size: {rec.size_estimate_mb} MB')
+	        print()
+	
+	asyncio.run(test())
+	"
+
+materialized-view-test:
+	@echo "Testing Materialized View Recommendations..."
+	@docker-compose -f docker-compose-performance.yml exec backend python3 -c "
+	import asyncio
+	from services.performance import get_optimization_engine
+	
+	async def test():
+	    engine = await get_optimization_engine('postgresql://postgres:password@postgres/b2b_assistant')
+	    
+	    # Sample aggregation queries
+	    frequent_queries = [
+	        'SELECT DATE(created_at) as day, COUNT(*) as total FROM orders GROUP BY DATE(created_at)',
+	        'SELECT user_id, SUM(amount) as revenue FROM orders GROUP BY user_id',
+	        'SELECT p.category, COUNT(o.id) as sales FROM products p JOIN order_items o ON p.id = o.product_id GROUP BY p.category'
+	    ]
+	    
+	    print('Analyzing queries for materialized view opportunities...\n')
+	    recommendations = await engine.manage_materialized_views(frequent_queries)
+	    
+	    for rec in recommendations:
+	        print(f'View: {rec.view_name}')
+	        print(f'Refresh: {rec.refresh_strategy}')
+	        print(f'Speedup: {rec.estimated_speedup}x')
+	        print(f'Size: {rec.estimated_size_mb} MB')
+	        print(f'DDL: {rec.ddl[:200]}...')
+	        print()
+	
+	asyncio.run(test())
+	"
+
+# Load testing
+perf-load:
+	@echo "Running performance load test..."
+	@echo "Sending 1000 cached queries..."
+	@for i in {1..1000}; do \
+		curl -s -X POST http://localhost:8000/api/query \
+			-H "Content-Type: application/json" \
+			-d "{\"query\": \"SELECT * FROM test_table_$$i LIMIT 10\", \"use_cache\": true}" > /dev/null & \
+	done; \
+	wait
+	@echo "Load test complete. Check metrics at http://localhost:9091"
+
+perf-benchmark:
+	@echo "Running performance benchmark..."
+	@docker-compose -f docker-compose-performance.yml exec backend python3 -c "
+	import asyncio
+	import time
+	from services.performance import get_intelligent_cache
+	
+	async def benchmark():
+	    cache = await get_intelligent_cache()
+	    
+	    # Benchmark cache layers
+	    print('Cache Layer Benchmark:')
+	    print('-' * 40)
+	    
+	    # L1 benchmark
+	    start = time.time()
+	    for i in range(100):
+	        await cache.get_or_compute(f'l1_test_{i}', lambda: f'value_{i}', ttl_seconds=300)
+	    l1_time = time.time() - start
+	    print(f'L1 (Redis): {l1_time:.3f}s for 100 operations')
+	    print(f'  Throughput: {100/l1_time:.0f} ops/sec')
+	    
+	    # Test cache hits
+	    start = time.time()
+	    for i in range(100):
+	        await cache.get_or_compute(f'l1_test_{i}', lambda: f'new_value_{i}')
+	    hit_time = time.time() - start
+	    print(f'L1 Hits: {hit_time:.3f}s for 100 operations')
+	    print(f'  Throughput: {100/hit_time:.0f} ops/sec')
+	    
+	    # Get final statistics
+	    stats = await cache.get_statistics()
+	    print(f'\nFinal Statistics:')
+	    print(f'  Hit Rate: {stats[\"hit_rate\"]}')
+	    print(f'  L1 Hits: {stats[\"l1_hits\"]}')
+	    print(f'  Misses: {stats[\"misses\"]}')
+	    print(f'  Avg Response: {stats[\"avg_response_time_ms\"]}ms')
+	
+	asyncio.run(benchmark())
+	"
+
+# Monitoring
+perf-monitor:
+	@echo "Performance Metrics Dashboard"
+	@echo "=============================="
+	@echo ""
+	@echo "Cache Metrics:"
+	@curl -s http://localhost:9090/metrics | grep -E "^cache_" | head -10
+	@echo ""
+	@echo "Query Metrics:"
+	@curl -s http://localhost:9090/metrics | grep -E "^query_" | head -10
+	@echo ""
+	@echo "For full metrics: http://localhost:9091"
+	@echo "For dashboards: http://localhost:3000"
+
+query-plans:
+	@echo "Recent Query Plans Analysis"
+	@echo "==========================="
+	@curl -s http://localhost:8000/api/optimization/recent-plans | python3 -m json.tool
+
+slow-queries:
+	@echo "Slow Queries Report"
+	@echo "==================="
+	@curl -s http://localhost:8000/api/optimization/slow-queries | python3 -m json.tool
+
+# Health checks
+perf-health:
+	@echo "Checking performance stack health..."
+	@echo ""
+	@echo -n "PostgreSQL:      "
+	@docker-compose -f docker-compose-performance.yml exec postgres pg_isready -q && echo "✓ Ready" || echo "✗ Not ready"
+	@echo -n "Redis:           "
+	@docker-compose -f docker-compose-performance.yml exec redis redis-cli ping | grep -q "PONG" && echo "✓ Ready" || echo "✗ Not ready"
+	@echo -n "MinIO:           "
+	@curl -s http://localhost:9000/minio/health/live | grep -q "OK" && echo "✓ Ready" || echo "✗ Not ready"
+	@echo -n "Backend:         "
+	@curl -s http://localhost:8000/health | grep -q "ok" && echo "✓ Ready" || echo "✗ Not ready"
+
+# MinIO management
+minio-console:
+	@echo "Opening MinIO console..."
+	@echo "URL: http://localhost:9001"
+	@echo "Username: minioadmin"
+	@echo "Password: minioadmin"
+	@command -v xdg-open >/dev/null 2>&1 && xdg-open http://localhost:9001 || \
+		command -v open >/dev/null 2>&1 && open http://localhost:9001 || \
+		echo "Please open http://localhost:9001 in your browser"
+
+minio-buckets:
+	@echo "MinIO Buckets:"
+	@docker-compose -f docker-compose-performance.yml exec minio mc alias set local http://localhost:9000 minioadmin minioadmin
+	@docker-compose -f docker-compose-performance.yml exec minio mc ls local/

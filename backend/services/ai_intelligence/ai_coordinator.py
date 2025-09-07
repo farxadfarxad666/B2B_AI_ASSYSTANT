@@ -1,6 +1,7 @@
 import asyncio
 from typing import Dict, List, Any, Optional, Tuple
 from datetime import datetime
+from uuid import UUID
 import json
 import structlog
 from concurrent.futures import ThreadPoolExecutor
@@ -17,6 +18,7 @@ from .query_assembler import QueryAssembler
 from .schema_aware_enhancer import SchemaAwareEnhancer
 from .query_refiner import QueryRefiner
 from .semantic_analyzer import SemanticAnalyzer
+from .vector_pattern_engine import VectorPatternEngine
 
 logger = structlog.get_logger()
 
@@ -43,13 +45,36 @@ class AIIntelligenceCoordinator:
         self.query_refiner = QueryRefiner(llm_service)
         self.semantic_analyzer = SemanticAnalyzer()
         
-        # Try to initialize learning system, but don't fail if it can't create database
+        # Initialize Vector Pattern Engine for similarity search
         try:
-            self.learning_system = QueryLearningSystem()
+            import os
+            learning_db_url = os.getenv('AI_LEARNING_DB_URL', 'postgresql://ai_learn:password@ai-learning-postgres:5432/ai_learning')
+            openai_api_key = os.getenv('OPENAI_API_KEY', '')
+            if openai_api_key:
+                self.vector_pattern_engine = VectorPatternEngine(
+                    learning_db_url=learning_db_url,
+                    openai_api_key=openai_api_key
+                )
+                logger.info("✅ Vector Pattern Engine initialized")
+            else:
+                self.vector_pattern_engine = None
+                logger.warning("Vector Pattern Engine disabled - no OpenAI API key")
         except Exception as e:
-            # Create learning system with explicit None path to work in memory only
-            logger.warning(f"Could not initialize persistent learning: {e}")
-            self.learning_system = None
+            logger.warning(f"Vector Pattern Engine initialization failed: {str(e)}")
+            self.vector_pattern_engine = None
+        
+        # Initialize tenant-aware learning system (will be initialized async)
+        self.tenant_learning = None
+        self.learning_system = None
+        self._learning_initialized = False
+        
+        # Import TenantLearningSystem for later initialization
+        try:
+            from .tenant_learning_system import TenantLearningSystem
+            self.TenantLearningSystem = TenantLearningSystem
+        except Exception as e:
+            logger.warning(f"Could not import TenantLearningSystem: {e}")
+            self.TenantLearningSystem = None
         
         # Execution configuration
         self.config = {
@@ -75,17 +100,55 @@ class AIIntelligenceCoordinator:
         
         # Thread pool for parallel processing
         self.executor = ThreadPoolExecutor(max_workers=4)
+    
+    async def initialize_learning_system(self):
+        """Initialize the learning systems asynchronously"""
+        if self._learning_initialized:
+            return
+        
+        try:
+            # Initialize tenant learning system with PostgreSQL
+            if self.TenantLearningSystem:
+                self.tenant_learning = self.TenantLearningSystem()
+                await self.tenant_learning.initialize()
+                logger.info("✅ Tenant Learning System initialized with PostgreSQL database")
+            
+            # Fallback to SQLite-based system if needed
+            if not self.tenant_learning or not self.tenant_learning.pool:
+                logger.warning("Tenant learning system not available, using SQLite fallback")
+                self.learning_system = QueryLearningSystem()
+                # QueryLearningSystem initializes in __init__, no need to call initialize
+            else:
+                # Still keep compatibility learning system but don't use it primarily
+                self.learning_system = None
+            
+            self._learning_initialized = True
+        except Exception as e:
+            logger.error(f"Failed to initialize learning systems: {e}")
+            # Use SQLite as last resort
+            try:
+                self.learning_system = QueryLearningSystem()
+                # QueryLearningSystem initializes in __init__, no need to call initialize
+                self._learning_initialized = True
+            except Exception as fallback_error:
+                logger.error(f"Failed to initialize any learning system: {fallback_error}")
         
     async def process_intelligent_query(
         self, 
         question: str, 
         connection_id: str,
         schema: Dict,
-        context: Dict = None
+        context: Dict = None,
+        tenant_id: UUID = None  # Added for tenant isolation
     ) -> Dict[str, Any]:
         """
         Main entry point for processing queries with full AI intelligence.
+        Now with tenant-aware learning and caching.
         """
+        # Ensure learning system is initialized
+        if not self._learning_initialized:
+            await self.initialize_learning_system()
+        
         start_time = datetime.now()
         query_id = self._generate_query_id(question)
         
@@ -103,6 +166,45 @@ class AIIntelligenceCoordinator:
         
         try:
             logger.info(f"🚀 AI Intelligence: Starting processing for: {question[:50]}...")
+            
+            # Step 0: Check cache if tenant learning is available
+            if self.tenant_learning and tenant_id:
+                await self.tenant_learning.initialize()  # Ensure initialized
+                cached = await self.tenant_learning.get_cached_result(tenant_id, question)
+                if cached:
+                    logger.info(f"💾 Cache hit! Returning cached result for tenant {tenant_id}")
+                    result['execution_result'] = cached['data']
+                    result['success'] = True
+                    result['intelligence_metadata']['cached'] = True
+                    result['intelligence_metadata']['cached_at'] = cached['cached_at']
+                    return result
+            
+            # Step 0.5: Vector Pattern Matching - Find similar queries
+            if self.vector_pattern_engine and tenant_id:
+                try:
+                    logger.info("🧮 Searching for similar patterns using vector embeddings...")
+                    similar_pattern = await self.vector_pattern_engine.find_similar_pattern(
+                        tenant_id=tenant_id,
+                        natural_query=question
+                    )
+                    
+                    if similar_pattern and similar_pattern['similarity'] > 0.88:
+                        logger.info(f"✨ Found highly similar pattern (similarity: {similar_pattern['similarity']:.2f})")
+                        result['generated_query'] = similar_pattern['sql_pattern']
+                        result['optimized_query'] = similar_pattern['sql_pattern']
+                        result['intelligence_metadata']['vector_match'] = {
+                            'similarity': similar_pattern['similarity'],
+                            'matched_query': similar_pattern.get('original_query', 'N/A'),
+                            'pattern_used': True
+                        }
+                        result['success'] = True
+                        
+                        # Skip to validation for high-confidence matches
+                        if similar_pattern['similarity'] > 0.92:
+                            logger.info("🎯 Very high confidence match - using pattern directly")
+                            return result
+                except Exception as e:
+                    logger.warning(f"Vector pattern matching failed: {str(e)}")
             
             # Step 1: Semantic Analysis (NEW - for 95%+ accuracy)
             semantic_analysis = self.semantic_analyzer.analyze_query(question, schema)
@@ -234,8 +336,56 @@ class AIIntelligenceCoordinator:
             result['execution_result'] = execution_result
             result['success'] = execution_result.get('success', False)
             
-            # Step 7: Learn from execution
+            # Step 7: Validate results if we have data
+            if result['success'] and execution_result.get('data'):
+                try:
+                    from .query_validator import QueryResultValidator
+                    validator = QueryResultValidator()
+                    is_valid, issues, confidence = await validator.validate_result(
+                        question,
+                        result['optimized_query'],
+                        execution_result.get('data', []),
+                        schema
+                    )
+                    result['intelligence_metadata']['validation'] = {
+                        'is_valid': is_valid,
+                        'issues': issues,
+                        'confidence': confidence
+                    }
+                    if not is_valid:
+                        result['recommendations'].extend([
+                            {'type': 'validation', 'description': issue, 'priority': 'high'}
+                            for issue in issues[:3]
+                        ])
+                except Exception as e:
+                    logger.warning(f"Validation failed: {e}")
+            
+            # Step 8: Learn from execution (both tenant and legacy)
             if self.config['enable_learning']:
+                # Record to tenant system if available
+                if self.tenant_learning and tenant_id:
+                    await self.tenant_learning.record_query_execution(
+                        tenant_id=tenant_id,
+                        query_id=query_id,
+                        query_text=question,
+                        generated_sql=result['optimized_query'],
+                        success=result['success'],
+                        execution_time=execution_result.get('execution_time', 0),
+                        result_count=len(execution_result.get('data', [])),
+                        error=execution_result.get('error'),
+                        context=context_analysis
+                    )
+                    
+                    # Cache successful results
+                    if result['success'] and execution_result.get('data'):
+                        await self.tenant_learning.cache_query_result(
+                            tenant_id=tenant_id,
+                            query_text=question,
+                            sql_query=result['optimized_query'],
+                            result_data=execution_result['data']
+                        )
+                
+                # Also record to legacy system for compatibility
                 await self._record_execution(
                     query_id,
                     question,

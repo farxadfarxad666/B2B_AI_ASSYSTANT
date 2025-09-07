@@ -16,6 +16,7 @@ RUN apt-get update && apt-get install -y \
     libpq-dev \
     libmariadb-dev \
     pkg-config \
+    python3-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # Create virtual environment
@@ -25,6 +26,14 @@ ENV PATH="/opt/venv/bin:$PATH"
 # Copy requirements and install Python dependencies
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+
+# Install enterprise feature dependencies
+RUN pip install --no-cache-dir \
+    prometheus-client \
+    psutil \
+    sqlparse \
+    structlog \
+    cryptography
 
 # Download spaCy language model for AI Intelligence
 RUN python -m spacy download en_core_web_sm
@@ -66,8 +75,8 @@ RUN mkdir -p /app/logs /app/uploads /app/exports /app/cache/schemas \
 # Switch to non-root user
 USER appuser
 
-# Expose port
-EXPOSE 8000
+# Expose ports (API and Prometheus metrics)
+EXPOSE 8000 9090
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=30s --start-period=5s --retries=3 \

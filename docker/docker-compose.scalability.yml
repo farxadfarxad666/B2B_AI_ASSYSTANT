@@ -1,0 +1,361 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Master
+  postgres-master:
+    image: postgres:15-alpine
+    container_name: b2b_postgres_master
+    environment:
+      POSTGRES_DB: b2b_master
+      POSTGRES_USER: b2b_user
+      POSTGRES_PASSWORD: b2b_password
+      POSTGRES_REPLICATION_MODE: master
+      POSTGRES_REPLICATION_USER: replicator
+      POSTGRES_REPLICATION_PASSWORD: repl_password
+    volumes:
+      - postgres_master_data:/var/lib/postgresql/data
+      - ./init-scripts/master:/docker-entrypoint-initdb.d
+    ports:
+      - "5432:5432"
+    networks:
+      - b2b_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U b2b_user"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # PostgreSQL Replica 1
+  postgres-replica1:
+    image: postgres:15-alpine
+    container_name: b2b_postgres_replica1
+    environment:
+      POSTGRES_REPLICATION_MODE: slave
+      POSTGRES_MASTER_HOST: postgres-master
+      POSTGRES_MASTER_PORT: 5432
+      POSTGRES_REPLICATION_USER: replicator
+      POSTGRES_REPLICATION_PASSWORD: repl_password
+    volumes:
+      - postgres_replica1_data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+    networks:
+      - b2b_network
+    depends_on:
+      postgres-master:
+        condition: service_healthy
+
+  # PostgreSQL Replica 2
+  postgres-replica2:
+    image: postgres:15-alpine
+    container_name: b2b_postgres_replica2
+    environment:
+      POSTGRES_REPLICATION_MODE: slave
+      POSTGRES_MASTER_HOST: postgres-master
+      POSTGRES_MASTER_PORT: 5432
+      POSTGRES_REPLICATION_USER: replicator
+      POSTGRES_REPLICATION_PASSWORD: repl_password
+    volumes:
+      - postgres_replica2_data:/var/lib/postgresql/data
+    ports:
+      - "5434:5432"
+    networks:
+      - b2b_network
+    depends_on:
+      postgres-master:
+        condition: service_healthy
+
+  # PostgreSQL Analytics Node
+  postgres-analytics:
+    image: timescale/timescaledb:latest-pg15
+    container_name: b2b_postgres_analytics
+    environment:
+      POSTGRES_DB: b2b_analytics
+      POSTGRES_USER: analytics_user
+      POSTGRES_PASSWORD: analytics_password
+      TIMESCALEDB_TELEMETRY: "off"
+    volumes:
+      - postgres_analytics_data:/var/lib/postgresql/data
+    ports:
+      - "5435:5432"
+    networks:
+      - b2b_network
+
+  # Redis for caching and session management
+  redis-master:
+    image: redis:7-alpine
+    container_name: b2b_redis_master
+    command: redis-server --appendonly yes --maxmemory 2gb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_master_data:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - b2b_network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis Replica
+  redis-replica:
+    image: redis:7-alpine
+    container_name: b2b_redis_replica
+    command: redis-server --slaveof redis-master 6379 --appendonly yes
+    volumes:
+      - redis_replica_data:/data
+    ports:
+      - "6380:6379"
+    networks:
+      - b2b_network
+    depends_on:
+      - redis-master
+
+  # HAProxy Load Balancer
+  haproxy:
+    image: haproxy:2.8-alpine
+    container_name: b2b_haproxy
+    volumes:
+      - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      - "5430:5430"  # Read pool
+      - "5431:5431"  # Write pool
+      - "8404:8404"  # Stats page
+    networks:
+      - b2b_network
+    depends_on:
+      - postgres-master
+      - postgres-replica1
+      - postgres-replica2
+
+  # PgBouncer Connection Pooler
+  pgbouncer:
+    image: pgbouncer/pgbouncer:latest
+    container_name: b2b_pgbouncer
+    environment:
+      DATABASES_HOST: haproxy
+      DATABASES_PORT: 5430
+      DATABASES_USER: b2b_user
+      DATABASES_PASSWORD: b2b_password
+      DATABASES_DBNAME: b2b_master
+      POOL_MODE: transaction
+      MAX_CLIENT_CONN: 1000
+      DEFAULT_POOL_SIZE: 25
+      MIN_POOL_SIZE: 5
+      RESERVE_POOL_SIZE: 5
+      RESERVE_POOL_TIMEOUT: 3
+      SERVER_LIFETIME: 3600
+      SERVER_IDLE_TIMEOUT: 600
+    volumes:
+      - ./pgbouncer/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
+      - ./pgbouncer/userlist.txt:/etc/pgbouncer/userlist.txt:ro
+    ports:
+      - "6432:6432"
+    networks:
+      - b2b_network
+    depends_on:
+      - haproxy
+
+  # Application instances for horizontal scaling
+  app-instance-1:
+    build:
+      context: ../
+      dockerfile: docker/Dockerfile.scalability
+    container_name: b2b_app_1
+    environment:
+      APP_INSTANCE_ID: "1"
+      DATABASE_MASTER_URL: "postgresql+asyncpg://b2b_user:b2b_password@pgbouncer:6432/b2b_master"
+      DATABASE_REPLICA_URL: "postgresql+asyncpg://b2b_user:b2b_password@haproxy:5430/b2b_master"
+      DATABASE_ANALYTICS_URL: "postgresql+asyncpg://analytics_user:analytics_password@postgres-analytics:5432/b2b_analytics"
+      REDIS_URL: "redis://redis-master:6379/0"
+      ENABLE_SCALABILITY: "true"
+      ENABLE_CONNECTION_POOLING: "true"
+      ENABLE_LOAD_BALANCING: "true"
+      ENABLE_BATCH_PROCESSING: "true"
+      ENABLE_STREAMING: "true"
+      PROMETHEUS_MULTIPROC_DIR: "/tmp/prometheus"
+    volumes:
+      - ../backend:/app/backend
+      - app_logs_1:/app/logs
+    ports:
+      - "8001:8000"
+    networks:
+      - b2b_network
+    depends_on:
+      - pgbouncer
+      - redis-master
+
+  app-instance-2:
+    build:
+      context: ../
+      dockerfile: docker/Dockerfile.scalability
+    container_name: b2b_app_2
+    environment:
+      APP_INSTANCE_ID: "2"
+      DATABASE_MASTER_URL: "postgresql+asyncpg://b2b_user:b2b_password@pgbouncer:6432/b2b_master"
+      DATABASE_REPLICA_URL: "postgresql+asyncpg://b2b_user:b2b_password@haproxy:5430/b2b_master"
+      DATABASE_ANALYTICS_URL: "postgresql+asyncpg://analytics_user:analytics_password@postgres-analytics:5432/b2b_analytics"
+      REDIS_URL: "redis://redis-master:6379/0"
+      ENABLE_SCALABILITY: "true"
+      ENABLE_CONNECTION_POOLING: "true"
+      ENABLE_LOAD_BALANCING: "true"
+      ENABLE_BATCH_PROCESSING: "true"
+      ENABLE_STREAMING: "true"
+      PROMETHEUS_MULTIPROC_DIR: "/tmp/prometheus"
+    volumes:
+      - ../backend:/app/backend
+      - app_logs_2:/app/logs
+    ports:
+      - "8002:8000"
+    networks:
+      - b2b_network
+    depends_on:
+      - pgbouncer
+      - redis-master
+
+  app-instance-3:
+    build:
+      context: ../
+      dockerfile: docker/Dockerfile.scalability
+    container_name: b2b_app_3
+    environment:
+      APP_INSTANCE_ID: "3"
+      DATABASE_MASTER_URL: "postgresql+asyncpg://b2b_user:b2b_password@pgbouncer:6432/b2b_master"
+      DATABASE_REPLICA_URL: "postgresql+asyncpg://b2b_user:b2b_password@haproxy:5430/b2b_master"
+      DATABASE_ANALYTICS_URL: "postgresql+asyncpg://analytics_user:analytics_password@postgres-analytics:5432/b2b_analytics"
+      REDIS_URL: "redis://redis-master:6379/0"
+      ENABLE_SCALABILITY: "true"
+      ENABLE_CONNECTION_POOLING: "true"
+      ENABLE_LOAD_BALANCING: "true"
+      ENABLE_BATCH_PROCESSING: "true"
+      ENABLE_STREAMING: "true"
+      PROMETHEUS_MULTIPROC_DIR: "/tmp/prometheus"
+    volumes:
+      - ../backend:/app/backend
+      - app_logs_3:/app/logs
+    ports:
+      - "8003:8000"
+    networks:
+      - b2b_network
+    depends_on:
+      - pgbouncer
+      - redis-master
+
+  # NGINX Load Balancer for application instances
+  nginx:
+    image: nginx:alpine
+    container_name: b2b_nginx
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+    ports:
+      - "80:80"
+      - "443:443"
+    networks:
+      - b2b_network
+    depends_on:
+      - app-instance-1
+      - app-instance-2
+      - app-instance-3
+
+  # Prometheus for metrics
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: b2b_prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+      - '--web.enable-lifecycle'
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - b2b_network
+
+  # Grafana for visualization
+  grafana:
+    image: grafana/grafana:latest
+    container_name: b2b_grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_INSTALL_PLUGINS: redis-datasource
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning
+      - ./grafana/dashboards:/var/lib/grafana/dashboards
+    ports:
+      - "3000:3000"
+    networks:
+      - b2b_network
+    depends_on:
+      - prometheus
+
+  # Node Exporter for system metrics
+  node-exporter:
+    image: prom/node-exporter:latest
+    container_name: b2b_node_exporter
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.sysfs=/host/sys'
+      - '--path.rootfs=/rootfs'
+      - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    ports:
+      - "9100:9100"
+    networks:
+      - b2b_network
+
+  # PostgreSQL Exporter for database metrics
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:latest
+    container_name: b2b_postgres_exporter
+    environment:
+      DATA_SOURCE_NAME: "postgresql://b2b_user:password@postgres-master:5432/b2b_master?sslmode=disable"
+    ports:
+      - "9187:9187"
+    networks:
+      - b2b_network
+    depends_on:
+      - postgres-master
+
+  # Redis Exporter for cache metrics
+  redis-exporter:
+    image: oliver006/redis_exporter:latest
+    container_name: b2b_redis_exporter
+    environment:
+      REDIS_ADDR: "redis://redis-master:6379"
+    ports:
+      - "9121:9121"
+    networks:
+      - b2b_network
+    depends_on:
+      - redis-master
+
+networks:
+  b2b_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+
+volumes:
+  postgres_master_data:
+  postgres_replica1_data:
+  postgres_replica2_data:
+  postgres_analytics_data:
+  redis_master_data:
+  redis_replica_data:
+  prometheus_data:
+  grafana_data:
+  app_logs_1:
+  app_logs_2:
+  app_logs_3:

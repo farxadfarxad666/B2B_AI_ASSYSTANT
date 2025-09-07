@@ -10,7 +10,7 @@ import logging
 from typing import Dict, Any, Optional, List
 from datetime import datetime
 
-from ai_intelligence.ai_coordinator import AIIntelligenceCoordinator
+from services.ai_intelligence.ai_coordinator import AIIntelligenceCoordinator
 
 logger = logging.getLogger(__name__)
 

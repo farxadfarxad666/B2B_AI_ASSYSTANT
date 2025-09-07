@@ -18,6 +18,7 @@ services:
       - ENCRYPTION_KEY=m5ubjM1NyiBA2_1VxSylBhWfY3wIhOMB72wrXeTuvsk=
       - OPENAI_API_KEY=${OPENAI_API_KEY}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - AI_LEARNING_DB_URL=postgresql+asyncpg://ai_learn:learn_secure_2024@ai-learning-postgres:5432/ai_learning
     volumes:
       - .:/app
       - ./logs:/app/logs
@@ -28,6 +29,7 @@ services:
     depends_on:
       - postgres
       - redis
+      - ai-learning-db
     networks:
       - ai-network
     restart: unless-stopped
@@ -73,6 +75,28 @@ services:
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # AI Learning Database - Dedicated PostgreSQL for AI learning with tenant isolation
+  ai-learning-db:
+    image: postgres:15-alpine
+    container_name: ai-learning-postgres
+    environment:
+      - POSTGRES_DB=ai_learning
+      - POSTGRES_USER=ai_learn
+      - POSTGRES_PASSWORD=learn_secure_2024
+    volumes:
+      - ai_learning_data:/var/lib/postgresql/data
+      - ./init_learning_db.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5434:5432"
+    networks:
+      - ai-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ai_learn -d ai_learning"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -162,6 +186,8 @@ volumes:
   minio_data:
     driver: local
   celery_beat_data:
+    driver: local
+  ai_learning_data:
     driver: local
 
 networks:

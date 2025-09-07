@@ -1,0 +1,229 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: b2b_postgres_perf
+    environment:
+      POSTGRES_DB: b2b_assistant
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      # Performance tuning
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --data-checksums"
+      POSTGRES_HOST_AUTH_METHOD: md5
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=256MB"
+      - "-c"
+      - "effective_cache_size=1GB"
+      - "-c"
+      - "maintenance_work_mem=64MB"
+      - "-c"
+      - "work_mem=4MB"
+      - "-c"
+      - "max_connections=200"
+      - "-c"
+      - "random_page_cost=1.1"
+      - "-c"
+      - "effective_io_concurrency=200"
+      - "-c"
+      - "wal_buffers=16MB"
+      - "-c"
+      - "default_statistics_target=100"
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis Cache (L1 Layer)
+  redis:
+    image: redis:7-alpine
+    container_name: b2b_redis_perf
+    ports:
+      - "6379:6379"
+    command: 
+      - "redis-server"
+      - "--maxmemory"
+      - "512mb"
+      - "--maxmemory-policy"
+      - "allkeys-lru"
+      - "--appendonly"
+      - "yes"
+      - "--appendfsync"
+      - "everysec"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # MinIO (S3-compatible storage for L3 cache)
+  minio:
+    image: minio/minio:latest
+    container_name: b2b_minio_perf
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+      MINIO_BROWSER_REDIRECT_URL: http://localhost:9001
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+
+  # Backend with Performance Features
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: b2b_backend_perf
+    environment:
+      # Database
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/b2b_assistant
+      
+      # Cache Configuration
+      CACHE_ENABLED: "true"
+      CACHE_L1_REDIS_URL: redis://redis:6379
+      CACHE_L2_ENABLED: "true"
+      CACHE_L3_S3_ENDPOINT: http://minio:9000
+      CACHE_L3_S3_BUCKET: cache-bucket
+      CACHE_L3_S3_ACCESS_KEY: minioadmin
+      CACHE_L3_S3_SECRET_KEY: minioadmin
+      CACHE_MAX_MEMORY_MB: 512
+      CACHE_ENABLE_COMPRESSION: "true"
+      CACHE_TTL_L1: 300
+      CACHE_TTL_L2: 3600
+      CACHE_TTL_L3: 86400
+      
+      # Query Optimization
+      OPTIMIZATION_ENABLED: "true"
+      OPTIMIZATION_AUTO_INDEX: "false"  # Set to true with caution
+      OPTIMIZATION_INDEX_THRESHOLD: 30.0
+      OPTIMIZATION_ANALYZE_SLOW_QUERIES: "true"
+      OPTIMIZATION_SLOW_QUERY_THRESHOLD_MS: 1000
+      OPTIMIZATION_MATERIALIZED_VIEW_AUTO: "false"
+      
+      # Performance Monitoring
+      PERFORMANCE_MONITORING: "true"
+      METRICS_ENABLED: "true"
+      METRICS_PORT: 9090
+      
+      # AI Services (if needed)
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      
+    ports:
+      - "8000:8000"  # API
+      - "9090:9090"  # Metrics
+    volumes:
+      - ./backend:/app
+      - ./logs:/app/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    command: >
+      sh -c "
+        pip install aioboto3 sqlparse &&
+        python -c 'import aioboto3, boto3; 
+        s3 = boto3.client(\"s3\", 
+          endpoint_url=\"http://minio:9000\",
+          aws_access_key_id=\"minioadmin\",
+          aws_secret_access_key=\"minioadmin\");
+        try: s3.create_bucket(Bucket=\"cache-bucket\")
+        except: pass' &&
+        alembic upgrade head &&
+        uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+      "
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Prometheus for Metrics
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: b2b_prometheus_perf
+    ports:
+      - "9091:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    depends_on:
+      - backend
+
+  # Grafana for Visualization
+  grafana:
+    image: grafana/grafana:latest
+    container_name: b2b_grafana_perf
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_INSTALL_PLUGINS: redis-datasource
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+
+  # Redis Commander (optional, for debugging)
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: b2b_redis_commander
+    environment:
+      REDIS_HOSTS: local:redis:6379
+    ports:
+      - "8081:8081"
+    depends_on:
+      - redis
+
+  # pgAdmin (optional, for database management)
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: b2b_pgadmin_perf
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      - postgres
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
+  prometheus_data:
+  grafana_data:
+  pgadmin_data:
+
+networks:
+  default:
+    name: b2b_performance_network
+    driver: bridge

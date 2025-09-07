@@ -31,6 +31,8 @@ class QueryResultResponse(BaseModel):
     completed_at: Optional[datetime]
     # AI Intelligence metadata (optional)
     ai_intelligence: Optional[Dict[str, Any]] = None
+    # Conversational response (for non-SQL queries)
+    conversational_response: Optional[Dict[str, Any]] = None
 
 
 class QueryHistoryResponse(BaseModel):

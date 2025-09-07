@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, delete, update
 from sqlalchemy.orm import selectinload
@@ -19,9 +19,16 @@ from presentation.schemas.admin_schemas import (
 )
 from utils.auth import get_current_admin_user
 from shared.constants.user_roles import UserRole
+from services.activity_service import ActivityService
+from domain.entities.activity_log import ActivityType
 
 logger = structlog.get_logger()
 router = APIRouter(prefix="/api/v1/admin", tags=["admin"])
+
+
+async def get_activity_service(db: AsyncSession = Depends(get_internal_db)) -> ActivityService:
+    """Dependency to get ActivityService."""
+    return ActivityService(db)
 
 
 @router.get("/stats", response_model=AdminStatsResponse)
@@ -166,8 +173,10 @@ async def get_user(
 @router.post("/users", response_model=AdminUserResponse)
 async def create_user(
     user_data: AdminUserCreate,
+    request: Request,
     current_user: UserModel = Depends(get_current_admin_user),
-    db: AsyncSession = Depends(get_internal_db)
+    db: AsyncSession = Depends(get_internal_db),
+    activity_service: ActivityService = Depends(get_activity_service)
 ):
     """Create new user."""
     
@@ -202,6 +211,24 @@ async def create_user(
     
     logger.info("User created by admin", user_id=str(new_user.id), admin_id=str(current_user.id))
     
+    # Log activity
+    await activity_service.log_activity(
+        activity_type=ActivityType.USER_REGISTERED,
+        title="New user created by admin",
+        description=f"Admin created user {new_user.email} with role {new_user.role}",
+        tenant_id=new_user.tenant_id,
+        user_id=current_user.id,
+        metadata={
+            "new_user_id": str(new_user.id),
+            "new_user_email": new_user.email,
+            "new_user_role": new_user.role,
+            "tenant_name": tenant.name,
+            "created_by": current_user.email
+        },
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent")
+    )
+    
     # Load with tenant relationship
     query = select(UserModel).options(selectinload(UserModel.tenant)).where(UserModel.id == new_user.id)
     result = await db.execute(query)
@@ -214,14 +241,20 @@ async def create_user(
 async def update_user(
     user_id: UUID,
     user_data: AdminUserUpdate,
+    request: Request,
     current_user: UserModel = Depends(get_current_admin_user),
-    db: AsyncSession = Depends(get_internal_db)
+    db: AsyncSession = Depends(get_internal_db),
+    activity_service: ActivityService = Depends(get_activity_service)
 ):
     """Update user."""
     
     user = await db.scalar(select(UserModel).where(UserModel.id == user_id))
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+    
+    # Store old values for activity logging
+    old_role = user.role
+    old_is_active = user.is_active
     
     # Update fields
     update_data = user_data.dict(exclude_unset=True)
@@ -231,13 +264,53 @@ async def update_user(
         update_data["hashed_password"] = password_obj.hashed_password
         del update_data["password"]
     
+    # Track what changed
+    changes = []
     for field, value in update_data.items():
+        old_value = getattr(user, field)
+        if old_value != value:
+            if field == "role":
+                changes.append(f"Role changed from {old_value} to {value}")
+            elif field == "is_active":
+                changes.append(f"Status changed to {'active' if value else 'inactive'}")
+            elif field == "full_name":
+                changes.append(f"Name updated")
+            elif field == "hashed_password":
+                changes.append(f"Password reset")
         setattr(user, field, value)
     
     await db.commit()
     await db.refresh(user)
     
     logger.info("User updated by admin", user_id=str(user_id), admin_id=str(current_user.id))
+    
+    # Log activity based on what changed
+    if changes:
+        # Determine the activity type based on changes
+        activity_type = ActivityType.USER_UPDATED
+        title = "User updated"
+        
+        if "role" in user_data.dict(exclude_unset=True):
+            activity_type = ActivityType.USER_ROLE_CHANGED
+            title = f"User role changed to {user.role}"
+        
+        await activity_service.log_activity(
+            activity_type=activity_type,
+            title=title,
+            description=f"Updated {user.email}: {', '.join(changes)}",
+            tenant_id=user.tenant_id,
+            user_id=current_user.id,
+            metadata={
+                "target_user_id": str(user_id),
+                "target_user_email": user.email,
+                "changes": changes,
+                "old_role": old_role if "role" in user_data.dict(exclude_unset=True) else None,
+                "new_role": user.role if "role" in user_data.dict(exclude_unset=True) else None,
+                "modified_by": current_user.email
+            },
+            ip_address=request.client.host if request.client else None,
+            user_agent=request.headers.get("user-agent")
+        )
     
     # Load with tenant relationship
     query = select(UserModel).options(selectinload(UserModel.tenant)).where(UserModel.id == user_id)
@@ -250,8 +323,10 @@ async def update_user(
 @router.delete("/users/{user_id}")
 async def delete_user(
     user_id: UUID,
+    request: Request,
     current_user: UserModel = Depends(get_current_admin_user),
-    db: AsyncSession = Depends(get_internal_db)
+    db: AsyncSession = Depends(get_internal_db),
+    activity_service: ActivityService = Depends(get_activity_service)
 ):
     """Delete user."""
     
@@ -262,10 +337,32 @@ async def delete_user(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     
+    # Store user info before deletion for activity logging
+    deleted_user_email = user.email
+    deleted_user_role = user.role
+    deleted_user_tenant_id = user.tenant_id
+    
     await db.execute(delete(UserModel).where(UserModel.id == user_id))
     await db.commit()
     
     logger.info("User deleted by admin", user_id=str(user_id), admin_id=str(current_user.id))
+    
+    # Log activity
+    await activity_service.log_activity(
+        activity_type=ActivityType.USER_DELETED,
+        title="User deleted",
+        description=f"Admin deleted user {deleted_user_email}",
+        tenant_id=deleted_user_tenant_id,
+        user_id=current_user.id,
+        metadata={
+            "deleted_user_id": str(user_id),
+            "deleted_user_email": deleted_user_email,
+            "deleted_user_role": deleted_user_role,
+            "deleted_by": current_user.email
+        },
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent")
+    )
     
     return {"message": "User deleted successfully"}
 

@@ -590,8 +590,22 @@ class CustomerDatabaseService:
             start_time = time.time()
             
             # Add LIMIT to SELECT queries if not already present
-            if sql.strip().upper().startswith('SELECT') and 'LIMIT' not in sql.upper():
-                sql = f"{sql.rstrip(';')} LIMIT {limit}"
+            sql_upper = sql.upper()
+            sql_stripped = sql.strip()
+            
+            # Check if it's a SELECT query and doesn't already have LIMIT
+            if sql_upper.lstrip().startswith('SELECT') and 'LIMIT' not in sql_upper:
+                # Remove trailing semicolon if present
+                if sql_stripped.endswith(';'):
+                    sql_without_semicolon = sql_stripped[:-1].rstrip()
+                else:
+                    sql_without_semicolon = sql_stripped
+                
+                # Add LIMIT clause
+                sql = f"{sql_without_semicolon} LIMIT {limit}"
+            else:
+                # Keep the original SQL
+                sql = sql_stripped
             
             logger.info("Executing customer query", 
                        sql=sql[:200] if sql else "None",
@@ -638,10 +652,19 @@ class CustomerDatabaseService:
             }
             
         except Exception as e:
+            error_msg = str(e)
             logger.error("Query execution failed", 
-                        sql=sql[:200] if sql else "None",
-                        error=str(e))
-            raise DatabaseConnectionError(f"Query execution failed: {str(e)}")
+                        sql=sql[:500] if sql else "None",  # Log more of the SQL for debugging
+                        error=error_msg,
+                        error_type=type(e).__name__)
+            
+            # Provide more specific error messages
+            if "syntax error" in error_msg.lower() and "LIMIT" in error_msg:
+                raise DatabaseConnectionError(f"SQL syntax error near LIMIT clause. Original error: {error_msg}")
+            elif "syntax error" in error_msg.lower():
+                raise DatabaseConnectionError(f"SQL syntax error: {error_msg}")
+            else:
+                raise DatabaseConnectionError(f"Query execution failed: {error_msg}")
 
 
 # Global instance

@@ -17,13 +17,25 @@ import {
   BarChart3,
   Zap,
   Globe,
-  Clock
+  Clock,
+  LogIn,
+  LogOut,
+  UserCheck,
+  UserX,
+  Download,
+  Upload,
+  AlertCircle,
+  AlertTriangle,
+  Wrench
 } from 'lucide-react';
 import { UserManagement } from './UserManagement';
 import { TenantManagement } from './TenantManagement';
 import { ConnectionManagement } from './ConnectionManagement';
 import { QueryHistory } from './QueryHistory';
+import { AllActivities } from './AllActivities';
 import { adminService } from '../../services/admin';
+import { activityService, Activity as ActivityType } from '../../services/activity';
+import { healthService, SystemHealth } from '../../services/health';
 import { useAuth } from '../../contexts/AuthContext';
 
 interface AdminStats {
@@ -38,13 +50,19 @@ interface AdminStats {
 
 export const AdminDashboard: React.FC = () => {
   const [stats, setStats] = useState<AdminStats | null>(null);
+  const [activities, setActivities] = useState<ActivityType[]>([]);
+  const [health, setHealth] = useState<SystemHealth | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingActivities, setLoadingActivities] = useState(true);
+  const [loadingHealth, setLoadingHealth] = useState(true);
   const [activeTab, setActiveTab] = useState('overview');
   const { user } = useAuth();
   const isSuperAdmin = user?.role === 'super_admin';
 
   useEffect(() => {
     loadStats();
+    loadActivities();
+    loadHealth();
   }, []);
 
   const loadStats = async () => {
@@ -57,6 +75,53 @@ export const AdminDashboard: React.FC = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const loadActivities = async () => {
+    try {
+      setLoadingActivities(true);
+      const data = await activityService.getDashboardActivities(5);
+      setActivities(data);
+    } catch (error) {
+      console.error('Error loading activities:', error);
+    } finally {
+      setLoadingActivities(false);
+    }
+  };
+
+  const loadHealth = async () => {
+    try {
+      setLoadingHealth(true);
+      const data = await healthService.getSystemHealth();
+      setHealth(data);
+    } catch (error) {
+      console.error('Error loading system health:', error);
+    } finally {
+      setLoadingHealth(false);
+    }
+  };
+
+  const getActivityIcon = (iconName: string) => {
+    const iconMap: { [key: string]: any } = {
+      'UserPlus': UserPlus,
+      'LogIn': LogIn,
+      'LogOut': LogOut,
+      'UserCheck': UserCheck,
+      'UserX': UserX,
+      'Shield': Shield,
+      'Database': Database,
+      'Activity': Activity,
+      'BarChart3': BarChart3,
+      'AlertCircle': AlertCircle,
+      'Building2': Building2,
+      'Settings': Settings,
+      'Download': Download,
+      'Upload': Upload,
+      'AlertTriangle': AlertTriangle,
+      'Wrench': Wrench,
+    };
+    
+    return iconMap[iconName] || Activity;
   };
 
   const StatCard = ({ icon: Icon, title, value, subtitle, color = 'blue', trend }: {
@@ -158,7 +223,7 @@ export const AdminDashboard: React.FC = () => {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className={`grid w-full ${isSuperAdmin ? 'grid-cols-5' : 'grid-cols-4'} bg-white/80 backdrop-blur-xl rounded-xl shadow-lg border border-white/20 p-1`}>
+          <TabsList className={`grid w-full ${isSuperAdmin ? 'grid-cols-6' : 'grid-cols-5'} bg-white/80 backdrop-blur-xl rounded-xl shadow-lg border border-white/20 p-1`}>
             <TabsTrigger value="overview" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-500 data-[state=active]:to-purple-600 data-[state=active]:text-white data-[state=active]:shadow-lg transition-all duration-300">
               Overview
             </TabsTrigger>
@@ -175,6 +240,9 @@ export const AdminDashboard: React.FC = () => {
             </TabsTrigger>
             <TabsTrigger value="queries" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-500 data-[state=active]:to-purple-600 data-[state=active]:text-white data-[state=active]:shadow-lg transition-all duration-300">
               Queries
+            </TabsTrigger>
+            <TabsTrigger value="activities" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-500 data-[state=active]:to-purple-600 data-[state=active]:text-white data-[state=active]:shadow-lg transition-all duration-300">
+              Activities
             </TabsTrigger>
           </TabsList>
 
@@ -338,37 +406,177 @@ export const AdminDashboard: React.FC = () => {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between p-3 bg-green-50 rounded-lg border border-green-200">
-                      <div className="flex items-center gap-2">
-                        <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                        <span className="text-sm font-medium text-green-800">Database</span>
+                  {loadingHealth ? (
+                    <div className="flex items-center justify-center py-8">
+                      <div className="text-center">
+                        <div className="w-8 h-8 border-3 border-green-200 border-t-green-600 rounded-full animate-spin mx-auto mb-2"></div>
+                        <p className="text-sm text-gray-500">Checking system health...</p>
                       </div>
-                      <span className="text-xs text-green-600 font-medium">Online</span>
                     </div>
-                    
-                    <div className="flex items-center justify-between p-3 bg-blue-50 rounded-lg border border-blue-200">
-                      <div className="flex items-center gap-2">
-                        <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
-                        <span className="text-sm font-medium text-blue-800">API Server</span>
+                  ) : health ? (
+                    <div className="space-y-3">
+                      {/* Database Status */}
+                      {health.services?.database && (
+                        <div className={`flex items-center justify-between p-3 rounded-lg border ${
+                          health.services.database.status === 'healthy' 
+                            ? 'bg-green-50 border-green-200' 
+                            : health.services.database.status === 'degraded'
+                            ? 'bg-yellow-50 border-yellow-200'
+                            : 'bg-red-50 border-red-200'
+                        }`}>
+                          <div className="flex items-center gap-2">
+                            <div className={`w-2 h-2 rounded-full animate-pulse ${
+                              health.services.database.status === 'healthy' ? 'bg-green-500' : 
+                              health.services.database.status === 'degraded' ? 'bg-yellow-500' : 'bg-red-500'
+                            }`}></div>
+                            <span className={`text-sm font-medium ${
+                              health.services.database.status === 'healthy' ? 'text-green-800' : 
+                              health.services.database.status === 'degraded' ? 'text-yellow-800' : 'text-red-800'
+                            }`}>Database</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className={`text-xs font-medium ${
+                              health.services.database.status === 'healthy' ? 'text-green-600' : 
+                              health.services.database.status === 'degraded' ? 'text-yellow-600' : 'text-red-600'
+                            }`}>
+                              {health.services.database.status === 'healthy' ? 'Healthy' : 
+                               health.services.database.status === 'degraded' ? 'Degraded' : 'Unhealthy'}
+                            </span>
+                            {health.services.database.details?.active_connections !== undefined && (
+                              <span className="text-xs text-gray-500">
+                                ({health.services.database.details.active_connections} conn)
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                      
+                      {/* Redis Status */}
+                      {health.services?.redis && (
+                        <div className={`flex items-center justify-between p-3 rounded-lg border ${
+                          health.services.redis.status === 'healthy' 
+                            ? 'bg-purple-50 border-purple-200' 
+                            : health.services.redis.status === 'unavailable'
+                            ? 'bg-gray-50 border-gray-200'
+                            : 'bg-red-50 border-red-200'
+                        }`}>
+                          <div className="flex items-center gap-2">
+                            <div className={`w-2 h-2 rounded-full animate-pulse ${
+                              health.services.redis.status === 'healthy' ? 'bg-purple-500' : 
+                              health.services.redis.status === 'unavailable' ? 'bg-gray-500' : 'bg-red-500'
+                            }`}></div>
+                            <span className={`text-sm font-medium ${
+                              health.services.redis.status === 'healthy' ? 'text-purple-800' : 
+                              health.services.redis.status === 'unavailable' ? 'text-gray-800' : 'text-red-800'
+                            }`}>Cache (Redis)</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className={`text-xs font-medium ${
+                              health.services.redis.status === 'healthy' ? 'text-purple-600' : 
+                              health.services.redis.status === 'unavailable' ? 'text-gray-600' : 'text-red-600'
+                            }`}>
+                              {health.services.redis.status === 'healthy' ? 'Active' : 
+                               health.services.redis.status === 'unavailable' ? 'Not Configured' : 'Offline'}
+                            </span>
+                            {health.services.redis.details?.memory_usage && (
+                              <span className="text-xs text-gray-500">
+                                ({health.services.redis.details.memory_usage})
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <span className="text-xs text-blue-600 font-medium">Healthy</span>
-                    </div>
-                    
-                    <div className="flex items-center justify-between p-3 bg-purple-50 rounded-lg border border-purple-200">
-                      <div className="flex items-center gap-2">
-                        <div className="w-2 h-2 bg-purple-500 rounded-full animate-pulse"></div>
-                        <span className="text-sm font-medium text-purple-800">Cache</span>
+                      )}
+                      
+                      {/* API Status */}
+                      {health.services?.api && (
+                        <div className={`flex items-center justify-between p-3 rounded-lg border ${
+                          health.services.api.status === 'healthy' 
+                            ? 'bg-blue-50 border-blue-200' 
+                            : health.services.api.status === 'degraded'
+                            ? 'bg-yellow-50 border-yellow-200'
+                            : 'bg-red-50 border-red-200'
+                        }`}>
+                          <div className="flex items-center gap-2">
+                            <div className={`w-2 h-2 rounded-full animate-pulse ${
+                              health.services.api.status === 'healthy' ? 'bg-blue-500' : 
+                              health.services.api.status === 'degraded' ? 'bg-yellow-500' : 'bg-red-500'
+                            }`}></div>
+                            <span className={`text-sm font-medium ${
+                              health.services.api.status === 'healthy' ? 'text-blue-800' : 
+                              health.services.api.status === 'degraded' ? 'text-yellow-800' : 'text-red-800'
+                          }`}>API Server</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className={`text-xs font-medium ${
+                            health.services.api.status === 'healthy' ? 'text-blue-600' : 
+                            health.services.api.status === 'degraded' ? 'text-yellow-600' : 'text-red-600'
+                          }`}>
+                            {health.services.api.status === 'healthy' ? 'Healthy' : 
+                             health.services.api.status === 'degraded' ? 'Degraded' : 'Unhealthy'}
+                          </span>
+                          {health.services.api.response_time_ms && (
+                            <span className="text-xs text-gray-500">
+                              ({health.services.api.response_time_ms}ms)
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <span className="text-xs text-purple-600 font-medium">Active</span>
+                      )}
+                      
+                      {/* System Resources */}
+                      {health.services?.api?.details?.system && (
+                        <>
+                          <div className="pt-2 border-t border-gray-200">
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="text-gray-600">CPU Usage</span>
+                              <span className="font-medium text-gray-800">{health.services.api.details.system.cpu_usage || 'N/A'}</span>
+                            </div>
+                            {health.services.api.details.system.cpu_usage !== 'N/A' && (
+                              <div className="w-full bg-gray-200 rounded-full h-1.5 mt-1">
+                                <div 
+                                  className={`h-1.5 rounded-full ${
+                                    parseFloat(health.services.api.details.system.cpu_usage) < 60 ? 'bg-green-500' :
+                                    parseFloat(health.services.api.details.system.cpu_usage) < 80 ? 'bg-yellow-500' : 'bg-red-500'
+                                  }`}
+                                  style={{ width: `${Math.min(parseFloat(health.services.api.details.system.cpu_usage) || 0, 100)}%` }}
+                                ></div>
+                              </div>
+                            )}
+                          </div>
+                          
+                          <div>
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="text-gray-600">Memory Usage</span>
+                              <span className="font-medium text-gray-800">{health.services.api.details.system.memory_usage || 'N/A'}</span>
+                            </div>
+                            {health.services.api.details.system.memory_usage !== 'N/A' && (
+                              <div className="w-full bg-gray-200 rounded-full h-1.5 mt-1">
+                                <div 
+                                  className={`h-1.5 rounded-full ${
+                                    parseFloat(health.services.api.details.system.memory_usage) < 60 ? 'bg-green-500' :
+                                    parseFloat(health.services.api.details.system.memory_usage) < 80 ? 'bg-yellow-500' : 'bg-red-500'
+                                  }`}
+                                  style={{ width: `${Math.min(parseFloat(health.services.api.details.system.memory_usage) || 0, 100)}%` }}
+                                ></div>
+                              </div>
+                            )}
+                          </div>
+                        </>
+                      )}
                     </div>
-                  </div>
+                  ) : (
+                    <div className="text-center py-4">
+                      <AlertCircle className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                      <p className="text-sm text-gray-500">Unable to load health status</p>
+                    </div>
+                  )}
                   
                   <Button 
                     variant="outline" 
                     size="sm" 
                     className="w-full mt-4 border-gray-200 hover:bg-gray-50"
-                    onClick={loadStats}
+                    onClick={loadHealth}
+                    disabled={loadingHealth}
                   >
                     <Settings className="h-4 w-4 mr-2" />
                     Refresh Status
@@ -388,40 +596,54 @@ export const AdminDashboard: React.FC = () => {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="space-y-4">
-                  <div className="flex items-center gap-4 p-4 bg-blue-50 rounded-xl border border-blue-200">
-                    <div className="w-10 h-10 bg-blue-500 rounded-full flex items-center justify-center">
-                      <UserPlus className="h-5 w-5 text-white" />
+                {loadingActivities ? (
+                  <div className="flex items-center justify-center py-8">
+                    <div className="text-center">
+                      <div className="w-8 h-8 border-3 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-2"></div>
+                      <p className="text-sm text-gray-500">Loading activities...</p>
                     </div>
-                    <div className="flex-1">
-                      <p className="font-medium text-gray-900">New user registered</p>
-                      <p className="text-sm text-gray-600">john.doe@company.com joined the platform</p>
-                    </div>
-                    <span className="text-xs text-gray-500">2 hours ago</span>
                   </div>
-                  
-                  <div className="flex items-center gap-4 p-4 bg-green-50 rounded-xl border border-green-200">
-                    <div className="w-10 h-10 bg-green-500 rounded-full flex items-center justify-center">
-                      <Database className="h-5 w-5 text-white" />
-                    </div>
-                    <div className="flex-1">
-                      <p className="font-medium text-gray-900">Database connection added</p>
-                      <p className="text-sm text-gray-600">PostgreSQL connection established for Acme Corp</p>
-                    </div>
-                    <span className="text-xs text-gray-500">4 hours ago</span>
+                ) : activities.length === 0 ? (
+                  <div className="text-center py-8">
+                    <Activity className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                    <p className="text-sm text-gray-500">No recent activities</p>
                   </div>
-                  
-                  <div className="flex items-center gap-4 p-4 bg-purple-50 rounded-xl border border-purple-200">
-                    <div className="w-10 h-10 bg-purple-500 rounded-full flex items-center justify-center">
-                      <BarChart3 className="h-5 w-5 text-white" />
-                    </div>
-                    <div className="flex-1">
-                      <p className="font-medium text-gray-900">Query milestone reached</p>
-                      <p className="text-sm text-gray-600">1000+ queries processed this month</p>
-                    </div>
-                    <span className="text-xs text-gray-500">1 day ago</span>
+                ) : (
+                  <div className="space-y-4">
+                    {activities.map((activity) => {
+                      const colorClasses = activityService.getColorClasses(activity.color);
+                      const IconComponent = getActivityIcon(activity.icon);
+                      
+                      return (
+                        <div 
+                          key={activity.id}
+                          className={`flex items-center gap-4 p-4 ${colorClasses.bg} rounded-xl border ${colorClasses.border}`}
+                        >
+                          <div className={`w-10 h-10 bg-${activity.color}-500 rounded-full flex items-center justify-center`}>
+                            <IconComponent className="h-5 w-5 text-white" />
+                          </div>
+                          <div className="flex-1">
+                            <p className="font-medium text-gray-900">{activity.activity_title}</p>
+                            <p className="text-sm text-gray-600">
+                              {activity.activity_description || activity.user_email || 'System activity'}
+                            </p>
+                          </div>
+                          <span className="text-xs text-gray-500">{activity.relative_time}</span>
+                        </div>
+                      );
+                    })}
                   </div>
-                </div>
+                )}
+                {!loadingActivities && activities.length > 0 && (
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="w-full mt-4"
+                    onClick={() => setActiveTab('activities')}
+                  >
+                    View All Activities
+                  </Button>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
@@ -448,6 +670,10 @@ export const AdminDashboard: React.FC = () => {
             <div className="bg-white/80 backdrop-blur-xl rounded-2xl shadow-xl border border-white/20 p-6">
               <QueryHistory />
             </div>
+          </TabsContent>
+
+          <TabsContent value="activities">
+            <AllActivities />
           </TabsContent>
         </Tabs>
       </div>

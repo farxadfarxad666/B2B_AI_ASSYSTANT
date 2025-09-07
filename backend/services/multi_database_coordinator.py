@@ -21,6 +21,18 @@ from domain.value_objects.database_connection import DatabaseConnection
 
 logger = structlog.get_logger()
 
+# Import enhanced federation
+try:
+    from services.ai_intelligence.enhanced_cross_database_federation import (
+        EnhancedCrossDatabaseFederation,
+        DatabaseConfig as FederationDatabaseConfig,
+        FederatedQuery
+    )
+    FEDERATION_AVAILABLE = True
+except ImportError:
+    FEDERATION_AVAILABLE = False
+    logger.warning("Enhanced federation not available")
+
 
 @dataclass
 class DatabaseContext:
@@ -66,6 +78,16 @@ class MultiDatabaseCoordinator:
         self.connection_repository = connection_repository
         self.connection_service = connection_service
         self.schema_cache_service = schema_cache_service
+        
+        # Initialize enhanced federation if available
+        self.federation = None
+        if FEDERATION_AVAILABLE:
+            try:
+                self.federation = EnhancedCrossDatabaseFederation()
+                logger.info("Enhanced cross-database federation initialized")
+            except Exception as e:
+                logger.error(f"Failed to initialize federation: {e}")
+                self.federation = None
         
     async def get_unified_context(self, tenant_id: UUID) -> MultiDatabaseContext:
         """
@@ -134,7 +156,7 @@ class MultiDatabaseCoordinator:
         """Get context for a single database connection."""
         try:
             # Get cached schema
-            schema = await self.schema_cache_service.get_cached_schema(connection.id)
+            schema = await self.schema_cache_service.get_or_discover_schema(connection.id)
             
             if not schema:
                 logger.warning("No schema found for connection", connection_id=connection.id)
@@ -402,3 +424,143 @@ class MultiDatabaseCoordinator:
             return len(common_words) > 2  # Arbitrary threshold
         except:
             return False
+    
+    async def register_databases_for_federation(self, context: MultiDatabaseContext):
+        """Register all databases with the federation engine."""
+        if not self.federation:
+            logger.warning("Federation not available")
+            return False
+            
+        try:
+            for db_ctx in context.database_contexts:
+                if db_ctx.is_active:
+                    # Get connection details
+                    connection = await self.connection_repository.get_by_id(db_ctx.connection_id)
+                    if connection:
+                        await self.federation.register_database(
+                            database_id=str(db_ctx.connection_id),
+                            database_type=db_ctx.database_type.value,
+                            connection_string=connection.connection_string,
+                            schema=db_ctx.schema_info
+                        )
+                        logger.info(f"Registered database {db_ctx.connection_name} for federation")
+            return True
+        except Exception as e:
+            logger.error(f"Failed to register databases for federation: {e}")
+            return False
+    
+    async def execute_federated_query(
+        self,
+        query_text: str,
+        context: MultiDatabaseContext,
+        sessions: Dict[str, Any] = None
+    ) -> Dict[str, Any]:
+        """Execute a query across multiple databases using enhanced federation."""
+        if not self.federation:
+            return {
+                'success': False,
+                'error': 'Federation not available',
+                'data': []
+            }
+        
+        try:
+            # Register databases if not already done
+            await self.register_databases_for_federation(context)
+            
+            # Determine which databases are involved
+            involved_databases = []
+            schema_mappings = {}
+            
+            for db_ctx in context.database_contexts:
+                if self._is_database_relevant(query_text, db_ctx):
+                    db_id = str(db_ctx.connection_id)
+                    involved_databases.append(db_id)
+                    schema_mappings[db_id] = db_ctx.schema_info
+            
+            if not involved_databases:
+                # Use all active databases if none specifically identified
+                involved_databases = [
+                    str(db_ctx.connection_id) 
+                    for db_ctx in context.database_contexts 
+                    if db_ctx.is_active
+                ]
+                schema_mappings = {
+                    str(db_ctx.connection_id): db_ctx.schema_info
+                    for db_ctx in context.database_contexts
+                    if db_ctx.is_active
+                }
+            
+            # Analyze and create federated query plan
+            federated_query = await self.federation.analyze_cross_database_query(
+                query_text=query_text,
+                involved_databases=involved_databases,
+                schema_mappings=schema_mappings
+            )
+            
+            # Execute the federated query
+            if sessions:
+                result = await self.federation.execute_federated_query(
+                    federated_query=federated_query,
+                    sessions=sessions
+                )
+            else:
+                # Create sessions if not provided
+                result = await self._execute_with_new_sessions(federated_query, context)
+            
+            return result
+            
+        except Exception as e:
+            logger.error(f"Federated query execution failed: {e}")
+            return {
+                'success': False,
+                'error': str(e),
+                'data': []
+            }
+    
+    async def _execute_with_new_sessions(
+        self,
+        federated_query: Any,
+        context: MultiDatabaseContext
+    ) -> Dict[str, Any]:
+        """Execute federated query with newly created sessions."""
+        sessions = {}
+        try:
+            # Create sessions for each involved database
+            for db_id in federated_query.source_queries.keys():
+                # Find the database context
+                db_ctx = next(
+                    (ctx for ctx in context.database_contexts 
+                     if str(ctx.connection_id) == db_id),
+                    None
+                )
+                if db_ctx:
+                    # Get connection and create session
+                    connection = await self.connection_repository.get_by_id(db_ctx.connection_id)
+                    if connection:
+                        session = await self.connection_service.create_session(connection)
+                        sessions[db_id] = session
+            
+            # Execute the query
+            result = await self.federation.execute_federated_query(
+                federated_query=federated_query,
+                sessions=sessions
+            )
+            
+            return result
+            
+        finally:
+            # Clean up sessions
+            for session in sessions.values():
+                try:
+                    await session.close()
+                except:
+                    pass
+    
+    async def get_federation_statistics(self) -> Dict:
+        """Get statistics about federation capabilities and usage."""
+        if not self.federation:
+            return {'federation_enabled': False}
+        
+        stats = await self.federation.get_federation_statistics()
+        stats['federation_enabled'] = True
+        return stats

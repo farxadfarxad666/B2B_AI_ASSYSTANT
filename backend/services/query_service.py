@@ -8,6 +8,7 @@ from services.webhook_service import webhook_service
 from services.visualization_service import visualization_service, ChartConfig, ChartType
 from services.mcp_bridge_service import mcp_bridge
 from services.schema_cache_service import SchemaCacheService
+from services.embedding_service import EmbeddingService
 from shared.constants.query_status import QueryStatus
 from shared.exceptions import QueryExecutionError
 from typing import List, Dict, Any, Optional
@@ -23,10 +24,30 @@ from datetime import datetime
 
 # Import AI Intelligence if available
 try:
-    from services.ai_intelligence.ai_coordinator import AIIntelligenceCoordinator
+    from services.ai_intelligence.enhanced_ai_coordinator import EnhancedAICoordinator as AIIntelligenceCoordinator
     AI_INTELLIGENCE_AVAILABLE = True
 except ImportError:
-    AI_INTELLIGENCE_AVAILABLE = False
+    try:
+        from services.ai_intelligence.ai_coordinator import AIIntelligenceCoordinator
+        AI_INTELLIGENCE_AVAILABLE = True
+    except ImportError:
+        AI_INTELLIGENCE_AVAILABLE = False
+        pass
+
+# Import Multi-Database Coordinator
+try:
+    from services.multi_database_coordinator import MultiDatabaseCoordinator
+    MULTI_DB_AVAILABLE = True
+except ImportError:
+    MULTI_DB_AVAILABLE = False
+    pass
+
+# Import Conversational AI
+try:
+    from services.conversational_ai_service import ConversationalAIService, QueryIntent
+    CONVERSATIONAL_AI_AVAILABLE = True
+except ImportError:
+    CONVERSATIONAL_AI_AVAILABLE = False
     pass
 
 logger = structlog.get_logger()
@@ -41,6 +62,20 @@ class QueryService:
         self.connection_repository = connection_repository
         self.schema_cache_service = SchemaCacheService(connection_repository)
         
+        # Initialize Embedding Service for vector search
+        try:
+            import os
+            openai_key = os.getenv('OPENAI_API_KEY', '')
+            if openai_key:
+                self.embedding_service = EmbeddingService(openai_api_key=openai_key)
+                logger.info("🧠 Vector Embedding Service initialized")
+            else:
+                logger.warning("OpenAI API key not found, vector embeddings disabled")
+                self.embedding_service = None
+        except Exception as e:
+            logger.warning(f"Vector Embedding Service initialization failed: {str(e)}")
+            self.embedding_service = None
+        
         # Initialize AI Intelligence if available
         self.ai_coordinator = None
         self.use_ai_intelligence = False
@@ -53,6 +88,32 @@ class QueryService:
             except Exception as e:
                 logger.warning(f"AI Intelligence initialization failed, using standard processing: {str(e)}")
                 self.use_ai_intelligence = False
+        
+        # Initialize Multi-Database Coordinator if available
+        self.multi_db_coordinator = None
+        if MULTI_DB_AVAILABLE:
+            try:
+                from services.connection_service import ConnectionService
+                connection_service = ConnectionService(connection_repository)
+                self.multi_db_coordinator = MultiDatabaseCoordinator(
+                    connection_repository=connection_repository,
+                    connection_service=connection_service,
+                    schema_cache_service=self.schema_cache_service
+                )
+                logger.info("🔗 Multi-Database Coordinator initialized")
+            except Exception as e:
+                logger.warning(f"Multi-DB Coordinator initialization failed: {str(e)}")
+                self.multi_db_coordinator = None
+        
+        # Initialize Conversational AI if available
+        self.conversational_ai = None
+        if CONVERSATIONAL_AI_AVAILABLE:
+            try:
+                self.conversational_ai = ConversationalAIService(llm_service=llm_service)
+                logger.info("💬 Conversational AI initialized")
+            except Exception as e:
+                logger.warning(f"Conversational AI initialization failed: {str(e)}")
+                self.conversational_ai = None
     
     def _serialize_schema(self, schema):
         """Convert schema dataclass to JSON-serializable dict"""
@@ -203,12 +264,114 @@ class QueryService:
             "total_charts": len(dashboard_charts)
         }
     
+    async def get_multi_database_context(self, tenant_id: UUID) -> Dict[str, Any]:
+        """Get context for all databases connected to the tenant."""
+        if not self.multi_db_coordinator:
+            return None
+            
+        try:
+            multi_context = await self.multi_db_coordinator.get_unified_context(tenant_id)
+            
+            # Convert to dict format for AI consumption
+            return {
+                'tenant_id': str(multi_context.tenant_id),
+                'total_databases': multi_context.total_connections,
+                'active_databases': multi_context.active_connections,
+                'total_tables': multi_context.combined_table_count,
+                'total_rows': multi_context.combined_row_count,
+                'database_types': multi_context.database_types,
+                'databases': [
+                    {
+                        'connection_id': str(ctx.connection_id),
+                        'name': ctx.connection_name,
+                        'type': ctx.database_type.value,
+                        'database': ctx.database_name,
+                        'tables': ctx.table_count,
+                        'rows': ctx.total_rows,
+                        'sample_queries': ctx.sample_queries
+                    }
+                    for ctx in multi_context.database_contexts
+                ],
+                'cross_database_relationships': multi_context.cross_database_relationships
+            }
+        except Exception as e:
+            logger.error("Failed to get multi-database context", error=str(e))
+            return None
+    
     async def _process_query_async(self, query: Query):
         """Async processing of query - generate SQL and execute."""
         query.start_processing()
         await self.query_repository.update(query.id, status=query.status.value)
         
         try:
+            # First, check if this is a conversational query
+            if self.conversational_ai:
+                intent, confidence = await self.conversational_ai.determine_intent(query.question)
+                logger.info("💬 Query intent detected", 
+                          intent=intent.value, 
+                          confidence=confidence,
+                          question_preview=query.question[:50])
+                
+                # Handle non-SQL queries
+                if not self.conversational_ai.should_generate_sql(intent, confidence):
+                    # Get multi-database context for better responses
+                    context = {
+                        'user_name': 'there',  # Could get from user profile
+                        'databases': []
+                    }
+                    
+                    # Get actual database connections for this tenant
+                    try:
+                        connections = await self.connection_repository.get_active_connections(query.tenant_id)
+                        context['databases'] = [
+                            {
+                                'name': conn.name,  # Fixed: use 'name' not 'connection_name'
+                                'type': conn.database_type.value,
+                                'database_name': conn.database_name,
+                                'host': conn.host
+                            }
+                            for conn in connections
+                        ]
+                    except Exception as e:
+                        logger.warning(f"Failed to get database connections: {e}")
+                        pass
+                    
+                    # Generate conversational response
+                    response = await self.conversational_ai.generate_conversational_response(
+                        query.question,
+                        intent,
+                        context
+                    )
+                    
+                    # Save as completed query with conversational response
+                    conversational_result = {
+                        'conversational': True,
+                        'intent': intent.value,
+                        'response': response['response'],
+                        'suggestions': response.get('suggestions', [])
+                    }
+                    query.result = conversational_result
+                    query.status = QueryStatus.COMPLETED
+                    
+                    # Store the conversational response in result_preview as JSON
+                    await self.query_repository.update(
+                        query.id,
+                        status=query.status.value,
+                        result_preview=json.dumps(conversational_result),
+                        row_count=0,
+                        execution_time_ms=0
+                    )
+                    
+                    logger.info("✅ Conversational query handled successfully",
+                              query_id=query.id,
+                              intent=intent.value)
+                    return
+                
+                # It's a data query, continue with SQL generation
+                logger.info("📊 Processing as data query", confidence=confidence)
+            
+            # Continue with normal SQL processing
+        
             # Get database connection info
             connection = await self.connection_repository.get_by_id(query.connection_id)
             if not connection:
@@ -349,14 +512,69 @@ class QueryService:
                         "database": connection.database_name
                     }
             
+            # Get multi-database context if available
+            multi_db_context = None
+            if self.multi_db_coordinator:
+                try:
+                    multi_db_context = await self.get_multi_database_context(query.tenant_id)
+                    if multi_db_context:
+                        logger.info("📊 Multi-database context loaded",
+                                  total_dbs=multi_db_context['total_databases'],
+                                  active_dbs=multi_db_context['active_databases'],
+                                  total_tables=multi_db_context['total_tables'])
+                        
+                        # Add multi-db context to schema context
+                        schema_context['multi_database_context'] = multi_db_context
+                        schema_context['all_databases'] = multi_db_context['databases']
+                except Exception as e:
+                    logger.warning("Failed to get multi-database context", error=str(e))
+            
+            # Try vector similarity search first if embedding service is available
+            similar_query_sql = None
+            if self.embedding_service:
+                try:
+                    logger.info("🔍 Searching for similar queries using vector embeddings")
+                    from infrastructure.database.learning_db import learning_db
+                    async with learning_db.session_factory() as learning_session:
+                        similar_queries = await self.embedding_service.retrieve_similar_queries(
+                            db=learning_session,
+                            tenant_id=str(query.tenant_id),
+                            query_text=query.question,
+                            limit=3
+                        )
+                    
+                    if similar_queries:
+                        # Use the most similar query's SQL as a template
+                        best_match = similar_queries[0]
+                        if best_match['similarity'] > 0.85:  # High similarity threshold
+                            similar_query_sql = best_match['generated_sql']
+                            logger.info(f"✅ Found highly similar query (similarity: {best_match['similarity']:.2f})")
+                            logger.debug(f"Similar question: {best_match['query_text'][:100]}")
+                            
+                            # Store this as the generated SQL for now
+                            query.generated_sql = similar_query_sql
+                            query.ai_metadata = {
+                                'vector_match': True,
+                                'similarity': best_match['similarity'],
+                                'matched_query': best_match['query_text']
+                            }
+                except Exception as e:
+                    logger.warning(f"Vector similarity search failed: {str(e)}")
+            
             # Use AI Intelligence if available, otherwise fall back to standard LLM
             logger.debug(" === SQL GENERATION PHASE ===", 
                        use_ai_intelligence=self.use_ai_intelligence,
                        has_ai_coordinator=bool(self.ai_coordinator),
                        schema_tables_count=len(schema_context.get("tables", [])),
-                       schema_context_keys=list(schema_context.keys()) if schema_context else None)
+                       schema_context_keys=list(schema_context.keys()) if schema_context else None,
+                       has_multi_db_context=bool(multi_db_context),
+                       has_similar_query=bool(similar_query_sql))
             
-            if self.use_ai_intelligence and self.ai_coordinator:
+            # Skip SQL generation if we have a high-quality vector match
+            if similar_query_sql and query.ai_metadata.get('similarity', 0) > 0.9:
+                logger.info("Using vector-matched SQL with high confidence")
+                query.set_llm_usage(0, 0)  # No LLM tokens used
+            elif self.use_ai_intelligence and self.ai_coordinator:
                 try:
                     logger.debug(" → Using AI Intelligence for query processing", 
                                query_id=query.id,
@@ -367,6 +585,7 @@ class QueryService:
                         question=query.question,
                         connection_id=str(query.connection_id),
                         schema=schema_context,
+                        tenant_id=query.tenant_id,  # Pass tenant_id directly
                         context={
                             'tenant_id': str(query.tenant_id),
                             'user_id': str(query.user_id),
@@ -597,6 +816,30 @@ class QueryService:
                 row_count=result.row_count,
                 execution_time_ms=result.execution_time_ms
             )
+            
+            # Store query embeddings for future similarity search
+            if self.embedding_service and result.success:
+                try:
+                    # Create a new session for the learning database
+                    from infrastructure.database.learning_db import learning_db
+                    async with learning_db.session_factory() as learning_session:
+                        await self.embedding_service.store_query_embedding(
+                            db=learning_session,
+                            tenant_id=str(query.tenant_id),
+                            query_text=query.question,
+                            generated_sql=query.generated_sql,
+                            metadata={
+                                'user_id': str(query.user_id),
+                                'connection_id': str(query.connection_id),
+                                'row_count': result.row_count,
+                                'execution_time_ms': result.execution_time_ms,
+                                'success': True
+                            }
+                        )
+                        await learning_session.commit()
+                    logger.info("✅ Query embeddings stored for future similarity search")
+                except Exception as e:
+                    logger.warning(f"Failed to store query embeddings: {str(e)}")
             
             logger.info("Query executed successfully", 
                        query_id=query.id,

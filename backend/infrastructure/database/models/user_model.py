@@ -28,6 +28,7 @@ class UserModel(Base):
     collections = relationship("CollectionModel", back_populates="owner", cascade="all, delete-orphan")
     dashboards = relationship("DashboardModel", back_populates="owner", cascade="all, delete-orphan")
     cards = relationship("CardModel", back_populates="owner", cascade="all, delete-orphan")
+    activity_logs = relationship("ActivityLogModel", back_populates="user", cascade="all, delete-orphan")
     
     # Indexes for performance
     __table_args__ = (

@@ -12,6 +12,7 @@ from .collection_model import CollectionModel
 from .dashboard_model import DashboardModel
 from .card_model import CardModel
 from .dashboard_tile_model import DashboardTileModel
+from .activity_log_model import ActivityLogModel
 
 __all__ = [
     "TenantModel",
@@ -25,5 +26,6 @@ __all__ = [
     "CollectionModel",
     "DashboardModel",
     "CardModel",
-    "DashboardTileModel"
+    "DashboardTileModel",
+    "ActivityLogModel"
 ]

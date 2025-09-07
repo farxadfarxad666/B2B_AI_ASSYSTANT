@@ -74,6 +74,9 @@ class LLMService:
                    tables_count=len(schema_context.get('tables', [])) if isinstance(schema_context, dict) else 0,
                    sample_table=schema_context.get('tables', [{}])[0].get('full_name', 'N/A') if isinstance(schema_context, dict) and schema_context.get('tables') else 'N/A')
         
+        # Check for multi-database context
+        multi_db_context = schema_context.get('multi_database_context') if isinstance(schema_context, dict) else None
+        
         # Build schema context for prompt
         if cached_schema:
             logger.info("→ LLM: Using enhanced schema prompt from cached_schema")
@@ -86,8 +89,40 @@ class LLMService:
                 schema_context.get('tables', schema_context) if isinstance(schema_context, dict) else schema_context
             )
         
+        # Add multi-database context if available
+        if multi_db_context:
+            logger.info("🔗 Adding multi-database context",
+                       total_dbs=multi_db_context.get('total_databases'),
+                       active_dbs=multi_db_context.get('active_databases'),
+                       total_tables=multi_db_context.get('total_tables'))
+            
+            multi_db_info = [
+                "\n\n=== MULTI-DATABASE ENVIRONMENT ===",
+                f"You have access to {multi_db_context.get('total_databases')} connected databases.",
+                f"Total tables across all databases: {multi_db_context.get('total_tables')}",
+                f"Total rows across all databases: {multi_db_context.get('total_rows'):,}",
+                "\nConnected Databases:"
+            ]
+            
+            for db in multi_db_context.get('databases', []):
+                multi_db_info.append(f"  • {db['name']} ({db['type']}): {db['tables']} tables, {db['rows']:,} rows")
+                if db.get('sample_queries'):
+                    multi_db_info.append(f"    Sample queries: {', '.join(db['sample_queries'][:2])}")
+            
+            if multi_db_context.get('cross_database_relationships'):
+                multi_db_info.append("\nDetected Cross-Database Relationships:")
+                for rel in multi_db_context['cross_database_relationships'][:3]:
+                    multi_db_info.append(f"  • {rel['source_db']} ↔ {rel['target_db']}: {', '.join(rel['patterns'][:2])}")
+            
+            multi_db_info.append("\nNOTE: The current query is for the primary database shown in the schema above.")
+            multi_db_info.append("If the user asks about data from other databases, explain what's available.")
+            
+            # Append to schema prompt
+            schema_prompt = schema_prompt + "\n" + "\n".join(multi_db_info)
+        
         logger.info("→ LLM: Schema prompt built",
                    prompt_length=len(schema_prompt),
+                   has_multi_db=bool(multi_db_context),
                    prompt_preview=schema_prompt[:200] if schema_prompt else None)
         
         system_prompt = f"""

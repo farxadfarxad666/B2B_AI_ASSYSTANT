@@ -26,6 +26,15 @@ export interface QueryResponse {
     stage?: string;
     progress?: number;
     message?: string;
+    professional_message?: string;
+    substatus?: string;
+  };
+  conversational_response?: {
+    conversational: boolean;
+    intent?: string;
+    response: string;
+    suggestions?: string[];
+    confidence?: number;
   };
 }
 

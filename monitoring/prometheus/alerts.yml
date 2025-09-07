@@ -1,0 +1,116 @@
+groups:
+  - name: b2b_enterprise_alerts
+    interval: 30s
+    rules:
+      # Query Performance Alerts
+      - alert: SlowQueryDetected
+        expr: rate(slow_queries_total[5m]) > 0.1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Slow queries detected on {{ $labels.database_type }}"
+          description: "More than 10% of queries are slow (>1s) in the last 5 minutes"
+
+      - alert: QueryEfficiencyLow
+        expr: query_efficiency_score < 50
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Low query efficiency on {{ $labels.database_type }}"
+          description: "Query efficiency score is below 50%"
+
+      # AI/LLM Cost Alerts
+      - alert: HighLLMCost
+        expr: rate(llm_cost_usd_total[1h]) > 10
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High LLM costs detected"
+          description: "LLM costs exceeding $10/hour for {{ $labels.model }}"
+
+      - alert: ExcessiveTokenUsage
+        expr: rate(llm_tokens_used_total[5m]) > 10000
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Excessive token usage"
+          description: "Using more than 10,000 tokens per 5 minutes on {{ $labels.model }}"
+
+      # System Health Alerts
+      - alert: SystemHealthCritical
+        expr: system_health_score < 50
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "System health critical"
+          description: "Overall system health score below 50%"
+
+      - alert: HighErrorRate
+        expr: error_rate_percent > 5
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High error rate detected"
+          description: "Error rate exceeds 5%: {{ $value }}%"
+
+      - alert: DatabaseConnectionPoolExhausted
+        expr: (db_connection_pool_size{state="active"} / db_connection_pool_size{state="total"}) > 0.9
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Database connection pool nearly exhausted"
+          description: "{{ $labels.database }} connection pool is >90% utilized"
+
+      - alert: HighMemoryUsage
+        expr: system_memory_usage_percent > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory usage"
+          description: "Memory usage exceeds 85%: {{ $value }}%"
+
+      - alert: HighAPILatency
+        expr: api_response_time_percentile_ms{percentile="p95"} > 1000
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High API latency"
+          description: "95th percentile API latency exceeds 1000ms: {{ $value }}ms"
+
+      # Security Alerts
+      - alert: SQLInjectionAttempt
+        expr: rate(application_errors_total{error_type="injection_detected"}[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "SQL injection attempt detected"
+          description: "Potential SQL injection attempts in the last 5 minutes"
+
+      - alert: UnauthorizedAccessAttempt
+        expr: rate(authentication_attempts_total{status="failure"}[5m]) > 10
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Multiple failed authentication attempts"
+          description: "More than 10 failed auth attempts in 5 minutes"
+
+      # Cache Performance
+      - alert: LowCacheHitRate
+        expr: (rate(cache_hits_total[5m]) / (rate(cache_hits_total[5m]) + rate(cache_misses_total[5m]))) < 0.5
+        for: 10m
+        labels:
+          severity: info
+        annotations:
+          summary: "Low cache hit rate"
+          description: "Cache hit rate below 50% for {{ $labels.cache_type }}"

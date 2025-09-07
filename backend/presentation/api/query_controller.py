@@ -143,7 +143,31 @@ async def get_query_result(
                 detail=f"Query failed: {query_data.error_message}"
             )
         
-        # Get full result
+        # Check if this is a conversational response
+        import json
+        if query_data.result_preview:
+            try:
+                result_data = json.loads(query_data.result_preview)
+                if isinstance(result_data, dict) and result_data.get('conversational'):
+                    # Return conversational response
+                    return QueryResultResponse(
+                        id=query_id,
+                        question=query_data.question,
+                        generated_sql=None,
+                        status=query_data.status,
+                        data=[],  # No data for conversational responses
+                        columns=[],
+                        row_count=0,
+                        execution_time_ms=0,
+                        cached=False,
+                        created_at=query_data.created_at,
+                        completed_at=query_data.completed_at,
+                        conversational_response=result_data  # Include the conversational response
+                    )
+            except json.JSONDecodeError:
+                pass  # Not a conversational response, continue with normal processing
+        
+        # Get full result for SQL queries
         result = await query_service.get_query_result(query_id)
         
         # Check for AI Intelligence metadata

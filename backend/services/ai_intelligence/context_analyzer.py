@@ -5,10 +5,6 @@ import json
 import re
 from collections import defaultdict, Counter
 import networkx as nx
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
-from sklearn.cluster import KMeans
-import spacy
 import asyncio
 from enum import Enum
 import structlog

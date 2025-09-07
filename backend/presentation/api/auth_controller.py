@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 from jose import jwt
@@ -8,6 +8,8 @@ from infrastructure.repositories.user_repository import UserRepository
 from infrastructure.repositories.tenant_repository import TenantRepository
 from infrastructure.repositories.redis_token_repository import RedisTokenRepository
 from services.jwt_service import JWTService
+from services.activity_service import ActivityService
+from domain.entities.activity_log import ActivityType
 from application.use_cases.auth_use_cases import (
     RegisterUserUseCase,
     LoginUseCase,
@@ -62,16 +64,27 @@ async def get_current_user(
 
 @auth_router.post("/login", response_model=LoginResponse)
 async def login(
-    request: LoginRequest,
+    login_request: LoginRequest,
+    request: Request,
     db: AsyncSession = Depends(get_internal_db)
 ):
     """Authenticate user and return access and refresh tokens."""
     try:
         user_repo = UserRepository(db)
         jwt_service = JWTService(RedisTokenRepository())
+        activity_service = ActivityService(db)
         
         login_use_case = LoginUseCase(user_repo, jwt_service)
-        result = await login_use_case.execute(request.email, request.password)
+        result = await login_use_case.execute(login_request.email, login_request.password)
+        
+        # Log successful login activity
+        await activity_service.log_user_login(
+            user_id=result["user"]["id"],
+            tenant_id=result["user"]["tenant_id"],
+            email=result["user"]["email"],
+            ip_address=request.client.host if request.client else None,
+            user_agent=request.headers.get("user-agent")
+        )
         
         return LoginResponse(
             access_token=result["access_token"],
@@ -85,12 +98,27 @@ async def login(
         )
         
     except AIAnalystException as e:
+        # Log failed login attempt
+        activity_service = ActivityService(db)
+        await activity_service.log_activity(
+            activity_type=ActivityType.SYSTEM_ERROR,
+            title="Failed login attempt",
+            description=f"Failed login attempt for {login_request.email}",
+            tenant_id=None,
+            user_id=None,
+            metadata={
+                "email": login_request.email,
+                "error": str(e)
+            },
+            ip_address=request.client.host if request.client else None,
+            user_agent=request.headers.get("user-agent")
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=str(e)
         )
     except Exception as e:
-        logger.error("Login failed", email=request.email, error=str(e))
+        logger.error("Login failed", email=login_request.email, error=str(e))
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Login failed"
@@ -99,21 +127,32 @@ async def login(
 
 @auth_router.post("/register", response_model=UserResponse)
 async def register(
-    request: RegisterRequest,
+    register_request: RegisterRequest,
+    request: Request,
     db: AsyncSession = Depends(get_internal_db)
 ):
     """Register a new user."""
     try:
         user_repo = UserRepository(db)
         tenant_repo = TenantRepository(db)
+        activity_service = ActivityService(db)
         
         register_use_case = RegisterUserUseCase(user_repo, tenant_repo)
         user = await register_use_case.execute(
-            tenant_id=request.tenant_id,
-            email=request.email,
-            password=request.password,
-            full_name=request.full_name,
-            role=UserRole(request.role) if request.role else UserRole.VIEWER
+            tenant_id=register_request.tenant_id,
+            email=register_request.email,
+            password=register_request.password,
+            full_name=register_request.full_name,
+            role=UserRole(register_request.role) if register_request.role else UserRole.VIEWER
+        )
+        
+        # Log user registration activity
+        await activity_service.log_user_registration(
+            user_id=user.id,
+            tenant_id=user.tenant_id,
+            email=user.email,
+            role=user.role.value,
+            ip_address=request.client.host if request.client else None
         )
         
         return UserResponse(
@@ -131,7 +170,7 @@ async def register(
             detail=str(e)
         )
     except Exception as e:
-        logger.error("Registration failed", email=request.email, error=str(e))
+        logger.error("Registration failed", email=register_request.email, error=str(e))
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Registration failed"
@@ -263,22 +302,32 @@ async def refresh_token(
 
 @auth_router.post("/logout")
 async def logout(
-    request: LogoutRequest,
+    logout_request: LogoutRequest,
+    request: Request,
     jwt_service: JWTService = Depends(get_jwt_service),
-    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
+    db: AsyncSession = Depends(get_internal_db)
 ):
     """Logout user by revoking tokens."""
     try:
+        user_id = None
+        tenant_id = None
+        user_email = None
+        
         # If access token is provided in header, blacklist it too
         if credentials and credentials.credentials:
             try:
-                # Decode to get JTI
+                # Decode to get JTI and user info
                 payload_dict = jwt.decode(
                     credentials.credentials, 
                     jwt_service.secret_key, 
                     algorithms=[jwt_service.algorithm]
                 )
                 access_jti = payload_dict.get("jti")
+                user_id = payload_dict.get("sub")
+                tenant_id = payload_dict.get("tenant_id")
+                user_email = payload_dict.get("email")
+                
                 if access_jti:
                     # Blacklist the access token
                     exp = payload_dict.get("exp", int(datetime.now().timestamp()) + 3600)
@@ -292,7 +341,21 @@ async def logout(
         
         # Revoke refresh token
         logout_use_case = LogoutUseCase(jwt_service)
-        success = await logout_use_case.execute(request.refresh_token)
+        success = await logout_use_case.execute(logout_request.refresh_token)
+        
+        # Log logout activity if we have user info
+        if user_id and success:
+            activity_service = ActivityService(db)
+            await activity_service.log_activity(
+                activity_type=ActivityType.USER_LOGOUT,
+                title="User logged out",
+                description=f"{user_email if user_email else 'User'} logged out",
+                tenant_id=UUID(tenant_id) if tenant_id else None,
+                user_id=UUID(user_id) if user_id else None,
+                metadata={"email": user_email} if user_email else {},
+                ip_address=request.client.host if request.client else None,
+                user_agent=request.headers.get("user-agent")
+            )
         
         return {"message": "Logout successful" if success else "Logout completed"}
         

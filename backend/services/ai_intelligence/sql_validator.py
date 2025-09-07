@@ -568,8 +568,12 @@ class SQLValidator:
         
         # Check if ORDER BY is used without LIMIT (can cause performance issues)
         if 'ORDER BY' in sql.upper() and 'LIMIT' not in sql.upper():
-            # Add a reasonable LIMIT
-            sql = sql + ' LIMIT 1000'
+            # Remove trailing semicolon if present before adding LIMIT
+            sql_trimmed = sql.rstrip()
+            if sql_trimmed.endswith(';'):
+                sql = sql_trimmed[:-1].rstrip() + ' LIMIT 1000'
+            else:
+                sql = sql_trimmed + ' LIMIT 1000'
             fixes.append("Added LIMIT 1000 to ORDER BY clause for performance")
         
         return sql, fixes
@@ -580,8 +584,12 @@ class SQLValidator:
         
         # Check if no LIMIT is specified (can cause performance issues)
         if 'LIMIT' not in sql.upper() and 'SELECT' in sql.upper():
-            # Add a reasonable LIMIT
-            sql = sql + ' LIMIT 1000'
+            # Remove trailing semicolon if present before adding LIMIT
+            sql_trimmed = sql.rstrip()
+            if sql_trimmed.endswith(';'):
+                sql = sql_trimmed[:-1].rstrip() + ' LIMIT 1000'
+            else:
+                sql = sql_trimmed + ' LIMIT 1000'
             fixes.append("Added LIMIT 1000 for performance")
         
         return sql, fixes

@@ -27,6 +27,8 @@ interface Message {
   queryResult?: unknown;
   showDataPreview?: boolean;
   cachedData?: unknown[];
+  suggestions?: string[];
+  isConversational?: boolean;
 }
 
 const AIAssistant: React.FC = () => {
@@ -223,6 +225,27 @@ const AIAssistant: React.FC = () => {
           
           // If query completed, use the data from status response (no separate API call needed)
           if (status.status === 'completed') {
+            // Check if this is a conversational response first
+            if (status.conversational_response && status.conversational_response.conversational) {
+              console.log('Received conversational response:', status.conversational_response);
+              
+              // Update message with conversational response
+              setMessages(prev => prev.map(msg => 
+                msg.queryId === queryId 
+                  ? { 
+                      ...msg, 
+                      status: status.status,
+                      queryResponse: status,
+                      content: status.conversational_response.response,
+                      showDataPreview: false, // No data preview for conversational responses
+                      suggestions: status.conversational_response.suggestions,
+                      isConversational: true
+                    }
+                  : msg
+              ));
+              return; // Exit early for conversational responses
+            }
+            
             // The status response already contains all the data we need
             const queryData = status.data || status.result || [];
             
@@ -308,7 +331,12 @@ const AIAssistant: React.FC = () => {
   };
 
   const formatQueryResponse = (queryResponse: QueryResponse): string => {
-    const { status, row_count, error_message, question, processing_details } = queryResponse;
+    const { status, row_count, error_message, question, processing_details, conversational_response } = queryResponse;
+    
+    // Check if this is a conversational response
+    if (conversational_response && conversational_response.conversational) {
+      return conversational_response.response || 'I understand your question. How can I help you with your data?';
+    }
     
     // Handle learning status with professional message
     if (status === 'learning' && processing_details) {
@@ -439,8 +467,26 @@ const AIAssistant: React.FC = () => {
                   </div>
                 )}
 
-                {/* Business Dashboard Button - Only show if no ChatDataPreview */}
-                {message.type === 'assistant' && message.queryId && !message.showDataPreview && (
+                {/* Clickable suggestions for conversational responses */}
+                {message.type === 'assistant' && message.suggestions && message.suggestions.length > 0 && (
+                  <div className="mt-4">
+                    <p className="text-sm text-gray-600 mb-2">💡 You might also want to know:</p>
+                    <div className="flex flex-wrap gap-2">
+                      {message.suggestions.map((suggestion, idx) => (
+                        <button
+                          key={idx}
+                          onClick={() => setInputValue(suggestion)}
+                          className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-sm transition-colors duration-200 border border-indigo-200"
+                        >
+                          {suggestion}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Business Dashboard Button - Only show if no ChatDataPreview and not conversational */}
+                {message.type === 'assistant' && message.queryId && !message.showDataPreview && !message.isConversational && (
                   <div className="mt-4 space-y-3">
                     {message.status === 'learning' && (
                       <div className="flex items-center space-x-3 p-3 bg-gradient-to-r from-indigo-50 to-purple-50 rounded-lg border border-indigo-200">
@@ -577,7 +623,7 @@ const AIAssistant: React.FC = () => {
                     // Send on Enter (without Shift)
                     if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault();
-                      handleSendMessage();
+                      handleSubmit(e as any);
                     }
                   }}
                   placeholder="Ask me anything about your data..."

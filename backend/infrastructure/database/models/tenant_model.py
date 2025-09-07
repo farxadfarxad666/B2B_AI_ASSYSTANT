@@ -1,5 +1,6 @@
 from sqlalchemy import Column, String, DateTime, Boolean, Text
 from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import relationship
 from infrastructure.database.base import Base
 from datetime import datetime
 import uuid
@@ -19,3 +20,6 @@ class TenantModel(Base):
     created_by = Column(UUID(as_uuid=True), nullable=True)
     created_at = Column(DateTime, default=datetime.now)
     updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+    
+    # Relationships
+    activity_logs = relationship("ActivityLogModel", back_populates="tenant", cascade="all, delete-orphan")
