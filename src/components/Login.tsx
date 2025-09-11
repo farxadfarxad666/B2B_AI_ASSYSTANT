@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { useLanguage } from '../contexts/LanguageContext';
 import { EyeIcon, EyeSlashIcon, EnvelopeIcon, LockClosedIcon, CircleStackIcon } from '@heroicons/react/24/outline';
 import { ChartBarIcon, SparklesIcon } from '@heroicons/react/24/solid';
 
@@ -11,6 +12,7 @@ const Login: React.FC = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
+  const { t } = useLanguage();
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -22,7 +24,7 @@ const Login: React.FC = () => {
       await login(email, password);
       navigate('/dashboard');
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Login failed. Please check your credentials.');
+      setError(err.response?.data?.detail || t('login.errorInvalidCredentials'));
     } finally {
       setLoading(false);
     }
@@ -46,7 +48,7 @@ const Login: React.FC = () => {
               <ChartBarIcon className="w-8 h-8 text-white" />
             </div>
             <h1 className="text-3xl font-bold text-white mb-2">DataAnalyst AI</h1>
-            <p className="text-gray-300">Welcome back to your intelligent data companion</p>
+            <p className="text-gray-300">{t('login.subtitle')}</p>
           </div>
 
           {/* Error Message */}
@@ -60,7 +62,7 @@ const Login: React.FC = () => {
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* Email Input */}
             <div>
-              <label className="block text-sm font-medium text-gray-200 mb-2">Email Address</label>
+              <label className="block text-sm font-medium text-gray-200 mb-2">{t('login.emailLabel')}</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                   <EnvelopeIcon className="h-5 w-5 text-gray-400" />
@@ -70,7 +72,7 @@ const Login: React.FC = () => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full pl-12 pr-4 py-3 bg-white/10 border border-white/20 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all duration-200"
-                  placeholder="Enter your email"
+                  placeholder={t('login.emailPlaceholder')}
                   required
                 />
               </div>
@@ -78,7 +80,7 @@ const Login: React.FC = () => {
 
             {/* Password Input */}
             <div>
-              <label className="block text-sm font-medium text-gray-200 mb-2">Password</label>
+              <label className="block text-sm font-medium text-gray-200 mb-2">{t('login.passwordLabel')}</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                   <LockClosedIcon className="h-5 w-5 text-gray-400" />
@@ -88,7 +90,7 @@ const Login: React.FC = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full pl-12 pr-12 py-3 bg-white/10 border border-white/20 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all duration-200"
-                  placeholder="Enter your password"
+                  placeholder={t('login.passwordPlaceholder')}
                   required
                 />
                 <button
@@ -114,10 +116,10 @@ const Login: React.FC = () => {
               {loading ? (
                 <div className="flex items-center justify-center">
                   <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin mr-2"></div>
-                  Signing in...
+                  {t('common.loading')}
                 </div>
               ) : (
-                'Sign In'
+                t('login.signInButton')
               )}
             </button>
           </form>
@@ -125,12 +127,12 @@ const Login: React.FC = () => {
           {/* Register Link */}
           <div className="mt-6 text-center">
             <p className="text-gray-300">
-              Don't have an account?{' '}
+              {t('login.noAccount')}{' '}
               <Link
                 to="/register"
                 className="text-indigo-400 hover:text-indigo-300 font-medium transition-colors duration-200"
               >
-                Sign up
+                {t('login.signUpLink')}
               </Link>
             </p>
           </div>

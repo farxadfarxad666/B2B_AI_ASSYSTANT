@@ -6,6 +6,14 @@ from infrastructure.repositories.connection_repository import ConnectionReposito
 from infrastructure.external_services.llm_service import LLMService
 from services.webhook_service import webhook_service
 from services.visualization_service import visualization_service, ChartConfig, ChartType
+# Import Advanced Visualization Engine for intelligent chart creation
+try:
+    from services.advanced_visualization_engine import visualization_engine, VisualizationType
+    ADVANCED_VISUALIZATION_AVAILABLE = True
+except ImportError:
+    ADVANCED_VISUALIZATION_AVAILABLE = False
+    logger.warning("Advanced Visualization Engine not available, falling back to basic")
+
 from services.mcp_bridge_service import mcp_bridge
 from services.schema_cache_service import SchemaCacheService
 from services.embedding_service import EmbeddingService
@@ -21,6 +29,15 @@ import asyncio
 import structlog
 from dataclasses import asdict
 from datetime import datetime
+from shared.constants.database_types import DatabaseType
+
+# Import Intelligent Database Router
+try:
+    from services.intelligent_database_router import IntelligentDatabaseRouter, RoutingStrategy
+    INTELLIGENT_ROUTING_AVAILABLE = True
+except ImportError:
+    INTELLIGENT_ROUTING_AVAILABLE = False
+    logger.warning("Intelligent Database Router not available")
 
 # Import AI Intelligence if available
 try:
@@ -44,11 +61,20 @@ except ImportError:
 
 # Import Conversational AI
 try:
-    from services.conversational_ai_service import ConversationalAIService, QueryIntent
+    # Try enhanced version first
+    from services.enhanced_conversational_ai import EnhancedConversationalAI
+    from services.ai_intelligence.llm_intent_classifier import QueryIntent
+    ENHANCED_CONVERSATIONAL_AI = True
     CONVERSATIONAL_AI_AVAILABLE = True
 except ImportError:
-    CONVERSATIONAL_AI_AVAILABLE = False
-    pass
+    ENHANCED_CONVERSATIONAL_AI = False
+    # Fall back to regular version
+    try:
+        from services.conversational_ai_service import ConversationalAIService, QueryIntent
+        CONVERSATIONAL_AI_AVAILABLE = True
+    except ImportError:
+        CONVERSATIONAL_AI_AVAILABLE = False
+        pass
 
 logger = structlog.get_logger()
 
@@ -89,6 +115,18 @@ class QueryService:
                 logger.warning(f"AI Intelligence initialization failed, using standard processing: {str(e)}")
                 self.use_ai_intelligence = False
         
+        # Initialize Intelligent Database Router
+        self.intelligent_router = None
+        if INTELLIGENT_ROUTING_AVAILABLE:
+            try:
+                self.intelligent_router = IntelligentDatabaseRouter(
+                    schema_cache_service=self.schema_cache_service
+                )
+                logger.info("🧭 Intelligent Database Router initialized")
+            except Exception as e:
+                logger.warning(f"Intelligent Router initialization failed: {str(e)}")
+                self.intelligent_router = None
+        
         # Initialize Multi-Database Coordinator if available
         self.multi_db_coordinator = None
         if MULTI_DB_AVAILABLE:
@@ -109,8 +147,14 @@ class QueryService:
         self.conversational_ai = None
         if CONVERSATIONAL_AI_AVAILABLE:
             try:
-                self.conversational_ai = ConversationalAIService(llm_service=llm_service)
-                logger.info("💬 Conversational AI initialized")
+                if ENHANCED_CONVERSATIONAL_AI:
+                    # Use enhanced AI-powered version
+                    self.conversational_ai = EnhancedConversationalAI(llm_service=llm_service)
+                    logger.info("🤖 Enhanced Conversational AI initialized (LLM-powered intent detection)")
+                else:
+                    # Use regular version
+                    self.conversational_ai = ConversationalAIService(llm_service=llm_service)
+                    logger.info("💬 Conversational AI initialized (rule-based)")
             except Exception as e:
                 logger.warning(f"Conversational AI initialization failed: {str(e)}")
                 self.conversational_ai = None
@@ -131,17 +175,77 @@ class QueryService:
         self, 
         tenant_id: UUID,
         user_id: UUID, 
-        connection_id: UUID,
-        question: str
+        connection_id: Optional[UUID],  # Made optional for intelligent routing
+        question: str,
+        auto_visualize: bool = False,  # Auto-generate intelligent visualizations
+        session_id: Optional[str] = None  # For conversation context
     ) -> UUID:
-        """Process a natural language question into SQL and execute it."""
+        """Process a natural language question into SQL and execute it.
+        
+        If connection_id is not provided, uses intelligent routing to determine
+        the best database(s) to query based on the question content.
+        """
+        
+        # If no connection_id provided and intelligent routing is available, determine it
+        selected_connection_id = connection_id
+        routing_metadata = None
+        
+        if not connection_id and self.intelligent_router and self.multi_db_coordinator:
+            try:
+                # Get multi-database context
+                multi_context = await self.multi_db_coordinator.get_unified_context(tenant_id)
+                
+                if multi_context and multi_context.database_contexts:
+                    # Use intelligent routing to determine target database(s)
+                    routing_decision = await self.intelligent_router.determine_target_databases(
+                        question=question,
+                        multi_db_context=multi_context
+                    )
+                    
+                    if routing_decision.selected_databases:
+                        # For now, use the primary database (later we'll handle multi-db)
+                        selected_connection_id = routing_decision.selected_databases[0].connection_id
+                        routing_metadata = {
+                            'strategy': routing_decision.strategy.value,
+                            'confidence': routing_decision.confidence,
+                            'reasoning': routing_decision.reasoning,
+                            'selected_databases': [
+                                {
+                                    'name': db.database_name,
+                                    'confidence': db.confidence,
+                                    'reasoning': db.reasoning
+                                }
+                                for db in routing_decision.selected_databases
+                            ],
+                            'requires_federation': routing_decision.requires_federation
+                        }
+                        
+                        logger.info("🎯 Intelligent routing selected database",
+                                  database=routing_decision.selected_databases[0].database_name,
+                                  confidence=routing_decision.confidence,
+                                  strategy=routing_decision.strategy.value)
+            except Exception as e:
+                logger.warning(f"Intelligent routing failed, will use fallback: {str(e)}")
+        
+        # If still no connection_id, fall back to first available
+        if not selected_connection_id:
+            connections = await self.connection_repository.get_active_connections(tenant_id)
+            if not connections:
+                raise QueryExecutionError("No database connections available")
+            selected_connection_id = connections[0].id
+            logger.info("Using fallback database selection", 
+                       database=connections[0].name)
         
         query = Query(
             tenant_id=tenant_id,
             user_id=user_id,
-            connection_id=connection_id,
+            connection_id=selected_connection_id,
             question=question
         )
+        
+        # Store routing metadata if available
+        if routing_metadata:
+            query.routing_metadata = routing_metadata
         
         # Save initial query and get the database ID
         created_query = await self.query_repository.create(
@@ -306,11 +410,21 @@ class QueryService:
         try:
             # First, check if this is a conversational query
             if self.conversational_ai:
-                intent, confidence = await self.conversational_ai.determine_intent(query.question)
+                # Pass connection_id for enhanced context (if using enhanced version)
+                if ENHANCED_CONVERSATIONAL_AI:
+                    intent, confidence = await self.conversational_ai.determine_intent(
+                        query.question,
+                        connection_id=str(query.connection_id) if query.connection_id else None,
+                        schema=None  # Schema will be loaded later if needed
+                    )
+                else:
+                    intent, confidence = await self.conversational_ai.determine_intent(query.question)
+                    
                 logger.info("💬 Query intent detected", 
                           intent=intent.value, 
                           confidence=confidence,
-                          question_preview=query.question[:50])
+                          question_preview=query.question[:50],
+                          using_llm=ENHANCED_CONVERSATIONAL_AI)
                 
                 # Handle non-SQL queries
                 if not self.conversational_ai.should_generate_sql(intent, confidence):
@@ -673,14 +787,28 @@ class QueryService:
                 db_service = CustomerDatabaseService()
                 
                 # Create proper DatabaseConnection object
-                db_connection = DatabaseConnection(
-                    database_type=connection.database_type,
-                    host=connection.host,
-                    port=connection.port,
-                    database=connection.database_name,
-                    username=connection.username,
-                    password=connection.password
-                )
+                # Handle Supabase connections specially
+                if connection.database_type == DatabaseType.SUPABASE or connection.database_type.lower() == 'supabase':
+                    actual_password = getattr(connection, 'supabase_key', None) or connection.password
+                    db_connection = DatabaseConnection(
+                        database_type=DatabaseType.SUPABASE,
+                        host=connection.host,
+                        port=connection.port,
+                        database=connection.database_name,
+                        username=connection.username,
+                        password=actual_password,
+                        supabase_url=getattr(connection, 'supabase_url', None),
+                        supabase_key=actual_password
+                    )
+                else:
+                    db_connection = DatabaseConnection(
+                        database_type=connection.database_type,
+                        host=connection.host,
+                        port=connection.port,
+                        database=connection.database_name,
+                        username=connection.username,
+                        password=connection.password
+                    )
                 
                 # Execute the query directly
                 db_result = await db_service.execute_query(db_connection, query.generated_sql, limit=1000)
@@ -886,8 +1014,8 @@ class QueryService:
             logger.warning("Failed to send query completion webhook", 
                           query_id=query.id, tenant_id=query.tenant_id, error=str(e))
     
-    async def get_query_result(self, query_id: UUID) -> QueryResult:
-        """Get query execution result."""
+    async def get_query_result(self, query_id: UUID, auto_visualize: bool = False) -> QueryResult:
+        """Get query execution result with optional intelligent visualization."""
         query_data = await self.query_repository.get_by_id(query_id)
         if not query_data:
             raise QueryExecutionError("Query not found")
@@ -895,14 +1023,51 @@ class QueryService:
         if query_data.status != QueryStatus.COMPLETED.value:
             raise QueryExecutionError("Query not completed yet")
         
+        result_data = json.loads(query_data.result_preview or "[]")
+        
+        # Generate intelligent visualizations if requested and data is available
+        visualizations = None
+        if auto_visualize and result_data and ADVANCED_VISUALIZATION_AVAILABLE:
+            try:
+                df = pd.DataFrame(result_data)
+                if not df.empty:
+                    # Use advanced visualization engine for intelligent chart creation
+                    viz_result = await visualization_engine.create_auto_visualization(df)
+                    visualizations = [{
+                        "primary": viz_result.primary_chart,
+                        "alternatives": viz_result.alternative_charts,
+                        "insights": viz_result.data_insights,
+                        "interactive_features": viz_result.interactive_features,
+                        "confidence": viz_result.confidence_score
+                    }]
+                    logger.info("🎨 Generated intelligent visualizations", 
+                              primary_type=viz_result.primary_chart.get("type"),
+                              alternatives_count=len(viz_result.alternative_charts))
+            except Exception as e:
+                logger.warning(f"Failed to generate advanced visualizations, falling back: {e}")
+                # Fall back to basic visualization if advanced fails
+                if result_data:
+                    try:
+                        df = pd.DataFrame(result_data)
+                        chart_type = await visualization_service.suggest_chart_type(df)
+                        visualizations = [{
+                            "primary": {"type": chart_type.value, "data": result_data},
+                            "alternatives": [],
+                            "insights": [],
+                            "interactive_features": []
+                        }]
+                    except Exception as e2:
+                        logger.error(f"Basic visualization also failed: {e2}")
+        
         return QueryResult(
-            data=json.loads(query_data.result_preview or "[]"),
+            data=result_data,
             columns=["column1"],  # Would parse from result
             row_count=query_data.row_count or 0,
             execution_time_ms=query_data.execution_time_ms or 0,
             query_id=str(query_data.id),
             cached=query_data.cached,
-            created_at=query_data.created_at
+            created_at=query_data.created_at,
+            visualizations=visualizations  # Include visualization data
         )
     
     async def get_user_queries(self, user_id: UUID, tenant_id: UUID, limit: int = 50) -> List[QueryModel]:

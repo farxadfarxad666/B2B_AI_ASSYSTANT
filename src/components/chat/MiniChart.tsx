@@ -1,5 +1,7 @@
 import React from 'react';
 import { ChartBarIcon, UserGroupIcon, BuildingOffice2Icon, CurrencyDollarIcon, ChartPieIcon } from '@heroicons/react/24/outline';
+import { useTheme } from '@/contexts/ThemeContext';
+import { cn } from '@/lib/utils';
 
 interface MiniChartData {
   label: string;
@@ -16,6 +18,7 @@ interface MiniChartProps {
 }
 
 const MiniChart: React.FC<MiniChartProps> = ({ type, data, title }) => {
+  const { theme: resolvedTheme } = useTheme();
   
   // Calculate total for pie charts
   const total = type === 'pie' || type === 'donut' 
@@ -36,14 +39,23 @@ const MiniChart: React.FC<MiniChartProps> = ({ type, data, title }) => {
             return (
               <div key={index} className="space-y-1">
                 <div className="flex justify-between items-center text-sm">
-                  <span className="font-medium text-gray-700 truncate max-w-[150px]" title={item.label}>
+                  <span className={cn(
+                    "font-medium truncate max-w-[150px]",
+                    resolvedTheme === 'cosmic' ? "text-cyan-200" : resolvedTheme === 'dark' ? "text-gray-300" : "text-gray-700"
+                  )} title={item.label}>
                     {item.label}
                   </span>
-                  <span className="font-semibold text-gray-900 ml-2">
+                  <span className={cn(
+                    "font-semibold ml-2",
+                    resolvedTheme === 'cosmic' ? "text-cyan-100" : resolvedTheme === 'dark' ? "text-white" : "text-gray-900"
+                  )}>
                     {typeof item.value === 'number' ? item.value.toLocaleString() : item.value}
                   </span>
                 </div>
-                <div className="w-full bg-gray-200 rounded-full h-3">
+                <div className={cn(
+                  "w-full rounded-full h-3",
+                  resolvedTheme === 'cosmic' ? "bg-gray-700" : resolvedTheme === 'dark' ? "bg-gray-600" : "bg-gray-200"
+                )}>
                   <div 
                     className={`h-3 rounded-full transition-all duration-500 ${item.color}`}
                     style={{ width: `${Math.min(percentage, 100)}%` }}
@@ -201,13 +213,29 @@ const MiniChart: React.FC<MiniChartProps> = ({ type, data, title }) => {
       return (
         <div className="grid grid-cols-2 gap-3">
           {data.slice(0, 4).map((item, index) => (
-            <div key={index} className="bg-gray-50 rounded-lg p-3 border border-gray-200">
-              <div className="text-xs text-gray-600 mb-1">{item.label}</div>
-              <div className="text-lg font-bold text-gray-900">
+            <div key={index} className={cn(
+              "rounded-lg p-3 border",
+              resolvedTheme === 'cosmic' 
+                ? "bg-gray-800/50 border-cyan-500/20" 
+                : resolvedTheme === 'dark' 
+                ? "bg-gray-700 border-gray-600" 
+                : "bg-gray-50 border-gray-200"
+            )}>
+              <div className={cn(
+                "text-xs mb-1",
+                resolvedTheme === 'cosmic' ? "text-cyan-200/70" : resolvedTheme === 'dark' ? "text-gray-400" : "text-gray-600"
+              )}>{item.label}</div>
+              <div className={cn(
+                "text-lg font-bold",
+                resolvedTheme === 'cosmic' ? "cosmic-text" : resolvedTheme === 'dark' ? "text-white" : "text-gray-900"
+              )}>
                 {typeof item.value === 'number' ? item.value.toLocaleString() : item.value}
               </div>
               {item.subtitle && (
-                <div className="text-xs text-gray-500 mt-1">{item.subtitle}</div>
+                <div className={cn(
+                  "text-xs mt-1",
+                  resolvedTheme === 'cosmic' ? "text-cyan-200/60" : resolvedTheme === 'dark' ? "text-gray-500" : "text-gray-500"
+                )}>{item.subtitle}</div>
               )}
             </div>
           ))}

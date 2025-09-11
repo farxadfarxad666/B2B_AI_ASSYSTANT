@@ -5,6 +5,12 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from typing import Callable
 import time
 import structlog
+import sys
+import os
+
+# Add temporary path for prometheus_client if it exists
+if os.path.exists('/tmp/prometheus_extracted'):
+    sys.path.insert(0, '/tmp/prometheus_extracted')
 
 # Try to import prometheus and psutil, but make them optional
 try:
@@ -34,76 +40,126 @@ except ImportError:
 
 logger = structlog.get_logger()
 
-# HTTP metrics
-http_requests_total = Counter(
-    'http_requests_total',
-    'Total HTTP requests',
-    ['method', 'endpoint', 'status']
-)
+# Initialize metrics with duplicate protection
+try:
+    # HTTP metrics
+    http_requests_total = Counter(
+        'http_requests_total',
+        'Total HTTP requests',
+        ['method', 'endpoint', 'status']
+    )
+except ValueError:
+    from prometheus_client import REGISTRY
+    http_requests_total = REGISTRY._names_to_collectors['http_requests_total']
 
-http_request_duration_seconds = Histogram(
-    'http_request_duration_seconds',
-    'HTTP request duration in seconds',
-    ['method', 'endpoint']
-)
+try:
+    http_request_duration_seconds = Histogram(
+        'http_request_duration_seconds',
+        'HTTP request duration in seconds',
+        ['method', 'endpoint']
+    )
+except ValueError:
+    http_request_duration_seconds = REGISTRY._names_to_collectors['http_request_duration_seconds']
 
-http_requests_in_progress = Gauge(
-    'http_requests_in_progress',
-    'Number of HTTP requests in progress'
-)
+try:
+    http_requests_in_progress = Gauge(
+        'http_requests_in_progress',
+        'Number of HTTP requests in progress'
+    )
+except ValueError:
+    http_requests_in_progress = REGISTRY._names_to_collectors['http_requests_in_progress']
 
 # Business metrics
-database_queries_total = Counter(
-    'database_queries_total',
-    'Total database queries executed',
-    ['operation', 'table', 'status']
-)
+try:
+    database_queries_total = Counter(
+        'database_queries_total',
+        'Total database queries executed',
+        ['operation', 'table', 'status']
+    )
+except ValueError:
+    database_queries_total = REGISTRY._names_to_collectors['database_queries_total']
 
-database_query_duration_seconds = Histogram(
-    'database_query_duration_seconds',
-    'Database query duration in seconds',
-    ['operation', 'table']
-)
+try:
+    database_query_duration_seconds = Histogram(
+        'database_query_duration_seconds',
+        'Database query duration in seconds',
+        ['operation', 'table']
+    )
+except ValueError:
+    database_query_duration_seconds = REGISTRY._names_to_collectors['database_query_duration_seconds']
 
-ai_requests_total = Counter(
-    'ai_requests_total',
-    'Total AI service requests',
-    ['service', 'model', 'status']
-)
+try:
+    ai_requests_total = Counter(
+        'ai_requests_total',
+        'Total AI service requests',
+        ['service', 'model', 'status']
+    )
+except ValueError:
+    ai_requests_total = REGISTRY._names_to_collectors['ai_requests_total']
 
-ai_request_duration_seconds = Histogram(
-    'ai_request_duration_seconds',
-    'AI request duration in seconds',
-    ['service', 'model']
-)
+try:
+    ai_request_duration_seconds = Histogram(
+        'ai_request_duration_seconds',
+        'AI request duration in seconds',
+        ['service', 'model']
+    )
+except ValueError:
+    ai_request_duration_seconds = REGISTRY._names_to_collectors['ai_request_duration_seconds']
 
-active_connections = Gauge(
-    'active_database_connections',
-    'Number of active database connections',
-    ['database']
-)
+try:
+    active_connections = Gauge(
+        'active_database_connections',
+        'Number of active database connections',
+        ['database']
+    )
+except ValueError:
+    active_connections = REGISTRY._names_to_collectors['active_database_connections']
 
-authentication_attempts = Counter(
-    'authentication_attempts_total',
-    'Total authentication attempts',
-    ['type', 'status']
-)
+try:
+    authentication_attempts = Counter(
+        'authentication_attempts_total',
+        'Total authentication attempts',
+        ['type', 'status']
+    )
+except ValueError:
+    authentication_attempts = REGISTRY._names_to_collectors['authentication_attempts_total']
 
 # System metrics
-system_cpu_usage = Gauge('system_cpu_usage_percent', 'System CPU usage percentage')
-system_memory_usage = Gauge('system_memory_usage_percent', 'System memory usage percentage')
-system_disk_usage = Gauge('system_disk_usage_percent', 'System disk usage percentage')
+try:
+    system_cpu_usage = Gauge('system_cpu_usage_percent', 'System CPU usage percentage')
+except ValueError:
+    system_cpu_usage = REGISTRY._names_to_collectors['system_cpu_usage_percent']
+
+try:
+    system_memory_usage = Gauge('system_memory_usage_percent', 'System memory usage percentage')
+except ValueError:
+    system_memory_usage = REGISTRY._names_to_collectors['system_memory_usage_percent']
+
+try:
+    system_disk_usage = Gauge('system_disk_usage_percent', 'System disk usage percentage')
+except ValueError:
+    system_disk_usage = REGISTRY._names_to_collectors['system_disk_usage_percent']
 
 # Error metrics
-application_errors_total = Counter(
-    'application_errors_total',
-    'Total application errors',
-    ['error_type', 'endpoint']
-)
+try:
+    application_errors_total = Counter(
+        'application_errors_total',
+        'Total application errors',
+        ['error_type', 'endpoint']
+    )
+except ValueError:
+    application_errors_total = REGISTRY._names_to_collectors['application_errors_total']
 
 # Cache metrics
-cache_hits = Counter('cache_hits_total', 'Total cache hits', ['cache_type'])
-cache_misses = Counter('cache_misses_total', 'Total cache misses', ['cache_type'])
+try:
+    cache_hits = Counter('cache_hits_total', 'Total cache hits', ['cache_type'])
+except ValueError:
+    cache_hits = REGISTRY._names_to_collectors['cache_hits_total']
+
+try:
+    cache_misses = Counter('cache_misses_total', 'Total cache misses', ['cache_type'])
+except ValueError:
+    cache_misses = REGISTRY._names_to_collectors['cache_misses_total']
 
 
 class PrometheusMiddleware(BaseHTTPMiddleware):
@@ -260,3 +316,10 @@ class AuthMetrics:
             type=auth_type,
             status=status
         ).inc()
+# Import custom metrics
+try:
+    from monitoring.custom_metrics import *
+    print("Custom metrics loaded")
+except Exception as e:
+    print(f"Could not load custom metrics: {e}")
+

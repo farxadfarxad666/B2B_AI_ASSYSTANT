@@ -8,6 +8,7 @@ import {
   ServerIcon,
   SparklesIcon
 } from '@heroicons/react/24/outline';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface ConnectionTestResult {
   success: boolean;
@@ -35,6 +36,7 @@ const ConnectionTestModal: React.FC<ConnectionTestModalProps> = ({
   result,
   isLoading
 }) => {
+  const { t } = useLanguage();
   const [showStats, setShowStats] = useState(false);
   const [animateSuccess, setAnimateSuccess] = useState(false);
 
@@ -58,12 +60,12 @@ const ConnectionTestModal: React.FC<ConnectionTestModalProps> = ({
   if (!isOpen) return null;
 
   const getConnectionSpeed = (timeMs?: number) => {
-    if (!timeMs) return { label: 'Unknown', color: 'text-gray-400', bgColor: 'bg-gray-100' };
-    if (timeMs < 50) return { label: 'Lightning Fast ⚡', color: 'text-emerald-600', bgColor: 'bg-emerald-50' };
-    if (timeMs < 200) return { label: 'Very Fast 🚀', color: 'text-blue-600', bgColor: 'bg-blue-50' };
-    if (timeMs < 500) return { label: 'Good 👍', color: 'text-green-600', bgColor: 'bg-green-50' };
-    if (timeMs < 1000) return { label: 'Average ⏱️', color: 'text-yellow-600', bgColor: 'bg-yellow-50' };
-    return { label: 'Slow 🐌', color: 'text-red-600', bgColor: 'bg-red-50' };
+    if (!timeMs) return { label: t('connection.speedUnknown'), color: 'text-gray-400', bgColor: 'bg-gray-100' };
+    if (timeMs < 50) return { label: t('connection.speedLightning'), color: 'text-emerald-600', bgColor: 'bg-emerald-50' };
+    if (timeMs < 200) return { label: t('connection.speedVeryFast'), color: 'text-blue-600', bgColor: 'bg-blue-50' };
+    if (timeMs < 500) return { label: t('connection.speedGood'), color: 'text-green-600', bgColor: 'bg-green-50' };
+    if (timeMs < 1000) return { label: t('connection.speedAverage'), color: 'text-yellow-600', bgColor: 'bg-yellow-50' };
+    return { label: t('connection.speedSlow'), color: 'text-red-600', bgColor: 'bg-red-50' };
   };
 
   const speedInfo = getConnectionSpeed(result?.connection_time_ms);
@@ -87,8 +89,8 @@ const ConnectionTestModal: React.FC<ConnectionTestModalProps> = ({
                   <SignalIcon className="w-6 h-6 text-white animate-pulse" />
                 </div>
               </div>
-              <h3 className="text-xl font-semibold text-gray-800 mb-2">Testing Connection</h3>
-              <p className="text-gray-600">Establishing secure connection to database...</p>
+              <h3 className="text-xl font-semibold text-gray-800 mb-2">{t('connection.testing')}</h3>
+              <p className="text-gray-600">{t('connection.establishingConnection')}</p>
               <div className="mt-4 w-full bg-gray-200 rounded-full h-1.5">
                 <div className="bg-gradient-to-r from-blue-500 to-indigo-600 h-1.5 rounded-full animate-pulse" style={{ width: '70%' }}></div>
               </div>
@@ -111,9 +113,9 @@ const ConnectionTestModal: React.FC<ConnectionTestModalProps> = ({
                 </div>
                 
                 <h3 className="text-2xl font-bold bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent mb-2">
-                  Connection Successful! 🎉
+                  {t('connection.successful')}
                 </h3>
-                <p className="text-gray-600">Your database is ready to use</p>
+                <p className="text-gray-600">{t('connection.databaseReady')}</p>
               </div>
 
               {/* Connection Stats */}
@@ -127,7 +129,7 @@ const ConnectionTestModal: React.FC<ConnectionTestModalProps> = ({
                           <ClockIcon className={`w-5 h-5 ${speedInfo.color}`} />
                         </div>
                         <div>
-                          <p className="font-semibold text-gray-800">Response Time</p>
+                          <p className="font-semibold text-gray-800">{t('connection.responseTime')}</p>
                           <p className={`text-sm font-medium ${speedInfo.color}`}>{speedInfo.label}</p>
                         </div>
                       </div>
@@ -155,7 +157,7 @@ const ConnectionTestModal: React.FC<ConnectionTestModalProps> = ({
                       <div className="p-3 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl border border-blue-100">
                         <div className="flex items-center space-x-2 mb-1">
                           <ServerIcon className="w-4 h-4 text-blue-600" />
-                          <span className="text-xs font-medium text-blue-700">Host</span>
+                          <span className="text-xs font-medium text-blue-700">{t('connection.host')}</span>
                         </div>
                         <p className="text-sm font-semibold text-gray-800">{result.database_info.host}</p>
                       </div>
@@ -163,7 +165,7 @@ const ConnectionTestModal: React.FC<ConnectionTestModalProps> = ({
                       <div className="p-3 bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl border border-purple-100">
                         <div className="flex items-center space-x-2 mb-1">
                           <CpuChipIcon className="w-4 h-4 text-purple-600" />
-                          <span className="text-xs font-medium text-purple-700">Database</span>
+                          <span className="text-xs font-medium text-purple-700">{t('connection.database')}</span>
                         </div>
                         <p className="text-sm font-semibold text-gray-800">{result.database_info.database}</p>
                       </div>
@@ -176,19 +178,19 @@ const ConnectionTestModal: React.FC<ConnectionTestModalProps> = ({
                       <div className="w-8 h-8 bg-emerald-500 rounded-full flex items-center justify-center mx-auto mb-1">
                         <SparklesIcon className="w-4 h-4 text-white" />
                       </div>
-                      <p className="text-xs font-medium text-emerald-700">SSL Secure</p>
+                      <p className="text-xs font-medium text-emerald-700">{t('connection.sslSecure')}</p>
                     </div>
                     <div className="text-center">
                       <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center mx-auto mb-1">
                         <SignalIcon className="w-4 h-4 text-white" />
                       </div>
-                      <p className="text-xs font-medium text-blue-700">Low Latency</p>
+                      <p className="text-xs font-medium text-blue-700">{t('connection.lowLatency')}</p>
                     </div>
                     <div className="text-center">
                       <div className="w-8 h-8 bg-teal-500 rounded-full flex items-center justify-center mx-auto mb-1">
                         <CheckCircleIcon className="w-4 h-4 text-white" />
                       </div>
-                      <p className="text-xs font-medium text-teal-700">Ready</p>
+                      <p className="text-xs font-medium text-teal-700">{t('connection.ready')}</p>
                     </div>
                   </div>
                 </div>
@@ -201,7 +203,7 @@ const ConnectionTestModal: React.FC<ConnectionTestModalProps> = ({
                   className="px-8 py-3 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-200 flex items-center space-x-2"
                 >
                   <SparklesIcon className="w-5 h-5" />
-                  <span>Awesome!</span>
+                  <span>{t('connection.awesome')}</span>
                 </button>
               </div>
             </div>
@@ -216,13 +218,13 @@ const ConnectionTestModal: React.FC<ConnectionTestModalProps> = ({
                   <XCircleIcon className="w-12 h-12 text-red-600" />
                 </div>
               </div>
-              <h3 className="text-xl font-semibold text-gray-800 mb-2">Connection Failed</h3>
+              <h3 className="text-xl font-semibold text-gray-800 mb-2">{t('connection.failed')}</h3>
               <p className="text-gray-600 mb-6">{result.message}</p>
               <button
                 onClick={onClose}
                 className="px-6 py-2 bg-gray-600 hover:bg-gray-700 text-white font-semibold rounded-lg transition-colors duration-200"
               >
-                Close
+                {t('common.close')}
               </button>
             </div>
           )}

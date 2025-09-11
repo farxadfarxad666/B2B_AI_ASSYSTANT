@@ -26,7 +26,9 @@ from presentation.api.learning_controller import learning_router
 from presentation.api.activity_routes import router as activity_router
 from presentation.api.learning_backup_controller import router as learning_backup_router
 from presentation.api.health_controller import router as health_router
-from presentation.api.enhanced_query_controller import router as enhanced_query_router
+# from presentation.api.enhanced_query_controller import router as enhanced_query_router  # Deprecated - features merged into v1
+from presentation.api.alerts_controller import router as alerts_router
+from presentation.api.settings_controller import router as settings_router
 from infrastructure.database.internal_db import get_internal_db
 from monitoring.metrics import PrometheusMiddleware, metrics_endpoint
 from monitoring.tracing import setup_tracing, instrument_app
@@ -52,45 +54,6 @@ async def lifespan(app: FastAPI):
     # Initialize database connection pool
     from infrastructure.database.internal_db import internal_db
     await internal_db.connect()
-    
-    # Install missing dependencies if needed (without rebuilding Docker)
-    try:
-        import subprocess
-        import sys
-        
-        # Check and install missing NLP/Visualization packages
-        missing_packages = []
-        
-        # Check each package
-        packages_to_check = {
-            'langdetect': 'langdetect==1.0.9',
-            'googletrans': 'googletrans==4.0.0-rc1',
-            'fuzzywuzzy': 'fuzzywuzzy==0.18.0',
-            'Levenshtein': 'python-Levenshtein==0.21.1',
-            'plotly': 'plotly==5.18.0',
-            'seaborn': 'seaborn==0.13.0'
-        }
-        
-        for module_name, package_name in packages_to_check.items():
-            try:
-                __import__(module_name)
-            except ImportError:
-                missing_packages.append(package_name)
-        
-        if missing_packages:
-            logger.info(f"Installing missing packages: {missing_packages}")
-            for package in missing_packages:
-                try:
-                    subprocess.check_call([sys.executable, "-m", "pip", "install", "--no-cache-dir", package])
-                    logger.info(f"Installed {package}")
-                except subprocess.CalledProcessError:
-                    logger.warning(f"Failed to install {package} (optional)")
-        else:
-            logger.info("All required packages are installed")
-            
-    except Exception as e:
-        logger.warning(f"Package installation check failed: {e}")
-    
     # Setup distributed tracing
     setup_tracing(
         service_name="b2b-ai-assistant",
@@ -150,7 +113,9 @@ app.include_router(learning_router, prefix="/api/v1")
 app.include_router(activity_router, prefix="/api/v1")
 app.include_router(learning_backup_router)
 app.include_router(health_router, prefix="/api/v1")
-app.include_router(enhanced_query_router)  # Enhanced NLP and Visualization API
+# app.include_router(enhanced_query_router)  # Deprecated - Enhanced features now in v1 query API
+app.include_router(alerts_router)  # Prometheus AlertManager webhook endpoint
+app.include_router(settings_router, prefix="/api/v1")  # Settings management API
 
 # Prometheus metrics endpoint
 @app.get("/metrics")

@@ -12,6 +12,7 @@ import {
   InformationCircleIcon
 } from '@heroicons/react/24/outline';
 import { connectionService, DatabaseConnection } from '../services/connections';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface Column {
   name: string;
@@ -46,6 +47,7 @@ const DatabaseSchemaViewer: React.FC<DatabaseSchemaViewerProps> = ({
   onClose,
   connection
 }) => {
+  const { t } = useLanguage();
   const [schemas, setSchemas] = useState<Schema[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -263,6 +265,18 @@ const DatabaseSchemaViewer: React.FC<DatabaseSchemaViewerProps> = ({
     return <TableCellsIcon className="w-4 h-4 text-gray-400" />;
   };
 
+  const formatTableDisplayName = (schema: string, tableName: string) => {
+    // Capitalize first letter of each word and add spacing
+    const formatWord = (word: string) => {
+      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+    };
+    
+    const formattedSchema = schema.split(/(?=[A-Z])/).map(formatWord).join(' ');
+    const formattedTable = tableName.split(/(?=[A-Z])/).map(formatWord).join(' ');
+    
+    return `${formattedTable} (${formattedSchema})`;
+  };
+
   const filteredSchemas = schemas.map(schema => ({
     ...schema,
     tables: schema.tables.filter(table => 
@@ -290,7 +304,7 @@ const DatabaseSchemaViewer: React.FC<DatabaseSchemaViewerProps> = ({
                 <CubeIcon className="w-6 h-6 text-white" />
               </div>
               <div>
-                <h2 className="text-2xl font-bold text-gray-800">Database Schema</h2>
+                <h2 className="text-2xl font-bold text-gray-800">{t('schema.databaseSchema')}</h2>
                 <p className="text-sm text-gray-600">{connection.name} • {connection.host}:{connection.port}</p>
               </div>
             </div>
@@ -311,7 +325,7 @@ const DatabaseSchemaViewer: React.FC<DatabaseSchemaViewerProps> = ({
                   <MagnifyingGlassIcon className="w-5 h-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
                   <input
                     type="text"
-                    placeholder="Search tables and schemas..."
+                    placeholder={t('schema.searchPlaceholder')}
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
@@ -324,7 +338,7 @@ const DatabaseSchemaViewer: React.FC<DatabaseSchemaViewerProps> = ({
                 <div className="flex-1 flex items-center justify-center">
                   <div className="text-center">
                     <div className="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-4"></div>
-                    <p className="text-gray-600">Loading schema...</p>
+                    <p className="text-gray-600">{t('schema.loadingSchema')}</p>
                   </div>
                 </div>
               )}
@@ -333,13 +347,13 @@ const DatabaseSchemaViewer: React.FC<DatabaseSchemaViewerProps> = ({
                 <div className="flex-1 flex items-center justify-center">
                   <div className="text-center p-6">
                     <InformationCircleIcon className="w-12 h-12 text-red-500 mx-auto mb-4" />
-                    <p className="text-red-600 font-semibold">Error Loading Schema</p>
+                    <p className="text-red-600 font-semibold">{t('schema.errorLoadingSchema')}</p>
                     <p className="text-gray-600 mt-2">{error}</p>
                     <button
                       onClick={loadSchemas}
                       className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
                     >
-                      Retry
+                      {t('common.retry')}
                     </button>
                   </div>
                 </div>
@@ -361,7 +375,7 @@ const DatabaseSchemaViewer: React.FC<DatabaseSchemaViewerProps> = ({
                         )}
                         <CubeIcon className="w-5 h-5 text-blue-500" />
                         <span className="font-semibold text-gray-800">{schema.name}</span>
-                        <span className="text-sm text-gray-500">({schema.tables.length} tables)</span>
+                        <span className="text-sm text-gray-500">({schema.tables.length} {t('schema.tables')})</span>
                       </button>
 
                       {expandedSchemas.has(schema.name) && (
@@ -383,13 +397,13 @@ const DatabaseSchemaViewer: React.FC<DatabaseSchemaViewerProps> = ({
                                     <TableCellsIcon className="w-4 h-4 text-green-500" />
                                     <span className="font-medium text-gray-700">{table.name}</span>
                                     {table.rowCount !== undefined && (
-                                      <span className="text-xs text-gray-500">({table.rowCount.toLocaleString()} rows)</span>
+                                      <span className="text-xs text-gray-500">({table.rowCount.toLocaleString()} {t('schema.rows')})</span>
                                     )}
                                   </button>
                                   <button
                                     onClick={() => handleViewTable(table)}
                                     className="opacity-0 group-hover:opacity-100 p-1 hover:bg-blue-100 rounded transition-all"
-                                    title="View sample data"
+                                    title={t('schema.viewSampleData')}
                                   >
                                     <EyeIcon className="w-4 h-4 text-blue-600" />
                                   </button>
@@ -429,9 +443,9 @@ const DatabaseSchemaViewer: React.FC<DatabaseSchemaViewerProps> = ({
                     <div className="flex items-center space-x-3">
                       <TableCellsIcon className="w-8 h-8 text-green-600" />
                       <div>
-                        <h3 className="text-xl font-bold text-gray-800">{selectedTable.schema}.{selectedTable.name}</h3>
+                        <h3 className="text-xl font-bold text-gray-800">{formatTableDisplayName(selectedTable.schema, selectedTable.name)}</h3>
                         <p className="text-sm text-gray-600">
-                          {selectedTable.columns.length} columns • {selectedTable.rowCount?.toLocaleString()} rows
+                          {selectedTable.columns.length} {t('schema.columns')} • {selectedTable.rowCount?.toLocaleString()} {t('schema.rows')}
                         </p>
                       </div>
                     </div>
@@ -440,7 +454,7 @@ const DatabaseSchemaViewer: React.FC<DatabaseSchemaViewerProps> = ({
                   {/* Sample Data */}
                   <div className="flex-1 overflow-auto p-6">
                     <div className="mb-4">
-                      <h4 className="font-semibold text-gray-800 mb-2">Sample Data</h4>
+                      <h4 className="font-semibold text-gray-800 mb-2">{t('schema.sampleData')}</h4>
                       {loadingSample ? (
                         <div className="flex items-center justify-center py-12">
                           <div className="w-6 h-6 border-4 border-green-200 border-t-green-600 rounded-full animate-spin"></div>
@@ -481,8 +495,8 @@ const DatabaseSchemaViewer: React.FC<DatabaseSchemaViewerProps> = ({
                 <div className="flex-1 flex items-center justify-center">
                   <div className="text-center p-6">
                     <TableCellsIcon className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-                    <h3 className="text-lg font-semibold text-gray-600 mb-2">Select a Table</h3>
-                    <p className="text-gray-500">Click on a table from the schema tree to view its structure and sample data</p>
+                    <h3 className="text-lg font-semibold text-gray-600 mb-2">{t('schema.selectTable')}</h3>
+                    <p className="text-gray-500">{t('schema.selectTableDescription')}</p>
                   </div>
                 </div>
               )}

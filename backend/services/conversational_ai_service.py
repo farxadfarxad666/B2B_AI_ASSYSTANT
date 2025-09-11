@@ -67,7 +67,16 @@ class ConversationalAIService:
             'report', 'dashboard', 'metrics', 'kpi', 'statistics',
             'top', 'bottom', 'best', 'worst', 'highest', 'lowest',
             'spent', 'money', 'amount', 'price', 'cost', 'value',
-            'most', 'least', 'more', 'less', 'greater', 'fewer'
+            'most', 'least', 'more', 'less', 'greater', 'fewer',
+            # Add employee and department related keywords
+            'employee', 'employees', 'staff', 'workers', 'personnel',
+            'department', 'departments', 'team', 'teams', 'division',
+            'distribution', 'breakdown', 'spread', 'allocation',
+            # Add schema-related keywords
+            'humanresources', 'production', 'purchasing', 'person',
+            # Add visualization keywords
+            'chart', 'graph', 'visualization', 'plot', 'diagram',
+            'bar', 'pie', 'line', 'trend', 'pattern'
         ]
         
         # Clarification indicators (be careful with 'which' - it's often used in data queries)
@@ -135,12 +144,21 @@ class ConversationalAIService:
         score = 0.0
         word_count = len(query.split())
         
-        # Check for data keywords
+        # Check for data keywords - more matches = higher confidence
         keyword_matches = sum(1 for keyword in self.data_query_keywords if keyword in query)
-        score += min(keyword_matches * 0.2, 0.8)
+        if keyword_matches >= 3:
+            score += 0.7  # Strong indicator with 3+ keywords
+        elif keyword_matches >= 2:
+            score += 0.5  # Good indicator with 2 keywords
+        else:
+            score += min(keyword_matches * 0.25, 0.4)
         
         # Boost score for specific patterns
-        if re.search(r'\b(show|get|find|list)\s+\w+\s+(data|records|from|in)\b', query):
+        if re.search(r'\b(show|get|find|list|display)\s+\w+\s+(data|records|from|in|by|distribution|breakdown)\b', query):
+            score += 0.3
+            
+        # Pattern for "show me X by Y" (common analytical query)
+        if re.search(r'\b(show|display|get)\s+(me\s+)?\w+\s+(by|per|for|in)\s+\w+', query):
             score += 0.3
             
         # Pattern for "show me the top/bottom X"
@@ -150,8 +168,16 @@ class ConversationalAIService:
         if re.search(r'\b(how many|how much|what is the|what are the)\b', query):
             score += 0.2
             
-        if re.search(r'\b(sales|revenue|profit|cost|price|amount|total|count|spent|money)\b', query):
+        # Check for schema/table references (strong indicator)
+        if re.search(r'\b(humanresources|production|sales|purchasing|person)\b', query):
+            score += 0.4
+            
+        if re.search(r'\b(employee|department|product|customer|sales|order)\b', query):
             score += 0.2
+            
+        # Check for visualization requests
+        if re.search(r'\b(chart|graph|visualization|plot|visual|diagram)\b', query):
+            score += 0.3
             
         # Pattern for aggregation queries
         if re.search(r'\b(who|which|what)\s+\w+\s+(most|least|highest|lowest|best|worst)', query):

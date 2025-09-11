@@ -7,6 +7,9 @@ from datetime import datetime
 class QueryRequest(BaseModel):
     connection_id: Optional[UUID] = None
     question: str
+    auto_visualize: bool = True  # Auto-generate intelligent visualizations
+    maintain_context: bool = True  # Maintain conversation context
+    session_id: Optional[str] = None  # For conversation context
 
 
 class QueryResponse(BaseModel):
@@ -33,6 +36,12 @@ class QueryResultResponse(BaseModel):
     ai_intelligence: Optional[Dict[str, Any]] = None
     # Conversational response (for non-SQL queries)
     conversational_response: Optional[Dict[str, Any]] = None
+    # Advanced visualization data (from AdvancedVisualizationEngine)
+    visualizations: Optional[List[Dict[str, Any]]] = None
+    # Query intent analysis
+    query_intent: Optional[Dict[str, Any]] = None
+    # Session context for follow-up queries
+    context: Optional[Dict[str, Any]] = None
 
 
 class QueryHistoryResponse(BaseModel):

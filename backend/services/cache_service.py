@@ -6,6 +6,7 @@ from typing import Optional, Dict, Any
 from uuid import UUID
 from config import settings
 import structlog
+from monitoring.metrics import CacheMetrics
 
 logger = structlog.get_logger()
 
@@ -31,13 +32,16 @@ class CacheService:
             if cached_data:
                 result = json.loads(cached_data)
                 logger.info("Cache hit for card result", card_id=card_id, cache_key=cache_key)
+                CacheMetrics.record_hit("card_result")
                 return result
             
             logger.debug("Cache miss for card result", card_id=card_id, cache_key=cache_key)
+            CacheMetrics.record_miss("card_result")
             return None
             
         except Exception as e:
             logger.error("Failed to get card result from cache", card_id=card_id, error=str(e))
+            CacheMetrics.record_miss("card_result")
             return None
     
     async def set_card_result(
@@ -99,6 +103,63 @@ class CacheService:
         except Exception as e:
             logger.error("Failed to invalidate card cache", card_id=card_id, error=str(e))
             return False
+    
+    async def get(self, key: str) -> Optional[str]:
+        """Get a value from cache by key."""
+        try:
+            value = await self.redis_client.get(key)
+            if value:
+                logger.debug("Cache hit", key=key)
+                CacheMetrics.record_hit("generic")
+            else:
+                logger.debug("Cache miss", key=key)
+                CacheMetrics.record_miss("generic")
+            return value
+        except Exception as e:
+            logger.error("Failed to get from cache", key=key, error=str(e))
+            CacheMetrics.record_miss("generic")
+            return None
+    
+    async def set(self, key: str, value: str, ttl: int = 3600) -> bool:
+        """Set a value in cache with optional TTL."""
+        try:
+            await self.redis_client.setex(key, ttl, value)
+            logger.debug("Value cached", key=key, ttl=ttl)
+            return True
+        except Exception as e:
+            logger.error("Failed to set cache", key=key, error=str(e))
+            return False
+    
+    async def delete(self, key: str) -> bool:
+        """Delete a key from cache."""
+        try:
+            result = await self.redis_client.delete(key)
+            logger.debug("Cache key deleted", key=key, deleted=result > 0)
+            return result > 0
+        except Exception as e:
+            logger.error("Failed to delete from cache", key=key, error=str(e))
+            return False
+    
+    async def delete_pattern(self, pattern: str) -> int:
+        """Delete all keys matching a pattern."""
+        try:
+            keys = []
+            cursor = 0
+            while True:
+                cursor, batch = await self.redis_client.scan(cursor, match=pattern, count=100)
+                keys.extend(batch)
+                if cursor == 0:
+                    break
+            
+            if keys:
+                result = await self.redis_client.delete(*keys)
+                logger.debug("Pattern keys deleted", pattern=pattern, deleted=result)
+                return result
+            
+            return 0
+        except Exception as e:
+            logger.error("Failed to delete pattern from cache", pattern=pattern, error=str(e))
+            return 0
     
     async def get_cache_stats(self) -> Dict[str, Any]:
         """Get cache statistics."""

@@ -1,5 +1,5 @@
 import React from 'react';
-import MiniChart from './MiniChart';
+import ShadcnMiniChart from './ShadcnMiniChart';
 import { 
   BuildingOffice2Icon, 
   UserGroupIcon, 
@@ -246,10 +246,10 @@ const ChatDataPreview: React.FC<ChatDataPreviewProps> = ({
                 {chart.icon}
                 <h4 className="font-semibold text-gray-800">{chart.title}</h4>
               </div>
-              <MiniChart 
+              <ShadcnMiniChart 
                 type={chart.type}
                 data={chart.data}
-                title={chart.title}
+                title=""
               />
             </div>
           ))}

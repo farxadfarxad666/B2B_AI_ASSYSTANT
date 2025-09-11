@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { 
   ChartBarIcon, 
   PresentationChartLineIcon,
@@ -31,6 +32,7 @@ interface BusinessDashboardAIProps {
 }
 
 const BusinessDashboardAI: React.FC<BusinessDashboardAIProps> = ({ isOpen, onClose }) => {
+  const { t } = useLanguage();
   const [currentDashboard, setCurrentDashboard] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [autoRotate, setAutoRotate] = useState(true);
@@ -39,145 +41,145 @@ const BusinessDashboardAI: React.FC<BusinessDashboardAIProps> = ({ isOpen, onClo
   const dashboards: DashboardVariant[] = [
     {
       id: 'sales-performance',
-      name: 'Sales Performance',
+      name: t('dashboard.salesPerformance'),
       icon: <ArrowTrendingUpIcon className="w-6 h-6" />,
-      description: 'Key sales metrics and revenue trends',
+      description: t('dashboard.salesPerformanceDesc'),
       insights: [
-        "Sales revenue is up 23% compared to last quarter, with a strong uptick in customer acquisition.",
-        "The top-performing product category is Mountain Bikes, generating $2.4M in revenue.",
-        "Customer satisfaction scores have improved by 15% following recent product updates."
+        t('dashboard.insight1'),
+        t('dashboard.insight2'),
+        t('dashboard.insight3')
       ],
       charts: [
         {
           type: 'bar',
-          title: 'Monthly Revenue',
+          title: t('dashboard.monthlyRevenue'),
           data: [
-            { month: 'Jan', revenue: 450000, orders: 156 },
-            { month: 'Feb', revenue: 520000, orders: 178 },
-            { month: 'Mar', revenue: 680000, orders: 203 },
-            { month: 'Apr', revenue: 750000, orders: 245 }
+            { month: t('months.jan'), revenue: 450000, orders: 156 },
+            { month: t('months.feb'), revenue: 520000, orders: 178 },
+            { month: t('months.mar'), revenue: 680000, orders: 203 },
+            { month: t('months.apr'), revenue: 750000, orders: 245 }
           ],
-          insight: 'Revenue shows consistent 15% month-over-month growth',
+          insight: t('dashboard.revenueGrowthInsight'),
           color: 'bg-green-500'
         },
         {
           type: 'pie',
-          title: 'Product Category Sales',
+          title: t('dashboard.productCategorySales'),
           data: [
-            { category: 'Mountain Bikes', value: 45, amount: 2400000 },
-            { category: 'Road Bikes', value: 30, amount: 1600000 },
-            { category: 'Accessories', value: 25, amount: 1300000 }
+            { category: t('dashboard.mountainBikes'), value: 45, amount: 2400000 },
+            { category: t('dashboard.roadBikes'), value: 30, amount: 1600000 },
+            { category: t('dashboard.accessories'), value: 25, amount: 1300000 }
           ],
-          insight: 'Mountain bikes dominate with 45% market share',
+          insight: t('dashboard.marketShareInsight'),
           color: 'bg-blue-500'
         },
         {
           type: 'metric',
-          title: 'Key Performance Indicators',
+          title: t('dashboard.keyPerformanceIndicators'),
           data: [
-            { label: 'Total Revenue', value: '$5.3M', change: '+23%', trend: 'up' },
-            { label: 'Active Customers', value: '12,450', change: '+18%', trend: 'up' },
-            { label: 'Average Order Value', value: '$2,180', change: '+5%', trend: 'up' },
-            { label: 'Customer Satisfaction', value: '94%', change: '+15%', trend: 'up' }
+            { label: t('dashboard.totalRevenue'), value: '$5.3M', change: '+23%', trend: 'up' },
+            { label: t('dashboard.activeCustomers'), value: '12,450', change: '+18%', trend: 'up' },
+            { label: t('dashboard.averageOrderValue'), value: '$2,180', change: '+5%', trend: 'up' },
+            { label: t('dashboard.customerSatisfaction'), value: '94%', change: '+15%', trend: 'up' }
           ],
-          insight: 'All key metrics showing positive growth',
+          insight: t('dashboard.metricsGrowthInsight'),
           color: 'bg-purple-500'
         }
       ]
     },
     {
       id: 'customer-insights',
-      name: 'Customer Analytics',
+      name: t('dashboard.customerAnalytics'),
       icon: <UserGroupIcon className="w-6 h-6" />,
-      description: 'Customer behavior and engagement metrics',
+      description: t('dashboard.customerAnalyticsDesc'),
       insights: [
-        "Customer retention rate has improved to 89%, indicating strong product satisfaction.",
-        "New customer acquisition cost decreased by 12% due to improved marketing efficiency.",
-        "Premium customers (>$5K annual spend) represent 35% of total revenue despite being 8% of customer base."
+        t('dashboard.insight4'),
+        t('dashboard.insight5'),
+        t('dashboard.insight6')
       ],
       charts: [
         {
           type: 'line',
-          title: 'Customer Growth Trend',
+          title: t('dashboard.customerGrowthTrend'),
           data: [
-            { month: 'Jan', new: 450, retained: 2100, churned: 85 },
-            { month: 'Feb', new: 520, retained: 2200, churned: 92 },
-            { month: 'Mar', new: 680, retained: 2350, churned: 78 },
-            { month: 'Apr', new: 750, retained: 2480, churned: 65 }
+            { month: t('months.jan'), new: 450, retained: 2100, churned: 85 },
+            { month: t('months.feb'), new: 520, retained: 2200, churned: 92 },
+            { month: t('months.mar'), new: 680, retained: 2350, churned: 78 },
+            { month: t('months.apr'), new: 750, retained: 2480, churned: 65 }
           ],
-          insight: 'New customer acquisition accelerating while churn decreases',
+          insight: t('dashboard.customerAcquisitionInsight'),
           color: 'bg-indigo-500'
         },
         {
           type: 'bar',
-          title: 'Customer Segmentation',
+          title: t('dashboard.customerSegmentation'),
           data: [
-            { segment: 'Premium', customers: 980, revenue: 1850000, avgSpend: 1888 },
-            { segment: 'Standard', customers: 4200, revenue: 2100000, avgSpend: 500 },
-            { segment: 'Basic', customers: 7270, revenue: 1350000, avgSpend: 186 }
+            { segment: t('dashboard.premium'), customers: 980, revenue: 1850000, avgSpend: 1888 },
+            { segment: t('dashboard.standard'), customers: 4200, revenue: 2100000, avgSpend: 500 },
+            { segment: t('dashboard.basic'), customers: 7270, revenue: 1350000, avgSpend: 186 }
           ],
-          insight: 'Premium segment delivers highest value per customer',
+          insight: t('dashboard.premiumValueInsight'),
           color: 'bg-amber-500'
         },
         {
           type: 'metric',
-          title: 'Customer Health Metrics',
+          title: t('dashboard.customerHealthMetrics'),
           data: [
-            { label: 'Retention Rate', value: '89%', change: '+4%', trend: 'up' },
-            { label: 'Lifetime Value', value: '$3,240', change: '+12%', trend: 'up' },
-            { label: 'Acquisition Cost', value: '$180', change: '-12%', trend: 'down' },
-            { label: 'Net Promoter Score', value: '8.4/10', change: '+0.6', trend: 'up' }
+            { label: t('dashboard.retentionRate'), value: '89%', change: '+4%', trend: 'up' },
+            { label: t('dashboard.lifetimeValue'), value: '$3,240', change: '+12%', trend: 'up' },
+            { label: t('dashboard.acquisitionCost'), value: '$180', change: '-12%', trend: 'down' },
+            { label: t('dashboard.netPromoterScore'), value: '8.4/10', change: '+0.6', trend: 'up' }
           ],
-          insight: 'Strong customer health indicators across all metrics',
+          insight: t('dashboard.customerHealthInsight'),
           color: 'bg-emerald-500'
         }
       ]
     },
     {
       id: 'operational-efficiency',
-      name: 'Operations Dashboard',
+      name: t('dashboard.operationsDashboard'),
       icon: <ChartBarIcon className="w-6 h-6" />,
-      description: 'Operational efficiency and performance metrics',
+      description: t('dashboard.operationalAnalyticsDesc'),
       insights: [
-        "Inventory turnover has improved by 28%, reducing carrying costs and improving cash flow.",
-        "Average order processing time decreased from 2.1 days to 1.3 days through workflow optimization.",
-        "Supply chain efficiency is at an all-time high with 99.2% on-time delivery rate."
+        t('dashboard.insight7'),
+        t('dashboard.insight8'),
+        t('dashboard.insight9')
       ],
       charts: [
         {
           type: 'line',
-          title: 'Order Processing Efficiency',
+          title: t('dashboard.orderProcessingEfficiency'),
           data: [
             { month: 'Jan', avgTime: 2.5, onTime: 94, orders: 156 },
             { month: 'Feb', avgTime: 2.1, onTime: 96, orders: 178 },
             { month: 'Mar', avgTime: 1.8, onTime: 98, orders: 203 },
             { month: 'Apr', avgTime: 1.3, onTime: 99, orders: 245 }
           ],
-          insight: 'Processing time cut by 48% while maintaining quality',
+          insight: t('dashboard.processingTimeInsight'),
           color: 'bg-cyan-500'
         },
         {
           type: 'bar',
-          title: 'Department Performance',
+          title: t('dashboard.departmentPerformance'),
           data: [
             { dept: 'Sales', efficiency: 95, target: 90 },
             { dept: 'Marketing', efficiency: 88, target: 85 },
             { dept: 'Operations', efficiency: 92, target: 88 },
             { dept: 'Support', efficiency: 96, target: 90 }
           ],
-          insight: 'All departments exceeding performance targets',
+          insight: t('dashboard.departmentTargetsInsight'),
           color: 'bg-rose-500'
         },
         {
           type: 'metric',
-          title: 'Operational KPIs',
+          title: t('dashboard.operationalKPIs'),
           data: [
-            { label: 'Order Accuracy', value: '99.8%', change: '+0.3%', trend: 'up' },
-            { label: 'Inventory Turnover', value: '8.2x', change: '+28%', trend: 'up' },
-            { label: 'On-Time Delivery', value: '99.2%', change: '+2.1%', trend: 'up' },
-            { label: 'Cost per Order', value: '$24.50', change: '-15%', trend: 'down' }
+            { label: t('dashboard.orderAccuracy'), value: '99.8%', change: '+0.3%', trend: 'up' },
+            { label: t('dashboard.inventoryTurnover'), value: '8.2x', change: '+28%', trend: 'up' },
+            { label: t('dashboard.onTimeDelivery'), value: '99.2%', change: '+2.1%', trend: 'up' },
+            { label: t('dashboard.costPerOrder'), value: '$24.50', change: '-15%', trend: 'down' }
           ],
-          insight: 'Operational excellence with industry-leading metrics',
+          insight: t('dashboard.operationalExcellenceInsight'),
           color: 'bg-teal-500'
         }
       ]
@@ -332,8 +334,8 @@ const BusinessDashboardAI: React.FC<BusinessDashboardAIProps> = ({ isOpen, onClo
                 <SparklesIcon className="w-6 h-6 text-white" />
               </div>
               <div>
-                <h2 className="text-2xl font-bold text-gray-800">Business Intelligence Dashboard</h2>
-                <p className="text-sm text-gray-600">AI-powered insights and analytics</p>
+                <h2 className="text-2xl font-bold text-gray-800">{t('dashboard.biDashboardTitle')}</h2>
+                <p className="text-sm text-gray-600">{t('dashboard.biDashboardSubtitle')}</p>
               </div>
             </div>
             
@@ -397,7 +399,7 @@ const BusinessDashboardAI: React.FC<BusinessDashboardAIProps> = ({ isOpen, onClo
                   <SparklesIcon className="w-5 h-5 text-white" />
                 </div>
                 <div className="flex-1">
-                  <h3 className="text-lg font-semibold text-gray-800 mb-3">AI-Powered Business Insights</h3>
+                  <h3 className="text-lg font-semibold text-gray-800 mb-3">{t('dashboard.aiPoweredInsights')}</h3>
                   <div className="space-y-3">
                     {currentDashboardData.insights.map((insight, index) => (
                       <div key={index} className="flex items-start space-x-3">

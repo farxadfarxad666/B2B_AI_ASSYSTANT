@@ -15,6 +15,7 @@ from domain.entities.settings import (
     SettingsCategory,
     SettingsHistory
 )
+from domain.entities.activity_log import ActivityType
 from domain.repositories.settings_repository import SettingsRepository
 from shared.constants import UserRole
 from services.cache_service import CacheService
@@ -125,14 +126,16 @@ class SettingsService:
         
         # Log activity
         await self.activity.log_activity(
-            user_id=updated_by,
+            activity_type=ActivityType.SETTINGS_CHANGED,
+            title=f"User settings updated for {category.value}",
+            description=f"Updated {len(updates)} settings in {category.value} category",
             tenant_id=tenant_id,
-            action="settings.update",
-            resource_type="user_settings",
-            resource_id=str(user_id),
-            details={
+            user_id=updated_by,
+            metadata={
+                "level": "user",
                 "category": category.value,
-                "changes": list(updates.keys())
+                "changes": list(updates.keys()),
+                "entity_id": str(user_id)
             }
         )
         
@@ -194,14 +197,16 @@ class SettingsService:
         
         # Log activity
         await self.activity.log_activity(
-            user_id=updated_by,
+            activity_type=ActivityType.SETTINGS_CHANGED,
+            title=f"Tenant settings updated for {category.value}",
+            description=f"Updated {len(updates)} settings in {category.value} category",
             tenant_id=tenant_id,
-            action="settings.update",
-            resource_type="tenant_settings",
-            resource_id=str(tenant_id),
-            details={
+            user_id=updated_by,
+            metadata={
+                "level": "tenant",
                 "category": category.value,
-                "changes": list(updates.keys())
+                "changes": list(updates.keys()),
+                "entity_id": str(tenant_id)
             }
         )
         
@@ -359,13 +364,15 @@ class SettingsService:
         # Log the copy operation
         if copied_by:
             await self.activity.log_activity(
-                user_id=copied_by,
+                activity_type=ActivityType.SETTINGS_CHANGED,
+                title=f"Settings copied from {source_entity_id}",
+                description=f"Copied settings to {target_entity_id} at {level.value} level",
                 tenant_id=target_entity_id if level == SettingsLevel.TENANT else None,
-                action="settings.copy",
-                resource_type="settings",
-                resource_id=str(target_entity_id),
-                details={
+                user_id=copied_by,
+                metadata={
+                    "action": "copy",
                     "source": str(source_entity_id),
+                    "target": str(target_entity_id),
                     "level": level.value,
                     "categories": [c.value for c in (categories or [])]
                 }
@@ -425,12 +432,13 @@ class SettingsService:
         # Log import
         if imported_by:
             await self.activity.log_activity(
-                user_id=imported_by,
+                activity_type=ActivityType.IMPORT_COMPLETED,
+                title=f"Settings imported for {level.value}",
+                description=f"Imported {len(result)} settings from {format} format",
                 tenant_id=entity_id if level == SettingsLevel.TENANT else None,
-                action="settings.import",
-                resource_type="settings",
-                resource_id=str(entity_id),
-                details={
+                user_id=imported_by,
+                metadata={
+                    "entity_id": str(entity_id),
                     "level": level.value,
                     "format": format,
                     "merge": merge,

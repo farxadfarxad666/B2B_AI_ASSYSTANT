@@ -99,40 +99,106 @@ export const activityService = {
   },
 
   // Helper function to get color classes for Tailwind
-  getColorClasses(color: string): { bg: string; text: string; border: string } {
-    const colorMap: Record<string, { bg: string; text: string; border: string }> = {
-      blue: {
-        bg: 'bg-blue-50',
-        text: 'text-blue-600',
-        border: 'border-blue-200'
+  getColorClasses(color: string, theme: string = 'light'): { bg: string; text: string; border: string } {
+    const colorMap: Record<string, Record<string, { bg: string; text: string; border: string }>> = {
+      light: {
+        blue: {
+          bg: 'bg-blue-50',
+          text: 'text-blue-600',
+          border: 'border-blue-200'
+        },
+        green: {
+          bg: 'bg-green-50',
+          text: 'text-green-600',
+          border: 'border-green-200'
+        },
+        red: {
+          bg: 'bg-red-50',
+          text: 'text-red-600',
+          border: 'border-red-200'
+        },
+        purple: {
+          bg: 'bg-purple-50',
+          text: 'text-purple-600',
+          border: 'border-purple-200'
+        },
+        orange: {
+          bg: 'bg-orange-50',
+          text: 'text-orange-600',
+          border: 'border-orange-200'
+        },
+        gray: {
+          bg: 'bg-gray-50',
+          text: 'text-gray-800',
+          border: 'border-gray-200'
+        }
       },
-      green: {
-        bg: 'bg-green-50',
-        text: 'text-green-600',
-        border: 'border-green-200'
+      dark: {
+        blue: {
+          bg: 'bg-blue-900/30',
+          text: 'text-blue-200',
+          border: 'border-blue-500/30'
+        },
+        green: {
+          bg: 'bg-green-900/30',
+          text: 'text-green-200',
+          border: 'border-green-500/30'
+        },
+        red: {
+          bg: 'bg-red-900/30',
+          text: 'text-red-200',
+          border: 'border-red-500/30'
+        },
+        purple: {
+          bg: 'bg-purple-900/30',
+          text: 'text-purple-200',
+          border: 'border-purple-500/30'
+        },
+        orange: {
+          bg: 'bg-orange-900/30',
+          text: 'text-orange-200',
+          border: 'border-orange-500/30'
+        },
+        gray: {
+          bg: 'bg-gray-700/50',
+          text: 'text-white',
+          border: 'border-gray-600'
+        }
       },
-      red: {
-        bg: 'bg-red-50',
-        text: 'text-red-600',
-        border: 'border-red-200'
-      },
-      purple: {
-        bg: 'bg-purple-50',
-        text: 'text-purple-600',
-        border: 'border-purple-200'
-      },
-      orange: {
-        bg: 'bg-orange-50',
-        text: 'text-orange-600',
-        border: 'border-orange-200'
-      },
-      gray: {
-        bg: 'bg-gray-50',
-        text: 'text-gray-600',
-        border: 'border-gray-200'
+      cosmic: {
+        blue: {
+          bg: 'bg-cyan-900/30',
+          text: 'text-cyan-200',
+          border: 'border-cyan-500/30'
+        },
+        green: {
+          bg: 'bg-emerald-900/30',
+          text: 'text-emerald-200',
+          border: 'border-emerald-500/30'
+        },
+        red: {
+          bg: 'bg-red-900/30',
+          text: 'text-red-200',
+          border: 'border-red-500/30'
+        },
+        purple: {
+          bg: 'bg-purple-900/30',
+          text: 'text-purple-200',
+          border: 'border-purple-500/30'
+        },
+        orange: {
+          bg: 'bg-orange-900/30',
+          text: 'text-orange-200',
+          border: 'border-orange-500/30'
+        },
+        gray: {
+          bg: 'bg-gray-800/50',
+          text: 'text-cyan-200',
+          border: 'border-cyan-500/30'
+        }
       }
     };
     
-    return colorMap[color] || colorMap.gray;
+    return colorMap[theme]?.[color] || colorMap.light.gray;
   }
 };

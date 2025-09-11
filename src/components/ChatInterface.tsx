@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Send, Bot, User, Loader2, BarChart3, Save, Plus, AlertCircle } from 'lucide-react';
 import api from '../services/api';
+import { useLanguage } from '../contexts/LanguageContext';
 import '../styles/ChatInterface.css';
 
 interface VizSpec {
@@ -32,11 +33,12 @@ interface Message {
 }
 
 const ChatInterface = () => {
+  const { t } = useLanguage();
   const [messages, setMessages] = useState<Message[]>([
     {
       id: '1',
       type: 'bot',
-      content: "Hello! I'm your AI Data Analyst. I can help you analyze your company data, generate reports, and answer questions about your business metrics. What would you like to explore today?",
+      content: t('chat.greeting') + ' ' + t('chat.askAnything'),
       timestamp: new Date(),
     }
   ]);

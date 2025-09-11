@@ -242,21 +242,23 @@ class ConnectionService:
         await customer_db_manager.remove_connection(str(connection_id))
         return await self.connection_repository.delete(connection_id)
     
-    async def toggle_connection_status(self, connection_id: UUID) -> bool:
-        """Toggle the active status of a connection."""
+    async def toggle_connection_status(self, connection_id: UUID):
+        """Toggle the active status of a connection and return the updated connection."""
         try:
             connection = await self.connection_repository.get_by_id(connection_id)
             if not connection:
-                return False
+                return None
             
             # Toggle the is_active status
             new_status = not connection.is_active
-            await self.connection_repository.update_status(connection_id, new_status)
-            return True
+            await self.connection_repository.update_status(connection_id, is_active=new_status)
+            
+            # Return the updated connection
+            return await self.connection_repository.get_by_id(connection_id)
             
         except Exception as e:
             logger.error("Failed to toggle connection status", connection_id=connection_id, error=str(e))
-            return False
+            return None
     
     async def scan_schema(self, connection_id: UUID) -> None:
         """Scan schema for a connection (placeholder for now)."""

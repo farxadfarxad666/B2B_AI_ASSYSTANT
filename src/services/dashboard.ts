@@ -141,14 +141,10 @@ class DashboardService {
         name: tileData.title,
         collection_id: collectionId,
         datasource_id: 'insights',  // Use 'insights' as datasource for AI-generated content
-        sql: JSON.stringify(tileData.config), // Store config as SQL for now
+        sql: '', // Leave SQL empty
         params: {},
-        viz_spec: {
-          type: tileData.type,
-          title: tileData.title,
-          config: tileData.config
-        },
-        nl_prompt: `AI-generated insights: ${tileData.title}`
+        viz_spec: tileData.config.insights_data || tileData.config, // Store the full insights data in viz_spec
+        nl_prompt: tileData.title
       });
       
       const cardId = cardResponse.data.id;

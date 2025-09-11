@@ -351,7 +351,7 @@ async def scan_connection_schema(
         )
 
 
-@connection_router.patch("/{connection_id}/status")
+@connection_router.patch("/{connection_id}/status", response_model=ConnectionResponse)
 async def toggle_connection_status(
     connection_id: UUID,
     current_user: JWTPayload = Depends(require_analyst_or_admin()),
@@ -359,15 +359,35 @@ async def toggle_connection_status(
 ):
     """Toggle the active status of a database connection."""
     try:
-        success = await connection_service.toggle_connection_status(connection_id)
+        updated_connection = await connection_service.toggle_connection_status(connection_id)
         
-        if not success:
+        if not updated_connection:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Connection not found"
             )
         
-        return {"message": "Connection status toggled successfully"}
+        return ConnectionResponse(
+            id=updated_connection.id,
+            tenant_id=updated_connection.tenant_id,
+            name=updated_connection.name,
+            database_type=updated_connection.database_type.value if hasattr(updated_connection.database_type, 'value') else updated_connection.database_type,
+            host=updated_connection.host,
+            port=updated_connection.port,
+            database_name=updated_connection.database_name,
+            username=updated_connection.username,
+            is_active=updated_connection.is_active,
+            status=updated_connection.status,
+            last_scan_at=updated_connection.last_scan_at,
+            created_at=updated_connection.created_at,
+            updated_at=updated_connection.updated_at,
+            mongodb_connection_string=updated_connection.mongodb_connection_string,
+            mongodb_auth_database=updated_connection.mongodb_auth_database,
+            supabase_url=updated_connection.supabase_url,
+            supabase_key=updated_connection.supabase_key,
+            excel_file_name=updated_connection.excel_file_name if hasattr(updated_connection, 'excel_file_name') else None,
+            excel_file_size=updated_connection.excel_file_size if hasattr(updated_connection, 'excel_file_size') else None
+        )
         
     except HTTPException:
         raise

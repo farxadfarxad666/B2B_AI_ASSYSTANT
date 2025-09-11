@@ -137,9 +137,23 @@ CRITICAL RULES:
 6. **IMPORTANT**: ONLY use columns that are EXPLICITLY listed in the schema below
 7. **NEVER ASSUME** columns exist - if a column like 'salary', 'price', 'amount' is not in the schema, DO NOT USE IT
 8. If the requested data doesn't exist, explain what's available instead
+9. **JOIN RULES**: 
+   - ALWAYS check foreign key relationships in the schema
+   - Tables marked [BRIDGE TABLE] are junction tables for many-to-many relationships
+   - When two tables don't have direct foreign keys, look for a [BRIDGE TABLE] that connects them
+   - Bridge tables typically have multiple foreign keys to connect other tables
+   - NEVER join tables on incorrect columns - always use the FK relationships shown
+   - Example: If Employee and Department tables exist but have no direct FK, find a bridge table
+     that has FKs to both (it will be marked [BRIDGE TABLE] in the schema)
 
 DATABASE SCHEMA:
 {schema_prompt}
+
+JOIN VALIDATION:
+- Check the foreign key relationships shown above
+- If tables are not directly related, look for a bridge table
+- Common bridge tables: employeedepartmenthistory, orderdetails, etc.
+- JOIN ON the correct columns as specified in foreign key relationships
 
 COLUMN VALIDATION:
 - Before using ANY column, verify it exists in the table schema above
@@ -169,8 +183,8 @@ Respond with valid JSON containing:
         try:
             # Try OpenAI first (GPT-4o-mini is cost-effective and fast)
             if self.openai_client:
-                # Use gpt-4o for better SQL generation accuracy
-                model = "gpt-4o"  # Changed from gpt-4o-mini for better accuracy
+                # Use gpt-4o-mini for cost-effective SQL generation
+                model = "gpt-4o-mini"  # Using cost-effective model
                 logger.info(f"→ LLM: Calling OpenAI API ({model})")
                 result = await self._generate_with_openai(system_prompt, user_prompt, model)
                 logger.info("✓ LLM: OpenAI response received",
@@ -379,19 +393,32 @@ Respond with valid JSON containing:
             logger.warning("❌ Unknown schema type!", type=type(cached_schema).__name__)
             return "No schema information available."
         
-        # Identify potentially relevant tables based on question keywords
+        # DYNAMIC APPROACH: Extract meaningful terms from question without hardcoding
         question_lower = question.lower()
-        relevant_keywords = []
         
-        # Extract potential table/column names from question
-        if 'department' in question_lower or 'employee' in question_lower:
-            relevant_keywords.extend(['department', 'employee', 'humanresources'])
-        if 'customer' in question_lower or 'person' in question_lower:
-            relevant_keywords.extend(['customer', 'person', 'sales'])
-        if 'product' in question_lower or 'sales' in question_lower or 'order' in question_lower:
-            relevant_keywords.extend(['product', 'sales', 'order', 'production'])
-        if 'vendor' in question_lower or 'purchase' in question_lower:
-            relevant_keywords.extend(['vendor', 'purchasing', 'productvendor'])
+        # Extract question terms by removing common SQL/query words
+        stop_words = {'show', 'me', 'the', 'all', 'get', 'find', 'list', 'what', 'which',
+                     'how', 'many', 'count', 'sum', 'average', 'by', 'per', 'in', 'from',
+                     'where', 'group', 'order', 'with', 'total', 'number', 'of', 'for',
+                     'distribution', 'top', 'bottom', 'best', 'worst', 'highest', 'lowest', 'is', 'are'}
+        
+        # Get meaningful words from question
+        words = [w.strip() for w in question_lower.replace(',', ' ').replace('.', ' ').split()]
+        question_terms = []
+        for word in words:
+            if word not in stop_words and len(word) > 2:
+                question_terms.append(word)
+                # Add variations for better matching
+                if word.endswith('s') and len(word) > 3:
+                    question_terms.append(word[:-1])  # Remove 's' for singular
+                elif word.endswith('ies'):
+                    question_terms.append(word[:-3] + 'y')  # cities -> city
+                elif not word.endswith('s'):
+                    question_terms.append(word + 's')  # Add 's' for plural
+        
+        # Remove duplicates
+        question_terms = list(set(question_terms))
+        logger.info(f"Dynamically extracted terms: {question_terms}")
         
         # Build comprehensive schema description
         schema_text = []
@@ -438,7 +465,38 @@ Respond with valid JSON containing:
                     columns = table.columns
                 
                 table_lower = table_name.lower()
-                is_relevant = any(keyword in table_lower for keyword in relevant_keywords)
+                schema_lower = schema_name.lower()
+                
+                # DYNAMIC RELEVANCE SCORING instead of hardcoded keywords
+                relevance_score = 0.0
+                
+                # Check if question terms match table or schema name
+                for term in question_terms:
+                    if term in table_lower:
+                        relevance_score += 2.0  # High weight for table name match
+                    if term in schema_lower:
+                        relevance_score += 1.0  # Medium weight for schema match
+                
+                # Check column matches
+                for col in columns:
+                    col_name = col.get('name', '') if isinstance(col, dict) else col.name
+                    col_lower = col_name.lower()
+                    for term in question_terms:
+                        if term in col_lower:
+                            relevance_score += 0.5  # Column match
+                
+                # Auto-detect bridge tables (multiple foreign keys)
+                fk_count = sum(1 for col in columns 
+                              if (col.get('is_foreign_key', False) if isinstance(col, dict) 
+                                 else getattr(col, 'is_foreign_key', False)))
+                if fk_count >= 2:
+                    relevance_score += 1.5  # Bridge tables important for joins
+                    # Extra bonus if any question term appears in a bridge table
+                    for term in question_terms:
+                        if term in table_lower:
+                            relevance_score += 1.0
+                
+                is_relevant = relevance_score > 0
                 
                 if is_relevant:
                     schema_text.append(f"\nTable: {full_name}")
@@ -481,12 +539,116 @@ Respond with valid JSON containing:
                     
                     relevant_tables_added.add(full_name)
         
+        # SECOND PASS: Find and add bridge tables that connect relevant tables
+        # This is crucial for proper JOINs
+        logger.info(f"Looking for bridge tables to connect {len(relevant_tables_added)} relevant tables")
+        for schema_name, tables in schemas.items():
+            for table in tables:
+                if isinstance(table, dict):
+                    table_name = table.get('table_name', '')
+                    full_name = table.get('full_name', '')
+                    columns = table.get('columns', [])
+                else:
+                    table_name = table.table_name
+                    full_name = table.full_name
+                    columns = table.columns
+                
+                # Skip if already added
+                if full_name in relevant_tables_added:
+                    continue
+                
+                # Count foreign keys
+                fk_tables = []
+                for col in columns:
+                    if isinstance(col, dict):
+                        if col.get('is_foreign_key', False):
+                            fk_table = col.get('foreign_key_table', '')
+                            if fk_table:
+                                fk_tables.append(fk_table)
+                    else:
+                        if getattr(col, 'is_foreign_key', False):
+                            fk_table = getattr(col, 'foreign_key_table', '')
+                            if fk_table:
+                                fk_tables.append(fk_table)
+                
+                # If this table has foreign keys to multiple relevant tables, it's a bridge table
+                relevant_fk_count = sum(1 for fk_table in fk_tables 
+                                       if any(fk_table in added_table for added_table in relevant_tables_added))
+                
+                # Also check if table name contains multiple question terms (likely a bridge table)
+                terms_in_table_name = sum(1 for term in question_terms if term in table_name.lower())
+                is_likely_bridge = any(pattern in table_name.lower() for pattern in ['history', 'map', 'junction', 'relationship', 'detail'])
+                
+                # Include bridge table if:
+                # 1. It connects 2+ relevant tables, OR
+                # 2. It has 2+ foreign keys AND connects at least 1 relevant table, OR  
+                # 3. It has 2+ foreign keys AND its name suggests it's a bridge table, OR
+                # 4. It has 2+ foreign keys AND contains multiple question terms
+                if (relevant_fk_count >= 2 or 
+                    (len(fk_tables) >= 2 and relevant_fk_count >= 1) or
+                    (len(fk_tables) >= 2 and is_likely_bridge) or
+                    (len(fk_tables) >= 2 and terms_in_table_name >= 2)):
+                    logger.info(f"Found bridge table: {full_name} with {len(fk_tables)} FKs, {relevant_fk_count} to relevant tables, {terms_in_table_name} question terms")
+                    schema_text.append(f"\nTable: {full_name} [BRIDGE TABLE]")
+                    schema_text.append("  Columns:")
+                    for col in columns:
+                        if isinstance(col, dict):
+                            col_name = col.get('name', '')
+                            col_type = col.get('data_type', '') or col.get('type', '')
+                            is_pk = col.get('is_primary_key', False)
+                            is_fk = col.get('is_foreign_key', False)
+                            fk_table = col.get('foreign_key_table', '')
+                            fk_column = col.get('foreign_key_column', '')
+                        else:
+                            col_name = col.name
+                            col_type = col.data_type
+                            is_pk = col.is_primary_key
+                            is_fk = col.is_foreign_key
+                            fk_table = col.foreign_key_table if is_fk else ''
+                            fk_column = col.foreign_key_column if is_fk else ''
+                        
+                        col_desc = f"    - {col_name} ({col_type})"
+                        if is_pk:
+                            col_desc += " [PK]"
+                        if is_fk and fk_table:
+                            col_desc += f" [FK -> {fk_table}.{fk_column}]"
+                        schema_text.append(col_desc)
+                    relevant_tables_added.add(full_name)
+        
         # Add related tables through foreign keys
         schema_text.append("\n=== RELATED TABLES (via Foreign Keys) ===")
         relationships = cached_schema.get('relationships', []) if isinstance(cached_schema, dict) else (cached_schema.relationships if hasattr(cached_schema, 'relationships') else [])
-        for rel in relationships[:10]:  # Limit to avoid too much context
-            if any(table in relevant_tables_added for table in [rel['from_table'], rel['to_table']]):
-                schema_text.append(f"  {rel['from_table']}.{rel['from_column']} -> {rel['to_table']}.{rel['to_column']}")
+        
+        # Use already identified bridge tables from our dynamic analysis
+        bridge_tables_found = set()
+        for table_full_name in relevant_tables_added:
+            # Check if this was marked as a bridge table
+            if '[BRIDGE TABLE]' in ''.join(schema_text):
+                # Extract bridge tables from our schema text
+                for line in schema_text:
+                    if '[BRIDGE TABLE]' in line and 'Table:' in line:
+                        # Extract the table name
+                        table_part = line.split('Table:')[1].split('[BRIDGE TABLE]')[0].strip()
+                        bridge_tables_found.add(table_part)
+        
+        # Add relationships with special notation for bridge tables
+        relationships_shown = 0
+        for rel in relationships:
+            if relationships_shown >= 15:  # Limit total relationships shown
+                break
+            from_table = rel.get('from_table', '')
+            to_table = rel.get('to_table', '')
+            
+            if any(table in relevant_tables_added for table in [from_table, to_table]):
+                if from_table in bridge_tables_found:
+                    schema_text.append(f"  [BRIDGE] {from_table}.{rel['from_column']} -> {to_table}.{rel['to_column']}")
+                else:
+                    schema_text.append(f"  {from_table}.{rel['from_column']} -> {to_table}.{rel['to_column']}")
+                relationships_shown += 1
+        
+        # Add explicit bridge table note if found
+        if bridge_tables_found:
+            schema_text.append("\n  NOTE: Tables marked [BRIDGE] are junction/bridge tables for many-to-many relationships")
         
         # Add other important tables summary
         schema_text.append("\n=== OTHER AVAILABLE SCHEMAS ===")

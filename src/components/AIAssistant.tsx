@@ -1,9 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import { useLanguage } from '../contexts/LanguageContext';
+import { useTheme } from '../contexts/ThemeContext';
 import { queryService, QueryResponse } from '../services/query';
 import DynamicInsightsDashboard from './DynamicInsightsDashboard';
 import ChatDataPreview from './chat/ChatDataPreview';
 import SchemaDiscoveryProgress from './SchemaDiscoveryProgress';
+import { MiniChartRenderer } from './charts/MiniChartRenderer';
 import { queryCache } from '../services/queryCache';
 import { 
   PaperAirplaneIcon, 
@@ -29,10 +32,13 @@ interface Message {
   cachedData?: unknown[];
   suggestions?: string[];
   isConversational?: boolean;
+  visualizations?: any;  // Visualization data from backend
 }
 
 const AIAssistant: React.FC = () => {
   const { user } = useAuth();
+  const { t } = useLanguage();
+  const { resolvedTheme } = useTheme();
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -42,12 +48,152 @@ const AIAssistant: React.FC = () => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
+  // Chat persistence functions
+  const CHAT_STORAGE_KEY = `ai-chat-history-${user?.user_id || 'default'}`;
+  const CHAT_DATA_STORAGE_KEY = `ai-chat-data-${user?.user_id || 'default'}`;
+  
+  const saveChatToStorage = (messages: Message[]) => {
+    try {
+      // Don't save if no messages or only welcome message
+      if (messages.length <= 1) return;
+      
+      // Separate data storage for query results
+      const dataStore: Record<string, any> = {};
+      
+      // Serialize messages and extract data
+      const messagesToSave = messages.map(msg => {
+        const cleanedMsg = { ...msg };
+        
+        // Store data separately if it exists
+        if (msg.queryId && (msg.queryResult || msg.cachedData || msg.visualizations)) {
+          dataStore[msg.queryId] = {
+            queryResult: msg.queryResult,
+            cachedData: msg.cachedData,
+            visualizations: msg.visualizations,
+            queryResponse: msg.queryResponse,
+            showDataPreview: msg.showDataPreview
+          };
+          
+          // Mark that data exists but store separately
+          cleanedMsg.queryResult = msg.queryResult ? 'STORED_SEPARATELY' : undefined;
+          cleanedMsg.cachedData = msg.cachedData ? 'STORED_SEPARATELY' : undefined;
+          cleanedMsg.visualizations = msg.visualizations ? 'STORED_SEPARATELY' : undefined;
+          cleanedMsg.queryResponse = msg.queryResponse ? 'STORED_SEPARATELY' : undefined;
+        }
+        
+        return cleanedMsg;
+      });
+      
+      // Save messages
+      localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messagesToSave));
+      
+      // Save data separately with size check
+      const dataString = JSON.stringify(dataStore);
+      if (dataString.length < 5 * 1024 * 1024) { // 5MB limit
+        localStorage.setItem(CHAT_DATA_STORAGE_KEY, dataString);
+      } else {
+        // If data is too large, only save the most recent queries
+        const recentDataStore: Record<string, any> = {};
+        const sortedMessages = [...messages].reverse();
+        let currentSize = 0;
+        
+        for (const msg of sortedMessages) {
+          if (msg.queryId && dataStore[msg.queryId]) {
+            const entryString = JSON.stringify(dataStore[msg.queryId]);
+            if (currentSize + entryString.length < 4 * 1024 * 1024) { // Keep under 4MB
+              recentDataStore[msg.queryId] = dataStore[msg.queryId];
+              currentSize += entryString.length;
+            } else {
+              break;
+            }
+          }
+        }
+        
+        localStorage.setItem(CHAT_DATA_STORAGE_KEY, JSON.stringify(recentDataStore));
+      }
+    } catch (error) {
+      console.error('Failed to save chat history:', error);
+      // If storage is full, try to save just messages without data
+      try {
+        const minimalMessages = messages.map(msg => ({
+          id: msg.id,
+          type: msg.type,
+          content: msg.content,
+          timestamp: msg.timestamp,
+          status: msg.status,
+          queryId: msg.queryId,
+          isConversational: msg.isConversational,
+          suggestions: msg.suggestions
+        }));
+        localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(minimalMessages));
+      } catch (e) {
+        console.error('Failed to save even minimal chat history:', e);
+      }
+    }
+  };
+
+  const loadChatFromStorage = (): Message[] => {
+    try {
+      const saved = localStorage.getItem(CHAT_STORAGE_KEY);
+      const savedData = localStorage.getItem(CHAT_DATA_STORAGE_KEY);
+      
+      if (saved) {
+        const parsedMessages = JSON.parse(saved);
+        const parsedData = savedData ? JSON.parse(savedData) : {};
+        
+        // Convert timestamps back to Date objects and restore data
+        return parsedMessages.map((msg: any) => {
+          const restoredMsg: Message = {
+            ...msg,
+            timestamp: new Date(msg.timestamp)
+          };
+          
+          // Restore data if it was stored separately
+          if (msg.queryId && parsedData[msg.queryId]) {
+            const storedData = parsedData[msg.queryId];
+            restoredMsg.queryResult = storedData.queryResult;
+            restoredMsg.cachedData = storedData.cachedData;
+            restoredMsg.visualizations = storedData.visualizations;
+            restoredMsg.queryResponse = storedData.queryResponse;
+            restoredMsg.showDataPreview = storedData.showDataPreview;
+          }
+          
+          return restoredMsg;
+        });
+      }
+    } catch (error) {
+      console.error('Failed to load chat history:', error);
+    }
+    return [];
+  };
+
+  const clearChatHistory = () => {
+    localStorage.removeItem(CHAT_STORAGE_KEY);
+    localStorage.removeItem(CHAT_DATA_STORAGE_KEY);
+    setMessages([
+      {
+        id: '1',
+        type: 'assistant',
+        content: t('ai.welcomeMessage').replace('{{name}}', user?.full_name || t('ai.defaultUserName')),
+        timestamp: new Date(),
+        status: 'sent'
+      }
+    ]);
+  };
+
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
   useEffect(() => {
     scrollToBottom();
+  }, [messages]);
+
+  // Save messages to localStorage whenever they change
+  useEffect(() => {
+    if (messages.length > 0) {
+      saveChatToStorage(messages);
+    }
   }, [messages]);
 
   useEffect(() => {
@@ -77,7 +223,7 @@ const AIAssistant: React.FC = () => {
         {
           id: '1',
           type: 'assistant',
-          content: `I see you want to continue working with your previous query. Let me help you with that.`,
+          content: t('ai.continuePreviousQuery'),
           timestamp: new Date(),
           status: 'sent'
         },
@@ -94,7 +240,7 @@ const AIAssistant: React.FC = () => {
         contextMessages.push({
           id: '3',
           type: 'assistant',
-          content: `The previous attempt failed with error: "${queryContext.errorMessage}"\n\nLet me try a different approach. You can also provide more context or modify your question to help me better understand your needs.`,
+          content: t('ai.previousAttemptFailed').replace('{{error}}', queryContext.errorMessage),
           timestamp: new Date(),
           status: 'sent'
         });
@@ -102,7 +248,7 @@ const AIAssistant: React.FC = () => {
         contextMessages.push({
           id: '3',
           type: 'assistant',
-          content: `Your previous query was completed successfully. Would you like to:\n• Modify the query\n• Add filters or conditions\n• Create visualizations\n• Export the results\n\nJust let me know how you'd like to proceed!`,
+          content: t('ai.queryCompletedSuccessfully'),
           timestamp: new Date(),
           status: 'sent'
         });
@@ -115,42 +261,52 @@ const AIAssistant: React.FC = () => {
         inputRef.current?.focus();
       }, 100);
       
-    } else if (messages.length === 0) {
-      // Default welcome message
-      setMessages([
-        {
-          id: '1',
-          type: 'assistant',
-          content: `Welcome back, ${user?.full_name || 'User'}! I'm your AI Data Analyst assistant. I can help you analyze your data, create visualizations, and answer questions about your databases. What would you like to explore today?`,
-          timestamp: new Date(),
-          status: 'sent'
-        }
-      ]);
+    } else {
+      // Try to load saved chat history first
+      const savedMessages = loadChatFromStorage();
+      
+      if (savedMessages.length > 0) {
+        // Restore saved chat history
+        setMessages(savedMessages);
+      } else {
+        // Default welcome message
+        const defaultUserName = t('ai.defaultUserName');
+        const userName = user?.full_name || defaultUserName;
+        setMessages([
+          {
+            id: '1',
+            type: 'assistant',
+            content: t('ai.welcomeMessage').replace('{{name}}', userName),
+            timestamp: new Date(),
+            status: 'sent'
+          }
+        ]);
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.full_name]);
+  }, [user?.full_name, t]);
 
   const generateHumanResponse = (question: string): string => {
     const questionLower = question.toLowerCase();
     
     if (questionLower.includes('sales') || questionLower.includes('revenue') || questionLower.includes('sell')) {
-      return `Great question about sales! 📊 I'm diving into your sales data right now to uncover some valuable insights about revenue trends, top-performing products, and customer behavior. This will help you make better business decisions!`;
+      return t('ai.analyzingSales');
     } else if (questionLower.includes('customer') || questionLower.includes('client')) {
-      return `Excellent! Let me analyze your customer data 👥 I'm looking at customer patterns, satisfaction levels, and engagement metrics to give you a comprehensive view of your customer base and opportunities for growth.`;
+      return t('ai.analyzingCustomers');
     } else if (questionLower.includes('product') || questionLower.includes('inventory')) {
-      return `Perfect! I'm analyzing your product performance 📦 Looking at sales trends, inventory levels, and which products are driving the most value for your business. This will help optimize your product strategy.`;
+      return t('ai.analyzingProducts');
     } else if (questionLower.includes('department') || questionLower.includes('employee') || questionLower.includes('staff')) {
-      return `Great question about your team! 👨‍💼 I'm analyzing department performance, employee metrics, and operational efficiency to give you insights that can help improve productivity and team management.`;
+      return t('ai.analyzingTeam');
     } else if (questionLower.includes('trend') || questionLower.includes('growth') || questionLower.includes('performance')) {
-      return `Fantastic! I'm conducting a comprehensive performance analysis 📈 Looking at trends, growth patterns, and key performance indicators to provide you with actionable business insights.`;
+      return t('ai.analyzingPerformance');
     } else {
-      return `Interesting question! 🤔 I'm analyzing your data from multiple angles to provide you with comprehensive business insights and actionable recommendations. Let me crunch the numbers for you!`;
+      return t('ai.analyzingGeneral');
     }
   };
 
   const generateProcessingMessage = (question: string, status: string): string => {
     if (status === 'completed') {
-      return `✅ Analysis complete! Here's what I found in your data:`;
+      return t('ai.analysisComplete');
     }
     return generateHumanResponse(question);
   };
@@ -174,10 +330,13 @@ const AIAssistant: React.FC = () => {
     setIsLoading(true);
 
     try {
-      // Submit query to backend
+      // Submit query to backend with intelligent visualization
+      const sessionId = `session_${user?.user_id}_${Date.now()}`;
       const queryResponse = await queryService.submitQuery({
         question: currentQuestion,
-        tenant_id: user?.tenant_id || ''
+        tenant_id: user?.tenant_id || '',
+        auto_visualize: true,  // Enable intelligent chart generation
+        session_id: sessionId  // For conversation context
       });
 
       // Add assistant message with human-friendly response
@@ -210,7 +369,7 @@ const AIAssistant: React.FC = () => {
               msg.queryId === queryId 
                 ? { 
                     ...msg, 
-                    content: "First-time database setup in progress. This one-time process ensures accurate query results...",
+                    content: t('ai.schemaDiscoveryMessage'),
                     status: 'processing'
                   }
                 : msg
@@ -265,7 +424,7 @@ const AIAssistant: React.FC = () => {
                 status: 'completed'
               });
 
-              // Update message with data preview instead of generic text
+              // Update message with data preview and visualizations
               setMessages(prev => prev.map(msg => 
                 msg.queryId === queryId 
                   ? { 
@@ -275,6 +434,7 @@ const AIAssistant: React.FC = () => {
                       queryResult: queryData,
                       cachedData: queryData,
                       showDataPreview: true,
+                      visualizations: status.visualizations,  // Add visualization data
                       content: generateProcessingMessage(currentQuestion, 'completed')
                     }
                   : msg
@@ -386,42 +546,140 @@ const AIAssistant: React.FC = () => {
   };
 
   const suggestedQueries = [
-    "Show me sales data for this month",
-    "What are the top performing products?",
-    "Analyze customer behavior trends",
-    "Create a dashboard for KPIs"
+    t('ai.suggestedQuery1'),
+    t('ai.suggestedQuery2'),
+    t('ai.suggestedQuery3'),
+    t('ai.suggestedQuery4')
   ];
 
   return (
-    <div className="flex-1 flex flex-col bg-gradient-to-br from-slate-50 to-blue-50">
-      {/* Schema Discovery Progress Modal */}
-      <SchemaDiscoveryProgress 
-        isVisible={showSchemaDiscovery}
-        onComplete={() => setShowSchemaDiscovery(false)}
-      />
-      
-      {/* Header */}
-      <div className="bg-white/80 backdrop-blur-xl border-b border-gray-200 shadow-sm px-6 py-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-xl flex items-center justify-center shadow-lg">
-              <SparklesIcon className="w-6 h-6 text-white" />
+    <>
+      <style>
+        {resolvedTheme !== 'cosmic' && `
+          .ai-assistant-dark {
+            background-color: #111827 !important;
+            color: #f3f4f6 !important;
+          }
+          .ai-assistant-dark * {
+            color: #f3f4f6 !important;
+          }
+          .ai-header-dark {
+            background-color: #1f2937 !important;
+            border-color: #374151 !important;
+            color: #f3f4f6 !important;
+          }
+          .ai-header-dark * {
+            color: #f3f4f6 !important;
+          }
+          .ai-message-dark {
+            background-color: #1f2937 !important;
+            border-color: #374151 !important;
+            color: #f3f4f6 !important;
+          }
+          .ai-message-dark * {
+            color: #f3f4f6 !important;
+          }
+          .ai-input-dark {
+            background-color: #1f2937 !important;
+            border-color: #374151 !important;
+            color: #f3f4f6 !important;
+          }
+          .ai-input-dark * {
+            color: #f3f4f6 !important;
+          }
+        `}
+      </style>
+      <div className={`flex-1 flex flex-col ${
+        resolvedTheme === 'cosmic'
+          ? 'bg-gradient-to-br from-black via-purple-900/20 to-cyan-900/20 relative overflow-hidden'
+          : resolvedTheme === 'dark'
+          ? 'bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900'
+          : 'bg-gradient-to-br from-slate-50 to-blue-50'
+      }`}>
+        {/* Cosmic Background Effects */}
+        {resolvedTheme === 'cosmic' && (
+          <>
+            <div className="absolute inset-0 overflow-hidden pointer-events-none">
+              <div className="absolute -top-40 -right-40 w-80 h-80 bg-purple-500/20 rounded-full blur-3xl animate-pulse"></div>
+              <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-cyan-500/20 rounded-full blur-3xl animate-pulse delay-1000"></div>
+              <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-violet-500/10 rounded-full blur-3xl animate-pulse delay-500"></div>
             </div>
-            <div>
-              <h1 className="text-2xl font-bold text-gray-800">AI Data Analyst</h1>
-              <p className="text-sm text-gray-600">Your intelligent data companion</p>
+          </>
+        )}
+        
+        {/* Schema Discovery Progress Modal */}
+        <SchemaDiscoveryProgress 
+          isVisible={showSchemaDiscovery}
+          onComplete={() => setShowSchemaDiscovery(false)}
+        />
+        
+        {/* Header */}
+        <div className={`backdrop-blur-xl border-b shadow-sm px-6 py-4 relative z-10 ${
+          resolvedTheme === 'cosmic'
+            ? 'bg-black/30 border-cyan-500/30 cosmic-glow'
+            : resolvedTheme === 'dark'
+            ? 'bg-gray-900/90 border-gray-700 shadow-2xl ai-header-dark'
+            : 'bg-white/80 border-gray-200'
+        }`}>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-3">
+              <div className={`w-10 h-10 rounded-xl flex items-center justify-center shadow-lg ${
+                resolvedTheme === 'cosmic'
+                  ? 'bg-gradient-to-r from-purple-500 to-violet-600 cosmic-glow'
+                  : resolvedTheme === 'dark'
+                  ? 'bg-gradient-to-r from-gray-700 to-gray-600'
+                  : 'bg-gradient-to-r from-indigo-500 to-purple-600'
+              }`}>
+                <SparklesIcon className="w-6 h-6 text-white" />
+              </div>
+              <div>
+                <h1 className={`text-2xl font-bold ${
+                  resolvedTheme === 'cosmic'
+                    ? 'text-cyan-100 cosmic-text-glow'
+                    : resolvedTheme === 'dark'
+                    ? 'text-gray-100'
+                    : 'text-gray-800'
+                }`}>{t('ai.title')}</h1>
+                <p className={`text-sm ${
+                  resolvedTheme === 'cosmic'
+                    ? 'text-cyan-300'
+                    : resolvedTheme === 'dark'
+                    ? 'text-gray-300'
+                    : 'text-gray-600'
+                }`}>{t('ai.subtitle')}</p>
+              </div>
             </div>
-          </div>
-          <div className="flex items-center space-x-2">
-            <div className="px-3 py-1 bg-green-100 text-green-800 rounded-full text-xs font-medium">
-              • Online
+            <div className="flex items-center space-x-2">
+              <button
+                onClick={clearChatHistory}
+                className={`p-2 rounded-lg transition-all hover:scale-105 ${
+                  resolvedTheme === 'cosmic'
+                    ? 'hover:bg-red-900/30 text-red-300 hover:text-red-200'
+                    : resolvedTheme === 'dark'
+                    ? 'hover:bg-red-900/30 text-red-400 hover:text-red-300'
+                    : 'hover:bg-red-100 text-red-600 hover:text-red-700'
+                }`}
+                title={t('ai.clearHistory') || 'Clear chat history'}
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+              <div className={`px-3 py-1 rounded-full text-xs font-medium ${
+                resolvedTheme === 'cosmic'
+                  ? 'bg-green-900/30 text-green-300 border border-green-500/30 cosmic-glow'
+                  : resolvedTheme === 'dark'
+                  ? 'bg-green-900/30 text-green-300 border border-green-500/30'
+                  : 'bg-green-100 text-green-800'
+              }`}>
+                • {t('ai.online')}
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
       {/* Messages Area */}
-      <div className="flex-1 overflow-y-auto px-6 py-4">
+      <div className="flex-1 overflow-y-auto px-6 py-4 relative z-10">
         <div className="max-w-4xl mx-auto space-y-6">
           {messages.map((message) => (
             <div
@@ -431,22 +689,48 @@ const AIAssistant: React.FC = () => {
               <div
                 className={`max-w-3xl rounded-2xl px-6 py-4 shadow-sm ${
                   message.type === 'user'
-                    ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white'
+                    ? resolvedTheme === 'cosmic'
+                      ? 'bg-gradient-to-r from-purple-600 to-violet-600 text-white cosmic-glow'
+                      : resolvedTheme === 'dark'
+                      ? 'bg-gradient-to-r from-gray-700 to-gray-600 text-white'
+                      : 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white'
+                    : resolvedTheme === 'cosmic'
+                    ? 'bg-black/30 border border-cyan-500/30 cosmic-glow'
+                    : resolvedTheme === 'dark'
+                    ? 'bg-gray-800/90 border border-gray-700 ai-message-dark'
                     : 'bg-white border border-gray-200'
                 }`}
               >
                 {message.type === 'assistant' && (
                   <div className="flex items-center space-x-2 mb-3">
-                    <div className="w-6 h-6 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-full flex items-center justify-center">
+                    <div className={`w-6 h-6 rounded-full flex items-center justify-center ${
+                      resolvedTheme === 'cosmic'
+                        ? 'bg-gradient-to-r from-purple-500 to-violet-600 cosmic-glow'
+                        : resolvedTheme === 'dark'
+                        ? 'bg-gradient-to-r from-gray-600 to-gray-500'
+                        : 'bg-gradient-to-r from-indigo-500 to-purple-600'
+                    }`}>
                       <SparklesIcon className="w-4 h-4 text-white" />
                     </div>
-                    <span className="text-sm font-medium text-gray-700">AI Assistant</span>
+                    <span className={`text-sm font-medium ${
+                      resolvedTheme === 'cosmic'
+                        ? 'text-cyan-200'
+                        : resolvedTheme === 'dark'
+                        ? 'text-gray-300'
+                        : 'text-gray-700'
+                    }`}>{t('ai.assistantLabel')}</span>
                   </div>
                 )}
                 
                 <div className="prose prose-sm max-w-none">
                   <p className={`whitespace-pre-wrap leading-relaxed ${
-                    message.type === 'user' ? 'text-white' : 'text-gray-800'
+                    message.type === 'user' 
+                      ? 'text-white' 
+                      : resolvedTheme === 'cosmic'
+                      ? 'text-cyan-100'
+                      : resolvedTheme === 'dark'
+                      ? 'text-gray-100'
+                      : 'text-gray-800'
                   }`}>
                     {message.content}
                   </p>
@@ -466,17 +750,45 @@ const AIAssistant: React.FC = () => {
                     />
                   </div>
                 )}
+                
+                {/* Intelligent Visualization - Show when available */}
+                {message.type === 'assistant' && message.visualizations && message.visualizations.length > 0 && (
+                  <div className="mt-4">
+                    <MiniChartRenderer
+                      data={message.cachedData || message.queryResponse?.data || []}
+                      visualization={message.visualizations[0]}
+                      onExpand={() => {
+                        // Navigate to query detail page or open full visualization
+                        if (message.queryId) {
+                          window.location.href = `/query/${message.queryId}`;
+                        }
+                      }}
+                    />
+                  </div>
+                )}
 
                 {/* Clickable suggestions for conversational responses */}
                 {message.type === 'assistant' && message.suggestions && message.suggestions.length > 0 && (
                   <div className="mt-4">
-                    <p className="text-sm text-gray-600 mb-2">💡 You might also want to know:</p>
+                    <p className={`text-sm mb-2 ${
+                      resolvedTheme === 'cosmic'
+                        ? 'text-cyan-300'
+                        : resolvedTheme === 'dark'
+                        ? 'text-gray-400'
+                        : 'text-gray-600'
+                    }`}>{t('ai.suggestionsLabel')}</p>
                     <div className="flex flex-wrap gap-2">
                       {message.suggestions.map((suggestion, idx) => (
                         <button
                           key={idx}
                           onClick={() => setInputValue(suggestion)}
-                          className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-sm transition-colors duration-200 border border-indigo-200"
+                          className={`px-3 py-1.5 rounded-lg text-sm transition-colors duration-200 ${
+                            resolvedTheme === 'cosmic'
+                              ? 'bg-cyan-900/30 hover:bg-cyan-800/40 text-cyan-200 border border-cyan-500/30 cosmic-glow'
+                              : resolvedTheme === 'dark'
+                              ? 'bg-gray-700 hover:bg-gray-600 text-gray-200 border border-gray-600'
+                              : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200'
+                          }`}
                         >
                           {suggestion}
                         </button>
@@ -489,67 +801,177 @@ const AIAssistant: React.FC = () => {
                 {message.type === 'assistant' && message.queryId && !message.showDataPreview && !message.isConversational && (
                   <div className="mt-4 space-y-3">
                     {message.status === 'learning' && (
-                      <div className="flex items-center space-x-3 p-3 bg-gradient-to-r from-indigo-50 to-purple-50 rounded-lg border border-indigo-200">
+                      <div className={`flex items-center space-x-3 p-3 rounded-lg border ${
+                        resolvedTheme === 'cosmic'
+                          ? 'bg-gradient-to-r from-purple-900/30 to-violet-900/30 border-purple-500/30 cosmic-glow'
+                          : resolvedTheme === 'dark'
+                          ? 'bg-gradient-to-r from-gray-800/50 to-gray-700/50 border-gray-600'
+                          : 'bg-gradient-to-r from-indigo-50 to-purple-50 border-indigo-200'
+                      }`}>
                         <div className="flex-shrink-0">
-                          <div className="w-8 h-8 bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full flex items-center justify-center">
+                          <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                            resolvedTheme === 'cosmic'
+                              ? 'bg-gradient-to-r from-purple-500 to-violet-500 cosmic-glow'
+                              : resolvedTheme === 'dark'
+                              ? 'bg-gradient-to-r from-gray-600 to-gray-500'
+                              : 'bg-gradient-to-r from-indigo-500 to-purple-500'
+                          }`}>
                             <SparklesIcon className="w-5 h-5 text-white animate-pulse" />
                           </div>
                         </div>
                         <div className="flex-1">
-                          <p className="text-sm font-medium text-indigo-900">System Intelligence Enhancement</p>
-                          <p className="text-xs text-indigo-700 mt-1">Optimizing query with AI learning... (15-30 seconds)</p>
-                          <div className="mt-2 w-full bg-indigo-100 rounded-full h-1.5">
-                            <div className="bg-gradient-to-r from-indigo-500 to-purple-500 h-1.5 rounded-full animate-pulse" style={{ width: '60%' }}></div>
+                          <p className={`text-sm font-medium ${
+                            resolvedTheme === 'cosmic'
+                              ? 'text-purple-200'
+                              : resolvedTheme === 'dark'
+                              ? 'text-gray-200'
+                              : 'text-indigo-900'
+                          }`}>{t('ai.systemIntelligenceEnhancement')}</p>
+                          <p className={`text-xs mt-1 ${
+                            resolvedTheme === 'cosmic'
+                              ? 'text-purple-300'
+                              : resolvedTheme === 'dark'
+                              ? 'text-gray-300'
+                              : 'text-indigo-700'
+                          }`}>{t('ai.optimizingQuery')}</p>
+                          <div className={`mt-2 w-full rounded-full h-1.5 ${
+                            resolvedTheme === 'cosmic'
+                              ? 'bg-purple-900/50'
+                              : resolvedTheme === 'dark'
+                              ? 'bg-gray-700'
+                              : 'bg-indigo-100'
+                          }`}>
+                            <div className={`h-1.5 rounded-full animate-pulse ${
+                              resolvedTheme === 'cosmic'
+                                ? 'bg-gradient-to-r from-purple-500 to-violet-500'
+                                : resolvedTheme === 'dark'
+                                ? 'bg-gradient-to-r from-gray-500 to-gray-400'
+                                : 'bg-gradient-to-r from-indigo-500 to-purple-500'
+                            }`} style={{ width: '60%' }}></div>
                           </div>
                         </div>
                       </div>
                     )}
                     {message.status === 'processing' && (
                       <div className="flex items-center space-x-2">
-                        <div className="w-4 h-4 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
-                        <span className="text-sm text-gray-600">Analyzing your data...</span>
+                        <div className={`w-4 h-4 border-2 border-t-transparent rounded-full animate-spin ${
+                          resolvedTheme === 'cosmic'
+                            ? 'border-purple-500'
+                            : resolvedTheme === 'dark'
+                            ? 'border-gray-400'
+                            : 'border-indigo-500'
+                        }`}></div>
+                        <span className={`text-sm ${
+                          resolvedTheme === 'cosmic'
+                            ? 'text-cyan-300'
+                            : resolvedTheme === 'dark'
+                            ? 'text-gray-300'
+                            : 'text-gray-600'
+                        }`}>{t('ai.analyzingYourData')}</span>
                       </div>
                     )}
                     {message.status === 'completed' && (
                       <div className="space-y-3">
                         <div className="flex items-center space-x-2">
-                          <CheckCircleIcon className="w-4 h-4 text-green-500" />
-                          <span className="text-sm text-green-600">✅ Analysis Complete!</span>
+                          <CheckCircleIcon className={`w-4 h-4 ${
+                            resolvedTheme === 'cosmic'
+                              ? 'text-green-400'
+                              : resolvedTheme === 'dark'
+                              ? 'text-green-400'
+                              : 'text-green-500'
+                          }`} />
+                          <span className={`text-sm ${
+                            resolvedTheme === 'cosmic'
+                              ? 'text-green-300'
+                              : resolvedTheme === 'dark'
+                              ? 'text-green-300'
+                              : 'text-green-600'
+                          }`}>{t('ai.analysisCompleteStatus')}</span>
                         </div>
                         
                         {/* Dashboard Access Button */}
-                        <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-4">
+                        <div className={`border rounded-xl p-4 ${
+                          resolvedTheme === 'cosmic'
+                            ? 'bg-gradient-to-r from-blue-900/30 to-indigo-900/30 border-blue-500/30 cosmic-glow'
+                            : resolvedTheme === 'dark'
+                            ? 'bg-gradient-to-r from-gray-800/50 to-gray-700/50 border-gray-600'
+                            : 'bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200'
+                        }`}>
                           <div className="flex items-center justify-between">
                             <div className="flex items-center space-x-3">
-                              <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center">
+                              <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                                resolvedTheme === 'cosmic'
+                                  ? 'bg-gradient-to-br from-blue-500 to-indigo-600 cosmic-glow'
+                                  : resolvedTheme === 'dark'
+                                  ? 'bg-gradient-to-br from-gray-600 to-gray-500'
+                                  : 'bg-gradient-to-br from-blue-500 to-indigo-600'
+                              }`}>
                                 <PresentationChartBarIcon className="w-5 h-5 text-white" />
                               </div>
                               <div>
-                                <h4 className="text-sm font-semibold text-gray-800">Business Intelligence Dashboard</h4>
-                                <p className="text-xs text-gray-600">Interactive charts, metrics, and AI-powered insights</p>
+                                <h4 className={`text-sm font-semibold ${
+                                  resolvedTheme === 'cosmic'
+                                    ? 'text-cyan-100'
+                                    : resolvedTheme === 'dark'
+                                    ? 'text-gray-100'
+                                    : 'text-gray-800'
+                                }`}>{t('ai.dashboardTitle')}</h4>
+                                <p className={`text-xs ${
+                                  resolvedTheme === 'cosmic'
+                                    ? 'text-cyan-300'
+                                    : resolvedTheme === 'dark'
+                                    ? 'text-gray-300'
+                                    : 'text-gray-600'
+                                }`}>{t('ai.dashboardDescription')}</p>
                               </div>
                             </div>
                             <button
                               onClick={() => setShowDashboard(true)}
-                              className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-6 py-2 rounded-lg font-medium text-sm hover:from-blue-700 hover:to-indigo-700 transition-all transform hover:scale-105 shadow-lg hover:shadow-xl"
+                              className={`px-6 py-2 rounded-lg font-medium text-sm transition-all transform hover:scale-105 shadow-lg hover:shadow-xl ${
+                                resolvedTheme === 'cosmic'
+                                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:from-blue-700 hover:to-indigo-700 cosmic-glow'
+                                  : resolvedTheme === 'dark'
+                                  ? 'bg-gradient-to-r from-gray-600 to-gray-500 text-white hover:from-gray-700 hover:to-gray-600'
+                                  : 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:from-blue-700 hover:to-indigo-700'
+                              }`}
                             >
-                              View Insights 🚀
+                              {t('ai.viewInsights')}
                             </button>
                           </div>
                         </div>
                       </div>
                     )}
                     {message.status === 'failed' && (
-                      <>
-                        <ExclamationTriangleIcon className="w-4 h-4 text-red-500" />
-                        <span className="text-sm text-red-600">Analysis failed - please try again</span>
-                      </>
+                      <div className="flex items-center space-x-2">
+                        <ExclamationTriangleIcon className={`w-4 h-4 ${
+                          resolvedTheme === 'cosmic'
+                            ? 'text-red-400'
+                            : resolvedTheme === 'dark'
+                            ? 'text-red-400'
+                            : 'text-red-500'
+                        }`} />
+                        <span className={`text-sm ${
+                          resolvedTheme === 'cosmic'
+                            ? 'text-red-300'
+                            : resolvedTheme === 'dark'
+                            ? 'text-red-300'
+                            : 'text-red-600'
+                        }`}>{t('ai.analysisFailed')}</span>
+                      </div>
                     )}
                   </div>
                 )}
 
                 <div className={`flex items-center space-x-2 mt-3 text-xs ${
-                  message.type === 'user' ? 'text-indigo-100' : 'text-gray-500'
+                  message.type === 'user' 
+                    ? resolvedTheme === 'cosmic'
+                      ? 'text-purple-200'
+                      : 'text-indigo-100'
+                    : resolvedTheme === 'cosmic'
+                    ? 'text-cyan-400'
+                    : resolvedTheme === 'dark'
+                    ? 'text-gray-400'
+                    : 'text-gray-500'
                 }`}>
                   <ClockIcon className="w-3 h-3" />
                   <span>{message.timestamp.toLocaleTimeString()}</span>
@@ -561,20 +983,62 @@ const AIAssistant: React.FC = () => {
           {/* Loading indicator */}
           {isLoading && (
             <div className="flex justify-start">
-              <div className="bg-white border border-gray-200 rounded-2xl px-6 py-4 shadow-sm">
+              <div className={`rounded-2xl px-6 py-4 shadow-sm ${
+                resolvedTheme === 'cosmic'
+                  ? 'bg-black/30 border border-cyan-500/30 cosmic-glow'
+                  : resolvedTheme === 'dark'
+                  ? 'bg-gray-800/90 border border-gray-700 ai-message-dark'
+                  : 'bg-white border border-gray-200'
+              }`}>
                 <div className="flex items-center space-x-2 mb-3">
-                  <div className="w-6 h-6 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-full flex items-center justify-center">
+                  <div className={`w-6 h-6 rounded-full flex items-center justify-center ${
+                    resolvedTheme === 'cosmic'
+                      ? 'bg-gradient-to-r from-purple-500 to-violet-600 cosmic-glow'
+                      : resolvedTheme === 'dark'
+                      ? 'bg-gradient-to-r from-gray-600 to-gray-500'
+                      : 'bg-gradient-to-r from-indigo-500 to-purple-600'
+                  }`}>
                     <SparklesIcon className="w-4 h-4 text-white" />
                   </div>
-                  <span className="text-sm font-medium text-gray-700">AI Assistant</span>
+                  <span className={`text-sm font-medium ${
+                    resolvedTheme === 'cosmic'
+                      ? 'text-cyan-200'
+                      : resolvedTheme === 'dark'
+                      ? 'text-gray-200'
+                      : 'text-gray-700'
+                  }`}>AI Assistant</span>
                 </div>
                 <div className="flex items-center space-x-2">
                   <div className="flex space-x-1">
-                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse"></div>
-                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse delay-75"></div>
-                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse delay-150"></div>
+                    <div className={`w-2 h-2 rounded-full animate-pulse ${
+                      resolvedTheme === 'cosmic'
+                        ? 'bg-cyan-400'
+                        : resolvedTheme === 'dark'
+                        ? 'bg-gray-400'
+                        : 'bg-gray-400'
+                    }`}></div>
+                    <div className={`w-2 h-2 rounded-full animate-pulse delay-75 ${
+                      resolvedTheme === 'cosmic'
+                        ? 'bg-cyan-400'
+                        : resolvedTheme === 'dark'
+                        ? 'bg-gray-400'
+                        : 'bg-gray-400'
+                    }`}></div>
+                    <div className={`w-2 h-2 rounded-full animate-pulse delay-150 ${
+                      resolvedTheme === 'cosmic'
+                        ? 'bg-cyan-400'
+                        : resolvedTheme === 'dark'
+                        ? 'bg-gray-400'
+                        : 'bg-gray-400'
+                    }`}></div>
                   </div>
-                  <span className="text-gray-600 text-sm">Analyzing your request...</span>
+                  <span className={`text-sm ${
+                    resolvedTheme === 'cosmic'
+                      ? 'text-cyan-300'
+                      : resolvedTheme === 'dark'
+                      ? 'text-gray-300'
+                      : 'text-gray-600'
+                  }`}>{t('ai.analyzingRequest')}</span>
                 </div>
               </div>
             </div>
@@ -586,15 +1050,27 @@ const AIAssistant: React.FC = () => {
 
       {/* Suggested Queries (show when no messages) */}
       {messages.length <= 1 && (
-        <div className="px-6 pb-4">
+        <div className="px-6 pb-4 relative z-10">
           <div className="max-w-4xl mx-auto">
-            <h3 className="text-sm font-medium text-gray-700 mb-3">Try asking:</h3>
+            <h3 className={`text-sm font-medium mb-3 ${
+              resolvedTheme === 'cosmic'
+                ? 'text-cyan-200 cosmic-text-glow'
+                : resolvedTheme === 'dark'
+                ? 'text-gray-200'
+                : 'text-gray-700'
+            }`}>{t('ai.tryAsking')}</h3>
             <div className="grid grid-cols-2 gap-3">
               {suggestedQueries.map((query, index) => (
                 <button
                   key={index}
                   onClick={() => setInputValue(query)}
-                  className="text-left p-3 bg-white/60 hover:bg-white/80 border border-gray-200 rounded-xl text-sm text-gray-700 hover:text-gray-900 transition-all duration-200 hover:shadow-sm"
+                  className={`text-left p-3 rounded-xl text-sm transition-all duration-200 hover:shadow-sm ${
+                    resolvedTheme === 'cosmic'
+                      ? 'bg-black/30 hover:bg-black/40 border border-cyan-500/30 text-cyan-200 hover:text-cyan-100 cosmic-glow'
+                      : resolvedTheme === 'dark'
+                      ? 'bg-gray-800/60 hover:bg-gray-700/80 border border-gray-600 text-gray-200 hover:text-gray-100'
+                      : 'bg-white/60 hover:bg-white/80 border border-gray-200 text-gray-700 hover:text-gray-900'
+                  }`}
                 >
                   {query}
                 </button>
@@ -605,10 +1081,22 @@ const AIAssistant: React.FC = () => {
       )}
 
       {/* Input Area */}
-      <div className="bg-white/80 backdrop-blur-xl border-t border-gray-200 px-6 py-4">
+      <div className={`backdrop-blur-xl border-t px-6 py-4 relative z-10 ${
+        resolvedTheme === 'cosmic'
+          ? 'bg-black/30 border-cyan-500/30 cosmic-glow'
+          : resolvedTheme === 'dark'
+          ? 'bg-gray-900/90 border-gray-700 shadow-2xl ai-input-dark'
+          : 'bg-white/80 border-gray-200'
+      }`}>
         <div className="max-w-4xl mx-auto">
           <form onSubmit={handleSubmit} className="relative">
-            <div className="flex items-center space-x-4 bg-white border border-gray-200 rounded-2xl shadow-sm">
+            <div className={`flex items-center space-x-4 rounded-2xl shadow-sm ${
+              resolvedTheme === 'cosmic'
+                ? 'bg-black/30 border border-cyan-500/30 cosmic-glow'
+                : resolvedTheme === 'dark'
+                ? 'bg-gray-800/90 border border-gray-600 ai-input-dark'
+                : 'bg-white border border-gray-200'
+            }`}>
               <div className="flex-1 relative">
                 <textarea
                   ref={inputRef}
@@ -626,8 +1114,14 @@ const AIAssistant: React.FC = () => {
                       handleSubmit(e as any);
                     }
                   }}
-                  placeholder="Ask me anything about your data..."
-                  className="w-full px-6 py-4 bg-transparent border-none outline-none text-gray-800 placeholder-gray-500 text-lg rounded-2xl resize-none overflow-y-auto"
+                  placeholder={t('ai.inputPlaceholder')}
+                  className={`w-full px-6 py-4 bg-transparent border-none outline-none text-lg rounded-2xl resize-none overflow-y-auto ${
+                    resolvedTheme === 'cosmic'
+                      ? 'text-cyan-100 placeholder-cyan-400'
+                      : resolvedTheme === 'dark'
+                      ? 'text-gray-100 placeholder-gray-400'
+                      : 'text-gray-800 placeholder-gray-500'
+                  }`}
                   style={{
                     minHeight: '60px',
                     maxHeight: '150px',
@@ -644,16 +1138,28 @@ const AIAssistant: React.FC = () => {
               <div className="flex items-center space-x-2 pr-2">
                 <button
                   type="button"
-                  className="p-2 text-gray-400 hover:text-gray-600 transition-colors duration-200"
-                  title="Voice input"
+                  className={`p-2 transition-colors duration-200 ${
+                    resolvedTheme === 'cosmic'
+                      ? 'text-cyan-400 hover:text-cyan-300'
+                      : resolvedTheme === 'dark'
+                      ? 'text-gray-400 hover:text-gray-300'
+                      : 'text-gray-400 hover:text-gray-600'
+                  }`}
+                  title={t('ai.voiceInput')}
                 >
                   <MicrophoneIcon className="w-5 h-5" />
                 </button>
                 
                 <button
                   type="button"
-                  className="p-2 text-gray-400 hover:text-gray-600 transition-colors duration-200"
-                  title="Attach file"
+                  className={`p-2 transition-colors duration-200 ${
+                    resolvedTheme === 'cosmic'
+                      ? 'text-cyan-400 hover:text-cyan-300'
+                      : resolvedTheme === 'dark'
+                      ? 'text-gray-400 hover:text-gray-300'
+                      : 'text-gray-400 hover:text-gray-600'
+                  }`}
+                  title={t('ai.attachFile')}
                 >
                   <DocumentTextIcon className="w-5 h-5" />
                 </button>
@@ -661,7 +1167,13 @@ const AIAssistant: React.FC = () => {
                 <button
                   type="submit"
                   disabled={!inputValue.trim() || isLoading}
-                  className="p-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl hover:from-indigo-700 hover:to-purple-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
+                  className={`p-2 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg ${
+                    resolvedTheme === 'cosmic'
+                      ? 'bg-gradient-to-r from-purple-600 to-violet-600 text-white hover:from-purple-700 hover:to-violet-700 cosmic-glow'
+                      : resolvedTheme === 'dark'
+                      ? 'bg-gradient-to-r from-gray-600 to-gray-500 text-white hover:from-gray-700 hover:to-gray-600'
+                      : 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white hover:from-indigo-700 hover:to-purple-700'
+                  }`}
                 >
                   <PaperAirplaneIcon className="w-5 h-5" />
                 </button>
@@ -690,8 +1202,16 @@ const AIAssistant: React.FC = () => {
             .pop();
           return latestMessage?.queryId;
         })()}
+        visualizationData={(() => {
+          // Get visualization data for the most recent completed query
+          const latestMessage = messages
+            .filter(msg => msg.type === 'assistant' && msg.visualizations && msg.showDataPreview)
+            .pop();
+          return latestMessage?.visualizations;
+        })()}
       />
-    </div>
+      </div>
+    </>
   );
 };
 

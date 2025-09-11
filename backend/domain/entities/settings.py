@@ -498,6 +498,7 @@ class Settings:
         is_inherited: bool = True,  # Whether to inherit from higher level
         id: Optional[UUID] = None,
         created_by: Optional[UUID] = None,
+        updated_by: Optional[UUID] = None,
         created_at: Optional[datetime] = None,
         updated_at: Optional[datetime] = None,
         version: int = 1,
@@ -510,6 +511,7 @@ class Settings:
         self.is_active = is_active
         self.is_inherited = is_inherited
         self.created_by = created_by
+        self.updated_by = updated_by
         self.created_at = created_at or datetime.now(timezone.utc)
         self.updated_at = updated_at or datetime.now(timezone.utc)
         self.version = version
@@ -613,6 +615,7 @@ class SettingsHistory:
         new_value: Dict[str, Any],
         changed_by: UUID,
         change_reason: Optional[str] = None,
+        changes: Optional[Dict[str, Any]] = None,
         id: Optional[UUID] = None,
         created_at: Optional[datetime] = None,
     ):
@@ -623,9 +626,14 @@ class SettingsHistory:
         self.changed_by = changed_by
         self.change_reason = change_reason
         self.created_at = created_at or datetime.now(timezone.utc)
+        # Compute changes if not provided
+        if changes is not None:
+            self.changes = changes
+        else:
+            self.changes = self._compute_changes()
     
-    def get_changes(self) -> Dict[str, Any]:
-        """Get the specific changes made"""
+    def _compute_changes(self) -> Dict[str, Any]:
+        """Compute the specific changes made"""
         changes = {}
         for key, new_val in self.new_value.items():
             old_val = self.old_value.get(key)
@@ -635,3 +643,7 @@ class SettingsHistory:
                     "new": new_val
                 }
         return changes
+    
+    def get_changes(self) -> Dict[str, Any]:
+        """Get the specific changes made"""
+        return self.changes

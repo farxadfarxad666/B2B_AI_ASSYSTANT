@@ -38,6 +38,8 @@ import {
 } from 'lucide-react';
 import { adminService, AdminTenant } from '../../services/admin';
 import { format } from 'date-fns';
+import { useLanguage } from '../../contexts/LanguageContext';
+import { useTheme } from '../../contexts/ThemeContext';
 
 interface CreateTenantForm {
   name: string;
@@ -48,6 +50,8 @@ interface CreateTenantForm {
 }
 
 export const TenantManagement: React.FC = () => {
+  const { t } = useLanguage();
+  const { resolvedTheme } = useTheme();
   const [tenants, setTenants] = useState<AdminTenant[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -168,7 +172,13 @@ export const TenantManagement: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className={`space-y-6 p-6 ${
+      resolvedTheme === 'cosmic'
+        ? 'bg-gradient-to-br from-black via-purple-900/20 to-cyan-900/20 min-h-screen'
+        : resolvedTheme === 'dark'
+        ? 'bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 min-h-screen'
+        : 'bg-gradient-to-br from-slate-50 to-blue-50 min-h-screen'
+    }`}>
       {/* Enhanced Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
@@ -382,7 +392,13 @@ export const TenantManagement: React.FC = () => {
                           variant="ghost"
                           size="sm"
                           onClick={() => openEditDialog(tenant)}
-                          className="hover:bg-green-100 hover:text-green-700"
+                          className={`${
+                            resolvedTheme === 'cosmic'
+                              ? 'hover:bg-cyan-900/30 hover:text-cyan-300 text-cyan-400'
+                              : resolvedTheme === 'dark'
+                              ? 'hover:bg-gray-700 hover:text-white text-gray-300'
+                              : 'hover:bg-green-100 hover:text-green-700 text-gray-600'
+                          }`}
                         >
                           <Edit className="h-4 w-4" />
                         </Button>
@@ -390,7 +406,13 @@ export const TenantManagement: React.FC = () => {
                           variant="ghost"
                           size="sm"
                           onClick={() => handleDeleteTenant(tenant.id)}
-                          className="hover:bg-red-100 hover:text-red-700"
+                          className={`${
+                            resolvedTheme === 'cosmic'
+                              ? 'hover:bg-red-900/30 hover:text-red-300 text-red-400'
+                              : resolvedTheme === 'dark'
+                              ? 'hover:bg-gray-700 hover:text-white text-gray-300'
+                              : 'hover:bg-red-100 hover:text-red-700 text-gray-600'
+                          }`}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>

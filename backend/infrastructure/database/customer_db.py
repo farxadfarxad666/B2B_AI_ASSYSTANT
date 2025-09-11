@@ -10,6 +10,7 @@ from decimal import Decimal
 import asyncio
 import structlog
 import os
+from monitoring.metrics import DatabaseMetrics
 
 logger = structlog.get_logger()
 
@@ -146,10 +147,17 @@ class CustomerDatabaseManager:
                        database=getattr(connection, 'database', None),
                        connection_url_masked=connection_url_masked)
             
-            test_db = BaseDatabase(connection_url)
+            # Use longer timeout for cloud databases like Supabase
+            timeout = 60  # 60 seconds for cloud databases
+            if hasattr(connection, 'database_type'):
+                db_type = str(connection.database_type).lower()
+                if 'supabase' not in db_type and 'cloud' not in db_type:
+                    timeout = 10  # 10 seconds for local databases
+            
+            test_db = BaseDatabase(connection_url, timeout=timeout)
             
             # Test connection with timeout
-            async with asyncio.timeout(10):
+            async with asyncio.timeout(timeout):
                 async for session in test_db.get_session():
                     result = await session.execute(text("SELECT 1"))
                     logger.info("Connection test successful", host=resolved_host, port=connection.port)
@@ -160,7 +168,7 @@ class CustomerDatabaseManager:
             
         except asyncio.TimeoutError as e:
             logger.error("Connection test failed - timeout", 
-                        error=f"Timeout after 10 seconds: {str(e)}", 
+                        error=f"Timeout after {timeout} seconds: {str(e)}", 
                         original_host=original_host,
                         resolved_host=resolved_host,
                         port=connection.port)
@@ -181,7 +189,15 @@ class CustomerDatabaseManager:
         
         try:
             connection_url = self._build_connection_url(connection)
-            db = BaseDatabase(connection_url)
+            
+            # Use longer timeout for cloud databases like Supabase
+            timeout = 60  # 60 seconds for cloud databases
+            if hasattr(connection, 'database_type'):
+                db_type = str(connection.database_type).lower()
+                if 'supabase' not in db_type and 'cloud' not in db_type:
+                    timeout = 10  # 10 seconds for local databases
+            
+            db = BaseDatabase(connection_url, timeout=timeout)
             self._connections[connection_id] = db
             
             logger.info("Customer database connection added", connection_id=connection_id)
@@ -584,7 +600,15 @@ class CustomerDatabaseService:
         try:
             # Create a temporary connection for query execution
             connection_url = self.manager._build_connection_url(connection)
-            test_db = BaseDatabase(connection_url)
+            
+            # Use longer timeout for cloud databases like Supabase
+            timeout = 60  # 60 seconds (1 minute) for all databases
+            if hasattr(connection, 'database_type'):
+                db_type = str(connection.database_type).lower()
+                if 'supabase' in db_type or 'cloud' in db_type:
+                    timeout = 60  # Ensure full minute for cloud databases
+            
+            test_db = BaseDatabase(connection_url, timeout=timeout)
             
             import time
             start_time = time.time()
@@ -619,6 +643,15 @@ class CustomerDatabaseService:
                 break
             
             execution_time = (time.time() - start_time) * 1000  # Convert to ms
+            
+            # Record database metrics
+            operation = "SELECT" if sql_upper.lstrip().startswith('SELECT') else "OTHER"
+            DatabaseMetrics.record_query(
+                operation=operation,
+                table="customer_db",  # You might want to parse the table name from SQL
+                duration=execution_time / 1000,  # Convert back to seconds for metrics
+                success=True
+            )
             
             await test_db.close()
             
@@ -657,6 +690,15 @@ class CustomerDatabaseService:
                         sql=sql[:500] if sql else "None",  # Log more of the SQL for debugging
                         error=error_msg,
                         error_type=type(e).__name__)
+            
+            # Record failed database metrics
+            operation = "SELECT" if sql.upper().lstrip().startswith('SELECT') else "OTHER"
+            DatabaseMetrics.record_query(
+                operation=operation,
+                table="customer_db",
+                duration=(time.time() - start_time),
+                success=False
+            )
             
             # Provide more specific error messages
             if "syntax error" in error_msg.lower() and "LIMIT" in error_msg:

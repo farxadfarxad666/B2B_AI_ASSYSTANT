@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { 
   ChartBarIcon, 
   PresentationChartLineIcon,
@@ -11,9 +11,18 @@ import {
   ChartPieIcon,
   XMarkIcon,
   ArrowPathIcon,
-  PlusCircleIcon
+  PlusCircleIcon,
+  DocumentTextIcon,
+  CheckCircleIcon,
+  InformationCircleIcon,
+  ArrowTrendingUpIcon,
+  BoltIcon,
+  BeakerIcon,
+  ClockIcon,
+  ArrowDownTrayIcon
 } from '@heroicons/react/24/outline';
 import { insightsService, DynamicInsightsResponse } from '../services/insights';
+import { aiIntelligenceService, AIAnalysisResponse } from '../services/aiIntelligence';
 import { connectionService } from '../services/connections';
 import { queryCache } from '../services/queryCache';
 import CircularProgressChart from './charts/CircularProgressChart';
@@ -21,6 +30,12 @@ import DonutChart from './charts/DonutChart';
 import BarChart from './charts/BarChart';
 import MetricCard from './charts/MetricCard';
 import SaveToDashboardModal from './SaveToDashboardModal';
+import { IntelligentChartRenderer } from './charts/IntelligentChartRenderer';
+import EnhancedAIButton from './EnhancedAIButton';
+import { useTheme } from '@/contexts/ThemeContext';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
 
 interface DynamicInsightsDashboardProps {
   isOpen: boolean;
@@ -29,6 +44,9 @@ interface DynamicInsightsDashboardProps {
   cachedData?: any[];
   queryId?: string;
   insightsData?: any;  // For when called from DashboardGrid
+  visualizationData?: any;  // Visualization data from intelligent chart system
+  isFromDashboard?: boolean;  // Hide save button when opened from dashboard
+  connectionId?: string;  // Connection ID for data
 }
 
 interface TabData {
@@ -45,18 +63,41 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
   userQuery,
   cachedData,
   queryId,
-  insightsData
+  insightsData,
+  visualizationData,
+  isFromDashboard = false,
+  connectionId
 }) => {
+  const { theme: resolvedTheme } = useTheme();
+  const { t } = useLanguage();
   const [currentTab, setCurrentTab] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [insights, setInsights] = useState<DynamicInsightsResponse | null>(null);
+  const [aiAnalysis, setAiAnalysis] = useState<AIAnalysisResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [animationPhase, setAnimationPhase] = useState(0);
   const [showSaveModal, setShowSaveModal] = useState(false);
+  const [analysisDepth, setAnalysisDepth] = useState<'quick' | 'standard' | 'deep'>('standard');
+  const [loadingProgress, setLoadingProgress] = useState(0);
+  const [showAIAnalysis, setShowAIAnalysis] = useState(false);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   // Dynamically generate tabs based on available data
   const generateDynamicTabs = (): TabData[] => {
     const dynamicTabs: TabData[] = [];
+    
+    // If we have visualization data, show simplified tabs
+    if (visualizationData && cachedData) {
+      return [
+        {
+          id: 'visualization',
+          name: t('dynamicInsights.intelligentAnalysis'),
+          icon: <SparklesIcon className="w-5 h-5" />,
+          color: 'from-purple-500 to-pink-600',
+          gradient: 'from-purple-50 via-pink-50 to-rose-50'
+        }
+      ];
+    }
     
     if (insights?.data) {
       // Dynamically detect and create tabs based on actual data
@@ -72,7 +113,7 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
         if (key.toLowerCase().includes('department') || key.toLowerCase().includes('org')) {
           tabConfig = {
             id: key,
-            name: 'Organizations',
+            name: t('dynamicInsights.organizations'),
             icon: <BuildingOfficeIcon className="w-5 h-5" />,
             color: 'from-blue-500 to-indigo-600',
             gradient: 'from-blue-50 via-indigo-50 to-purple-50'
@@ -80,7 +121,7 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
         } else if (key.toLowerCase().includes('customer') || key.toLowerCase().includes('person') || key.toLowerCase().includes('user')) {
           tabConfig = {
             id: key,
-            name: 'Entities',
+            name: t('dynamicInsights.entities'),
             icon: <UserGroupIcon className="w-5 h-5" />,
             color: 'from-green-500 to-emerald-600',
             gradient: 'from-green-50 via-emerald-50 to-teal-50'
@@ -88,7 +129,7 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
         } else if (key.toLowerCase().includes('sale') || key.toLowerCase().includes('product') || key.toLowerCase().includes('transaction')) {
           tabConfig = {
             id: key,
-            name: 'Transactions',
+            name: t('dynamicInsights.transactions'),
             icon: <CurrencyDollarIcon className="w-5 h-5" />,
             color: 'from-purple-500 to-pink-600',
             gradient: 'from-purple-50 via-pink-50 to-rose-50'
@@ -141,12 +182,75 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
   
   const tabs = generateDynamicTabs();
 
+  // Keyboard accessibility
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (isOpen) {
+        if (e.key === 'Escape') {
+          onClose();
+        }
+        // Ctrl+I for intelligent analysis
+        if (e.ctrlKey && e.key === 'i') {
+          e.preventDefault();
+          handleAIAnalysis();
+        }
+        // Tab navigation
+        if (e.key === 'Tab' && !e.shiftKey && currentTab < tabs.length - 1) {
+          setCurrentTab(currentTab + 1);
+        }
+        if (e.key === 'Tab' && e.shiftKey && currentTab > 0) {
+          setCurrentTab(currentTab - 1);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, currentTab, tabs.length]);
+
   // Load dynamic insights when modal opens
   useEffect(() => {
     if (isOpen) {
-      loadDynamicInsights();
+      console.log('DynamicInsightsDashboard opened with:', {
+        visualizationData,
+        cachedData,
+        insightsData,
+        queryId,
+        userQuery
+      });
+      
+      // Skip loading if we already have visualization data
+      if (visualizationData && cachedData) {
+        console.log('Using existing visualization data');
+        setIsLoading(false);
+        setError(null);
+      } else if (insightsData) {
+        console.log('Using provided insights data');
+        // Format the insights data if needed
+        const formattedInsights: DynamicInsightsResponse = {
+          success: true,
+          message: 'Insights loaded successfully',
+          data: {
+            title: insightsData.title || 'Data Analysis',
+            summary: insightsData.summary || '',
+            key_metrics: insightsData.key_metrics || insightsData.keyMetrics || [],
+            departments: insightsData.departments || {} as any,
+            customers: insightsData.customers || {} as any,
+            sales: insightsData.sales || {} as any,
+            charts: insightsData.charts || [],
+            recommendations: insightsData.recommendations || [],
+            generated_at: insightsData.generated_at || new Date().toISOString()
+          }
+        };
+        setInsights(formattedInsights);
+        setIsLoading(false);
+        setError(null);
+      } else {
+        console.log('Loading dynamic insights from scratch');
+        loadDynamicInsights();
+      }
     }
-  }, [isOpen, userQuery]);
+  }, [isOpen, userQuery, visualizationData, insightsData]);
 
   // Animation phases for loading
   useEffect(() => {
@@ -158,10 +262,84 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
     }
   }, [isLoading]);
 
+  // AI Intelligence Analysis Handler
+  const handleAIAnalysis = useCallback(async () => {
+    try {
+      setShowAIAnalysis(true);
+      setIsLoading(true);
+      setError(null);
+      setLoadingProgress(0);
+      
+      // Simulate progress updates
+      const progressInterval = setInterval(() => {
+        setLoadingProgress(prev => {
+          if (prev >= 90) {
+            clearInterval(progressInterval);
+            return prev;
+          }
+          return prev + Math.random() * 20;
+        });
+      }, 500);
+      
+      // Get data for analysis
+      const analysisData = cachedData || insights?.data || [];
+      
+      if (!analysisData || (Array.isArray(analysisData) && analysisData.length === 0)) {
+        throw new Error('No data available for AI analysis');
+      }
+      
+      // Perform AI analysis
+      const analysis = await aiIntelligenceService.performIntelligentAnalysis({
+        data: Array.isArray(analysisData) ? analysisData : [analysisData],
+        query: userQuery,
+        connectionId: connectionId,
+        analysisType: 'prescriptive',
+        depth: analysisDepth
+      });
+      
+      clearInterval(progressInterval);
+      setLoadingProgress(100);
+      setAiAnalysis(analysis);
+      setIsLoading(false);
+      
+      // Show success message
+      setSuccessMessage(t('dynamicInsights.analysisComplete'));
+      toast.success(t('dynamicInsights.aiAnalysisSuccess'), {
+        duration: 4000,
+        description: 'AI analysis completed with insights and recommendations'
+      });
+      
+      // Clear success message after delay
+      setTimeout(() => setSuccessMessage(null), 5000);
+      
+    } catch (error: any) {
+      console.error('AI analysis failed:', error);
+      setError(error.message || 'AI analysis failed');
+      setIsLoading(false);
+      setLoadingProgress(0);
+      
+      toast.error(t('dynamicInsights.aiAnalysisFailed'), {
+        duration: 4000
+      });
+    }
+  }, [cachedData, insights, userQuery, connectionId, analysisDepth, t]);
+
   const loadDynamicInsights = async () => {
     try {
       setIsLoading(true);
       setError(null);
+      setLoadingProgress(0);
+      
+      // Progress tracking
+      const progressInterval = setInterval(() => {
+        setLoadingProgress(prev => {
+          if (prev >= 80) {
+            clearInterval(progressInterval);
+            return prev;
+          }
+          return prev + 10;
+        });
+      }, 300);
       
       // If insights data is already provided (from DashboardGrid), use it directly
       if (insightsData) {
@@ -299,8 +477,18 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
         
         {/* Enhanced Department Distribution with Donut Chart */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          <div className="bg-white/90 backdrop-blur-xl rounded-2xl p-8 border border-gray-200/50 shadow-xl">
-            <h4 className="text-xl font-bold text-gray-900 mb-6 flex items-center">
+          <div className={cn(
+            "backdrop-blur-xl rounded-2xl p-8 shadow-xl",
+            resolvedTheme === 'cosmic' 
+              ? "bg-gray-900/70 border border-cyan-500/20" 
+              : resolvedTheme === 'dark' 
+              ? "bg-gray-800 border border-gray-700" 
+              : "bg-white/90 border border-gray-200/50"
+          )}>
+            <h4 className={cn(
+              "text-xl font-bold mb-6 flex items-center",
+              resolvedTheme === 'cosmic' ? "cosmic-text" : resolvedTheme === 'dark' ? "text-white" : "text-gray-900"
+            )}>
               <ChartPieIcon className="w-6 h-6 mr-3 text-blue-500" />
               Department Distribution
             </h4>
@@ -316,8 +504,18 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           </div>
           
           {/* Department Performance Bars */}
-          <div className="bg-white/90 backdrop-blur-xl rounded-2xl p-8 border border-gray-200/50 shadow-xl">
-            <h4 className="text-xl font-bold text-gray-900 mb-6 flex items-center">
+          <div className={cn(
+            "backdrop-blur-xl rounded-2xl p-8 shadow-xl",
+            resolvedTheme === 'cosmic' 
+              ? "bg-gray-900/70 border border-cyan-500/20" 
+              : resolvedTheme === 'dark' 
+              ? "bg-gray-800 border border-gray-700" 
+              : "bg-white/90 border border-gray-200/50"
+          )}>
+            <h4 className={cn(
+              "text-xl font-bold mb-6 flex items-center",
+              resolvedTheme === 'cosmic' ? "cosmic-text" : resolvedTheme === 'dark' ? "text-white" : "text-gray-900"
+            )}>
               <ChartBarIcon className="w-6 h-6 mr-3 text-purple-500" />
               Employee Distribution
             </h4>
@@ -341,8 +539,18 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           </h4>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {deptData.insights.map((insight, index) => (
-              <div key={index} className="bg-white/70 backdrop-blur-sm rounded-xl p-4 border border-blue-200/30">
-                <p className="text-gray-800 text-sm leading-relaxed">{insight}</p>
+              <div key={index} className={cn(
+                "backdrop-blur-sm rounded-xl p-4",
+                resolvedTheme === 'cosmic' 
+                  ? "bg-gray-800/50 border border-cyan-500/20" 
+                  : resolvedTheme === 'dark' 
+                  ? "bg-gray-700 border border-gray-600" 
+                  : "bg-white/70 border border-blue-200/30"
+              )}>
+                <p className={cn(
+                  "text-sm leading-relaxed",
+                  resolvedTheme === 'cosmic' ? "text-cyan-100" : resolvedTheme === 'dark' ? "text-gray-200" : "text-gray-800"
+                )}>{insight}</p>
               </div>
             ))}
           </div>
@@ -564,7 +772,37 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
 
   // Dynamic tab renderer that works with any data structure
   const renderDynamicTab = () => {
-    if (!insights?.data || !tabs[currentTab]) return null;
+    // Show AI analysis results if available
+    if (showAIAnalysis && aiAnalysis) {
+      return renderAIAnalysisResults();
+    }
+    
+    // If we have visualization data, use the intelligent visualization renderer
+    if (visualizationData && cachedData) {
+      return renderIntelligentVisualization();
+    }
+    
+    // Otherwise fall back to the old rendering logic
+    if (!insights?.data || !tabs[currentTab]) {
+      // Show a message if no data is available
+      return (
+        <div className="flex flex-col items-center justify-center py-16">
+          <InformationCircleIcon className="w-16 h-16 text-gray-400 mb-4" />
+          <p className={cn(
+            "text-lg font-medium mb-2",
+            resolvedTheme === 'cosmic' ? "text-cyan-200" : resolvedTheme === 'dark' ? "text-gray-300" : "text-gray-600"
+          )}>
+            {t('dynamicInsights.noDataAvailable')}
+          </p>
+          <p className={cn(
+            "text-sm",
+            resolvedTheme === 'cosmic' ? "text-cyan-300" : resolvedTheme === 'dark' ? "text-gray-400" : "text-gray-500"
+          )}>
+            {t('dynamicInsights.tryRefreshing')}
+          </p>
+        </div>
+      );
+    }
     
     const currentTabId = tabs[currentTab].id;
     
@@ -784,6 +1022,634 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
     );
   };
   
+  /**
+   * Enhanced intelligent visualization with comprehensive business analysis
+   * Features:
+   * - Multiple visualization types (bar, pie, line, scatter)
+   * - Detailed data table with export to CSV
+   * - Business intelligence insights
+   * - Summary statistics for numeric columns
+   * - Interactive charts with alternatives
+   */
+  const renderIntelligentVisualization = () => {
+    if (!visualizationData || !cachedData) {
+      return renderDepartmentsTab(); // Fallback to old rendering
+    }
+
+    // Extract column names from data
+    const columns = cachedData.length > 0 ? Object.keys(cachedData[0]) : [];
+    const numericColumns = columns.filter(col => 
+      cachedData.some(row => typeof row[col] === 'number')
+    );
+
+    // Calculate business insights
+    const calculateBusinessInsights = () => {
+      const insights = [];
+      
+      if (numericColumns.length > 0) {
+        numericColumns.forEach(col => {
+          const values = cachedData.map(row => parseFloat(row[col]) || 0);
+          const sum = values.reduce((a, b) => a + b, 0);
+          const avg = sum / values.length;
+          const max = Math.max(...values);
+          const min = Math.min(...values);
+          
+          if (max - min > avg * 0.5) {
+            insights.push(`High variance detected in ${col.replace(/_/g, ' ')}: ranges from ${min.toFixed(2)} to ${max.toFixed(2)}`);
+          }
+          
+          if (col.toLowerCase().includes('count') || col.toLowerCase().includes('total')) {
+            insights.push(`Total ${col.replace(/_/g, ' ')}: ${sum.toLocaleString()}, averaging ${avg.toFixed(1)} per record`);
+          }
+        });
+      }
+      
+      // Check for categorical patterns
+      const categoricalColumns = columns.filter(col => 
+        cachedData.some(row => typeof row[col] === 'string')
+      );
+      
+      categoricalColumns.forEach(col => {
+        const uniqueValues = [...new Set(cachedData.map(row => row[col]))];
+        if (uniqueValues.length < cachedData.length * 0.5) {
+          const distribution = {};
+          cachedData.forEach(row => {
+            distribution[row[col]] = (distribution[row[col]] || 0) + 1;
+          });
+          const topValue = Object.entries(distribution).sort((a, b) => b[1] - a[1])[0];
+          insights.push(`Most common ${col.replace(/_/g, ' ')}: ${topValue[0]} (${((topValue[1] / cachedData.length) * 100).toFixed(1)}% of records)`);
+        }
+      });
+      
+      return insights.slice(0, 6);
+    };
+
+    const businessInsights = calculateBusinessInsights();
+
+    return (
+      <div className="space-y-6">
+        {/* Enhanced Header with Stats */}
+        <div className={cn(
+          "backdrop-blur-xl rounded-2xl p-6 shadow-xl",
+          resolvedTheme === 'cosmic' 
+            ? "bg-gradient-to-r from-purple-900/70 to-pink-900/70 border border-cyan-500/20" 
+            : resolvedTheme === 'dark' 
+            ? "bg-gradient-to-r from-gray-800 to-gray-900 border border-gray-700" 
+            : "bg-gradient-to-r from-blue-50 to-indigo-50 border border-gray-200/50"
+        )}>
+          <div className="flex justify-between items-center mb-4">
+            <h3 className={cn(
+              "text-2xl font-bold flex items-center",
+              resolvedTheme === 'cosmic' ? "text-cyan-100" : resolvedTheme === 'dark' ? "text-white" : "text-gray-900"
+            )}>
+              <SparklesIcon className="w-8 h-8 mr-3 text-purple-500" />
+              {t('dynamicInsights.comprehensiveBusinessAnalysis')}
+            </h3>
+            <div className="flex items-center space-x-4">
+              <span className={cn(
+                "px-4 py-2 rounded-full text-sm font-medium",
+                resolvedTheme === 'cosmic' 
+                  ? "bg-cyan-900/50 text-cyan-200 border border-cyan-500/30" 
+                  : resolvedTheme === 'dark' 
+                  ? "bg-gray-700 text-gray-200" 
+                  : "bg-blue-100 text-blue-800"
+              )}>
+                {cachedData.length} {t('dynamicInsights.recordsAnalyzed')}
+              </span>
+              <span className={cn(
+                "px-4 py-2 rounded-full text-sm font-medium",
+                resolvedTheme === 'cosmic' 
+                  ? "bg-green-900/50 text-green-200 border border-green-500/30" 
+                  : resolvedTheme === 'dark' 
+                  ? "bg-green-900/30 text-green-300" 
+                  : "bg-green-100 text-green-800"
+              )}>
+                {columns.length} {t('dynamicInsights.dataDimensions')}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Multiple Visualization Types in Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Primary Visualization */}
+          <div className={cn(
+            "backdrop-blur-xl rounded-2xl p-6 shadow-xl lg:col-span-2",
+            resolvedTheme === 'cosmic' 
+              ? "bg-gray-900/70 border border-cyan-500/20" 
+              : resolvedTheme === 'dark' 
+              ? "bg-gray-800 border border-gray-700" 
+              : "bg-white/90 border border-gray-200/50"
+          )}>
+            <h4 className={cn(
+              "text-lg font-semibold mb-4",
+              resolvedTheme === 'cosmic' ? "text-cyan-100" : resolvedTheme === 'dark' ? "text-white" : "text-gray-900"
+            )}>{t('dynamicInsights.primaryAnalysisView')}</h4>
+            <IntelligentChartRenderer
+              visualization={visualizationData}
+              data={cachedData}
+              title={userQuery || t('dashboardTile.dataAnalysis')}
+              description={cachedData && cachedData.length > 0 
+                ? t('dynamicInsights.interactiveVisualization', { count: cachedData.length })
+                : ''
+              }
+              height={400}
+              onChartTypeChange={(newType) => {
+                console.log('Chart type changed to:', newType);
+              }}
+            />
+          </div>
+
+          {/* Alternative Visualizations */}
+          {visualizationData?.alternatives && visualizationData.alternatives.length > 0 && (
+            <>
+              {visualizationData.alternatives.slice(0, 2).map((altViz: any, index: number) => (
+                <div key={index} className={cn(
+                  "backdrop-blur-xl rounded-2xl p-6 shadow-xl",
+                  resolvedTheme === 'cosmic' 
+                    ? "bg-gray-900/70 border border-cyan-500/20" 
+                    : resolvedTheme === 'dark' 
+                    ? "bg-gray-800 border border-gray-700" 
+                    : "bg-white/90 border border-gray-200/50"
+                )}>
+                  <h4 className={cn(
+                    "text-lg font-semibold mb-4",
+                    resolvedTheme === 'cosmic' ? "text-cyan-100" : resolvedTheme === 'dark' ? "text-white" : "text-gray-900"
+                  )}>
+                    {altViz.type === 'pie' ? t('dynamicInsights.distributionAnalysis') : 
+                     altViz.type === 'line' ? t('dynamicInsights.trendAnalysis') :
+                     altViz.type === 'scatter' ? t('dynamicInsights.correlationAnalysis') : 
+                     t('dynamicInsights.alternativeView')}
+                  </h4>
+                  <div className="h-64">
+                    <IntelligentChartRenderer
+                      visualization={{primary: altViz, alternatives: []}}
+                      data={cachedData}
+                      title=""
+                      height={240}
+                    />
+                  </div>
+                </div>
+              ))}
+            </>
+          )}
+        </div>
+
+        {/* Detailed Data Table */}
+        <div className={cn(
+          "backdrop-blur-xl rounded-2xl p-6 shadow-xl",
+          resolvedTheme === 'cosmic' 
+            ? "bg-gray-900/70 border border-cyan-500/20" 
+            : resolvedTheme === 'dark' 
+            ? "bg-gray-800 border border-gray-700" 
+            : "bg-white/90 border border-gray-200/50"
+        )}>
+          <div className="flex justify-between items-center mb-4">
+            <h4 className={cn(
+              "text-xl font-bold flex items-center",
+              resolvedTheme === 'cosmic' ? "cosmic-text" : resolvedTheme === 'dark' ? "text-white" : "text-gray-900"
+            )}>
+              <DocumentTextIcon className="w-6 h-6 mr-3 text-blue-500" />
+              {t('dynamicInsights.detailedDataRecords')}
+            </h4>
+            <button
+              onClick={() => {
+                const csv = [columns.join(','), ...cachedData.map(row => 
+                  columns.map(col => JSON.stringify(row[col] || '')).join(',')
+                )].join('\n');
+                const blob = new Blob([csv], { type: 'text/csv' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'data-export.csv';
+                a.click();
+              }}
+              className={cn(
+                "px-4 py-2 rounded-lg flex items-center space-x-2 transition-all hover:scale-105",
+                resolvedTheme === 'cosmic' 
+                  ? "bg-cyan-900/50 text-cyan-200 hover:bg-cyan-800/50 border border-cyan-500/30" 
+                  : resolvedTheme === 'dark' 
+                  ? "bg-gray-700 text-gray-200 hover:bg-gray-600" 
+                  : "bg-blue-100 text-blue-800 hover:bg-blue-200"
+              )}
+            >
+              <ArrowPathIcon className="w-4 h-4" />
+              <span>{t('dynamicInsights.exportCSV')}</span>
+            </button>
+          </div>
+          
+          <div className="overflow-x-auto">
+            <table className={cn(
+              "w-full text-sm",
+              resolvedTheme === 'cosmic' ? "text-cyan-100" : resolvedTheme === 'dark' ? "text-gray-200" : "text-gray-700"
+            )}>
+              <thead>
+                <tr className={cn(
+                  "border-b",
+                  resolvedTheme === 'cosmic' ? "border-cyan-500/20" : resolvedTheme === 'dark' ? "border-gray-600" : "border-gray-200"
+                )}>
+                  {columns.map((col, index) => (
+                    <th key={index} className="px-4 py-3 text-left font-semibold">
+                      {col.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {cachedData.slice(0, 10).map((row, rowIndex) => (
+                  <tr key={rowIndex} className={cn(
+                    "border-b transition-colors hover:bg-opacity-50",
+                    resolvedTheme === 'cosmic' 
+                      ? "border-cyan-500/10 hover:bg-cyan-900/20" 
+                      : resolvedTheme === 'dark' 
+                      ? "border-gray-700 hover:bg-gray-700/50" 
+                      : "border-gray-100 hover:bg-blue-50/50"
+                  )}>
+                    {columns.map((col, colIndex) => (
+                      <td key={colIndex} className="px-4 py-3">
+                        {typeof row[col] === 'number' 
+                          ? row[col].toLocaleString() 
+                          : row[col] || '-'}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {cachedData && cachedData.length > 10 && (
+              <div className={cn(
+                "text-center py-4 text-sm",
+                resolvedTheme === 'cosmic' ? "text-cyan-300" : resolvedTheme === 'dark' ? "text-gray-400" : "text-gray-600"
+              )}>
+                {t('dynamicInsights.showingRecords', { shown: 10, total: cachedData.length })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Enhanced Business Insights */}
+        <div className={cn(
+          "backdrop-blur-xl rounded-2xl p-6 shadow-xl",
+          resolvedTheme === 'cosmic' 
+            ? "bg-gradient-to-r from-purple-900/70 to-pink-900/70 border border-cyan-500/20" 
+            : resolvedTheme === 'dark' 
+            ? "bg-gradient-to-r from-gray-800 to-gray-900 border border-gray-700" 
+            : "bg-gradient-to-r from-purple-50 to-pink-50 border border-purple-200/50"
+        )}>
+          <h4 className={cn(
+            "text-xl font-bold mb-6 flex items-center",
+            resolvedTheme === 'cosmic' ? "cosmic-text" : resolvedTheme === 'dark' ? "text-white" : "text-gray-900"
+          )}>
+            <LightBulbIcon className="w-6 h-6 mr-3 text-yellow-500" />
+            {t('dynamicInsights.businessIntelligenceInsights')}
+          </h4>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+            {businessInsights.map((insight, index) => (
+              <div key={index} className={cn(
+                "backdrop-blur-sm rounded-xl p-4 flex items-start space-x-3",
+                resolvedTheme === 'cosmic' 
+                  ? "bg-gray-800/50 border border-cyan-500/20" 
+                  : resolvedTheme === 'dark' 
+                  ? "bg-gray-700/50 border border-gray-600" 
+                  : "bg-white/70 border border-purple-200/30"
+              )}>
+                <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 bg-gradient-to-r ${
+                  ['from-blue-500 to-blue-600', 'from-green-500 to-green-600', 
+                   'from-purple-500 to-purple-600', 'from-orange-500 to-orange-600',
+                   'from-pink-500 to-pink-600', 'from-indigo-500 to-indigo-600'][index % 6]
+                }`}>
+                  <span className="text-white text-xs font-bold">{index + 1}</span>
+                </div>
+                <p className={cn(
+                  "text-sm leading-relaxed",
+                  resolvedTheme === 'cosmic' ? "text-cyan-100" : resolvedTheme === 'dark' ? "text-gray-200" : "text-gray-800"
+                )}>{insight}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* AI-Generated Insights if available */}
+          {visualizationData?.insights && visualizationData.insights.length > 0 && (
+            <>
+              <h5 className={cn(
+                "text-lg font-semibold mb-4 flex items-center",
+                resolvedTheme === 'cosmic' ? "text-cyan-200" : resolvedTheme === 'dark' ? "text-gray-200" : "text-gray-800"
+              )}>
+                <SparklesIcon className="w-5 h-5 mr-2 text-purple-500" />
+                {t('dynamicInsights.aiPoweredAnalysisTitle')}
+              </h5>
+              <div className="grid grid-cols-1 gap-3">
+                {visualizationData.insights.slice(0, 4).map((insight: string, index: number) => (
+                  <div key={index} className={cn(
+                    "backdrop-blur-sm rounded-lg p-3 border-l-4",
+                    resolvedTheme === 'cosmic' 
+                      ? "bg-gray-800/30 border-cyan-500" 
+                      : resolvedTheme === 'dark' 
+                      ? "bg-gray-700/30 border-purple-500" 
+                      : "bg-white/50 border-purple-500"
+                  )}>
+                    <p className={cn(
+                      "text-sm",
+                      resolvedTheme === 'cosmic' ? "text-cyan-100" : resolvedTheme === 'dark' ? "text-gray-200" : "text-gray-700"
+                    )}>{insight}</p>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Summary Statistics Grid */}
+        {numericColumns.length > 0 && (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {numericColumns.slice(0, 4).map((col, index) => {
+              const values = cachedData.map(row => parseFloat(row[col]) || 0);
+              const sum = values.reduce((a, b) => a + b, 0);
+              const avg = sum / values.length;
+              const max = Math.max(...values);
+              const min = Math.min(...values);
+              
+              return (
+                <MetricCard
+                  key={index}
+                  title={col.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                  value={avg.toFixed(1)}
+                  description={`Min: ${min.toFixed(1)} | Max: ${max.toFixed(1)}`}
+                  icon={<ChartBarIcon className="w-6 h-6" />}
+                  color={`from-${['blue', 'green', 'purple', 'orange'][index % 4]}-500 to-${['blue', 'green', 'purple', 'orange'][index % 4]}-600`}
+                  animated={true}
+                />
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  // Render AI Analysis Results
+  const renderAIAnalysisResults = () => {
+    if (!aiAnalysis) return null;
+    
+    return (
+      <div className="space-y-6">
+        {/* Summary Card */}
+        <div className={cn(
+          "backdrop-blur-xl rounded-2xl p-6 shadow-xl",
+          resolvedTheme === 'cosmic' 
+            ? "bg-gradient-to-r from-purple-900/70 to-pink-900/70 border border-cyan-500/20" 
+            : resolvedTheme === 'dark' 
+            ? "bg-gradient-to-r from-gray-800 to-gray-900 border border-gray-700" 
+            : "bg-gradient-to-r from-blue-50 to-indigo-50 border border-gray-200/50"
+        )}>
+          <div className="flex items-start space-x-4">
+            <BeakerIcon className="w-8 h-8 text-purple-500 flex-shrink-0" />
+            <div>
+              <h3 className={cn(
+                "text-xl font-bold mb-2",
+                resolvedTheme === 'cosmic' ? "text-cyan-100" : resolvedTheme === 'dark' ? "text-white" : "text-gray-900"
+              )}>
+                {t('dynamicInsights.comprehensiveAnalysisTitle')}
+              </h3>
+              <p className={cn(
+                "text-sm mb-4",
+                resolvedTheme === 'cosmic' ? "text-cyan-200" : resolvedTheme === 'dark' ? "text-gray-300" : "text-gray-700"
+              )}>
+                {(() => {
+                  // Parse the overview to extract numbers for translation
+                  const match = aiAnalysis.summary.overview.match(/Analyzed (\d+) records across (\d+) dimensions with (\d+) quantitative metrics/);
+                  if (match) {
+                    return t('dynamicInsights.analysisOverview', {
+                      records: match[1],
+                      dimensions: match[2],
+                      metrics: match[3]
+                    });
+                  }
+                  return aiAnalysis.summary.overview;
+                })()}
+              </p>
+              <div className="flex items-center space-x-4">
+                <div className="flex items-center space-x-2">
+                  <CheckCircleIcon className="w-5 h-5 text-green-500" />
+                  <span className={cn(
+                    "text-sm",
+                    resolvedTheme === 'cosmic' ? "text-cyan-200" : resolvedTheme === 'dark' ? "text-gray-300" : "text-gray-600"
+                  )}>
+                    {t('dynamicInsights.dataQuality')}: {aiAnalysis.summary.dataQuality}%
+                  </span>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <BoltIcon className="w-5 h-5 text-yellow-500" />
+                  <span className={cn(
+                    "text-sm",
+                    resolvedTheme === 'cosmic' ? "text-cyan-200" : resolvedTheme === 'dark' ? "text-gray-300" : "text-gray-600"
+                  )}>
+                    {t('dynamicInsights.confidence')}: {aiAnalysis.summary.confidence}%
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        {/* Key Findings */}
+        {aiAnalysis.summary.keyFindings.length > 0 && (
+          <div className={cn(
+            "backdrop-blur-xl rounded-2xl p-6 shadow-xl",
+            resolvedTheme === 'cosmic' 
+              ? "bg-gray-900/70 border border-cyan-500/20" 
+              : resolvedTheme === 'dark' 
+              ? "bg-gray-800 border border-gray-700" 
+              : "bg-white/90 border border-gray-200/50"
+          )}>
+            <h4 className={cn(
+              "text-lg font-bold mb-4 flex items-center",
+              resolvedTheme === 'cosmic' ? "text-cyan-100" : resolvedTheme === 'dark' ? "text-white" : "text-gray-900"
+            )}>
+              <LightBulbIcon className="w-6 h-6 mr-2 text-yellow-500" />
+              {t('dynamicInsights.keyFindings')}
+            </h4>
+            <div className="space-y-2">
+              {aiAnalysis.summary.keyFindings.map((finding, index) => (
+                <div key={index} className={cn(
+                  "flex items-start space-x-3 p-3 rounded-lg",
+                  resolvedTheme === 'cosmic' 
+                    ? "bg-cyan-900/30 border border-cyan-500/20" 
+                    : resolvedTheme === 'dark' 
+                    ? "bg-gray-700/50" 
+                    : "bg-blue-50 border border-blue-200"
+                )}>
+                  <span className="text-purple-500 font-bold">{index + 1}.</span>
+                  <p className={cn(
+                    "text-sm",
+                    resolvedTheme === 'cosmic' ? "text-cyan-100" : resolvedTheme === 'dark' ? "text-gray-200" : "text-gray-700"
+                  )}>
+                    {finding}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        
+        {/* AI Insights */}
+        {aiAnalysis.insights.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {aiAnalysis.insights.slice(0, 6).map((insight, index) => (
+              <div key={index} className={cn(
+                "backdrop-blur-xl rounded-xl p-4 shadow-lg",
+                resolvedTheme === 'cosmic' 
+                  ? "bg-gray-900/70 border border-cyan-500/20" 
+                  : resolvedTheme === 'dark' 
+                  ? "bg-gray-800 border border-gray-700" 
+                  : "bg-white border border-gray-200"
+              )}>
+                <div className="flex items-start justify-between mb-2">
+                  <h5 className={cn(
+                    "font-semibold text-sm",
+                    resolvedTheme === 'cosmic' ? "text-cyan-100" : resolvedTheme === 'dark' ? "text-white" : "text-gray-900"
+                  )}>
+                    {insight.title}
+                  </h5>
+                  <span className={cn(
+                    "px-2 py-1 rounded-full text-xs font-medium",
+                    insight.impact === 'high' 
+                      ? "bg-red-100 text-red-700" 
+                      : insight.impact === 'medium' 
+                      ? "bg-yellow-100 text-yellow-700" 
+                      : "bg-green-100 text-green-700"
+                  )}>
+                    {insight.impact}
+                  </span>
+                </div>
+                <p className={cn(
+                  "text-xs mb-3",
+                  resolvedTheme === 'cosmic' ? "text-cyan-200" : resolvedTheme === 'dark' ? "text-gray-300" : "text-gray-600"
+                )}>
+                  {insight.description}
+                </p>
+                {insight.suggestedAction && (
+                  <div className={cn(
+                    "pt-3 border-t",
+                    resolvedTheme === 'cosmic' ? "border-cyan-500/20" : resolvedTheme === 'dark' ? "border-gray-700" : "border-gray-200"
+                  )}>
+                    <p className={cn(
+                      "text-xs font-medium",
+                      resolvedTheme === 'cosmic' ? "text-purple-300" : resolvedTheme === 'dark' ? "text-purple-400" : "text-purple-600"
+                    )}>
+                      💡 {insight.suggestedAction}
+                    </p>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        
+        {/* Recommendations */}
+        {aiAnalysis.recommendations.length > 0 && (
+          <div className={cn(
+            "backdrop-blur-xl rounded-2xl p-6 shadow-xl",
+            resolvedTheme === 'cosmic' 
+              ? "bg-gradient-to-r from-purple-900/70 to-pink-900/70 border border-cyan-500/20" 
+              : resolvedTheme === 'dark' 
+              ? "bg-gradient-to-r from-gray-800 to-gray-900 border border-gray-700" 
+              : "bg-gradient-to-r from-orange-50 to-red-50 border border-orange-200"
+          )}>
+            <h4 className={cn(
+              "text-xl font-bold mb-6 flex items-center",
+              resolvedTheme === 'cosmic' ? "text-cyan-100" : resolvedTheme === 'dark' ? "text-white" : "text-gray-900"
+            )}>
+              <SparklesIcon className="w-6 h-6 mr-3 text-orange-500" />
+              {t('dynamicInsights.aiRecommendations')}
+            </h4>
+            <div className="space-y-4">
+              {aiAnalysis.recommendations.slice(0, 3).map((rec, index) => (
+                <div key={rec.id} className={cn(
+                  "backdrop-blur-sm rounded-xl p-4",
+                  resolvedTheme === 'cosmic' 
+                    ? "bg-gray-800/50 border border-cyan-500/20" 
+                    : resolvedTheme === 'dark' 
+                    ? "bg-gray-700/50 border border-gray-600" 
+                    : "bg-white/70 border border-orange-200"
+                )}>
+                  <div className="flex items-start space-x-3">
+                    <div className={cn(
+                      "w-8 h-8 rounded-full flex items-center justify-center text-white font-bold flex-shrink-0",
+                      rec.priority === 'critical' ? "bg-red-500" :
+                      rec.priority === 'high' ? "bg-orange-500" :
+                      rec.priority === 'medium' ? "bg-yellow-500" : "bg-green-500"
+                    )}>
+                      {index + 1}
+                    </div>
+                    <div className="flex-1">
+                      <h5 className={cn(
+                        "font-semibold mb-1",
+                        resolvedTheme === 'cosmic' ? "text-cyan-100" : resolvedTheme === 'dark' ? "text-white" : "text-gray-900"
+                      )}>
+                        {rec.title}
+                      </h5>
+                      <p className={cn(
+                        "text-sm mb-2",
+                        resolvedTheme === 'cosmic' ? "text-cyan-200" : resolvedTheme === 'dark' ? "text-gray-300" : "text-gray-700"
+                      )}>
+                        {rec.description}
+                      </p>
+                      <div className="flex items-center space-x-4 text-xs">
+                        <span className={cn(
+                          "flex items-center",
+                          resolvedTheme === 'cosmic' ? "text-cyan-300" : resolvedTheme === 'dark' ? "text-gray-400" : "text-gray-600"
+                        )}>
+                          <ArrowTrendingUpIcon className="w-4 h-4 mr-1" />
+                          {rec.expectedImpact}
+                        </span>
+                        <span className={cn(
+                          "flex items-center",
+                          resolvedTheme === 'cosmic' ? "text-cyan-300" : resolvedTheme === 'dark' ? "text-gray-400" : "text-gray-600"
+                        )}>
+                          <ClockIcon className="w-4 h-4 mr-1" />
+                          {rec.timeline}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        
+        {/* Export Button */}
+        <div className="flex justify-center pt-4">
+          <button
+            onClick={() => {
+              const dataStr = JSON.stringify(aiAnalysis, null, 2);
+              const blob = new Blob([dataStr], { type: 'application/json' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = 'ai-analysis-results.json';
+              a.click();
+            }}
+            className={cn(
+              "flex items-center space-x-2 px-6 py-3 rounded-xl font-medium transition-all",
+              "shadow-lg hover:shadow-xl transform hover:scale-105",
+              resolvedTheme === 'cosmic'
+                ? "bg-cyan-600 text-white hover:bg-cyan-500"
+                : resolvedTheme === 'dark'
+                ? "bg-gray-700 text-white hover:bg-gray-600"
+                : "bg-blue-600 text-white hover:bg-blue-700"
+            )}
+          >
+            <ArrowDownTrayIcon className="w-5 h-5" />
+            <span>{t('dynamicInsights.exportAnalysis')}</span>
+          </button>
+        </div>
+      </div>
+    );
+  };
+  
   const renderInsightsTab = () => {
     if (!insights?.data.recommendations) return null;
     
@@ -847,39 +1713,135 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-      <div className="bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl max-w-7xl w-full max-h-[95vh] overflow-hidden border border-white/20">
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 z-50">
+      {/* Success Notification */}
+      {successMessage && (
+        <div className={cn(
+          "fixed top-4 right-4 z-60 flex items-center space-x-3 px-6 py-4 rounded-xl shadow-2xl animate-slideInRight",
+          resolvedTheme === 'cosmic'
+            ? "bg-gradient-to-r from-green-900/90 to-emerald-900/90 border border-green-500/30"
+            : resolvedTheme === 'dark'
+            ? "bg-green-900/90 border border-green-700"
+            : "bg-green-50 border border-green-200"
+        )}>
+          <CheckCircleIcon className={cn(
+            "w-6 h-6",
+            resolvedTheme === 'cosmic' ? "text-green-300" : resolvedTheme === 'dark' ? "text-green-400" : "text-green-600"
+          )} />
+          <span className={cn(
+            "font-medium",
+            resolvedTheme === 'cosmic' ? "text-green-100" : resolvedTheme === 'dark' ? "text-green-200" : "text-green-800"
+          )}>
+            {successMessage}
+          </span>
+        </div>
+      )}
+      
+      <div className={cn(
+        "backdrop-blur-xl rounded-xl sm:rounded-3xl shadow-2xl w-full max-w-full sm:max-w-[90vw] xl:max-w-[85vw] 2xl:max-w-[80vw] max-h-[100vh] sm:max-h-[90vh] overflow-hidden",
+        resolvedTheme === 'cosmic' 
+          ? "bg-gray-900/95 border border-cyan-500/30" 
+          : resolvedTheme === 'dark' 
+          ? "bg-gray-900/95 border border-gray-700" 
+          : "bg-white/95 border border-white/20",
+        "transition-all duration-300 ease-out transform",
+        isOpen ? "scale-100 opacity-100" : "scale-95 opacity-0"
+      )}>
         {/* Enhanced Header with Gradient */}
-        <div className="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 p-8 text-white relative overflow-hidden">
-          <div className="absolute inset-0 bg-white/10 transform -skew-y-1"></div>
-          <div className="absolute inset-0 bg-gradient-to-r from-blue-400/20 via-purple-400/20 to-pink-400/20 animate-pulse"></div>
+        <div className={cn(
+          "p-8 text-white relative overflow-hidden",
+          resolvedTheme === 'cosmic' 
+            ? "bg-gradient-to-r from-cyan-900 via-purple-900 to-pink-900" 
+            : resolvedTheme === 'dark'
+            ? "bg-gradient-to-r from-gray-800 via-gray-900 to-black"
+            : "bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600"
+        )}>
+          <div className={cn(
+            "absolute inset-0 transform -skew-y-1",
+            resolvedTheme === 'cosmic' ? "bg-cyan-500/10" : "bg-white/10"
+          )}></div>
+          <div className={cn(
+            "absolute inset-0 animate-pulse",
+            resolvedTheme === 'cosmic' 
+              ? "bg-gradient-to-r from-cyan-400/20 via-purple-400/20 to-pink-400/20"
+              : "bg-gradient-to-r from-blue-400/20 via-purple-400/20 to-pink-400/20"
+          )}></div>
           <div className="relative z-10 flex items-center justify-between">
             <div className="flex items-center space-x-6">
               <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm shadow-xl">
                 <SparklesIcon className="w-8 h-8 text-white" />
               </div>
               <div>
-                <h1 className="text-3xl font-bold mb-2">Dynamic Business Intelligence</h1>
+                <h1 className="text-3xl font-bold mb-2">{t('dynamicInsights.title')}</h1>
                 <p className="text-purple-100 opacity-90 text-lg">
-                  {isLoading ? 'Generating real-time insights...' : 'AI-powered analysis with real data'}
+                  {isLoading ? t('dynamicInsights.generatingInsights') : 
+                   visualizationData ? t('dynamicInsights.subtitle') :
+                   t('dynamicInsights.aiPoweredAnalysis')}
                 </p>
               </div>
             </div>
             
             <div className="flex items-center space-x-4">
-              <button
-                onClick={() => setShowSaveModal(true)}
-                className="flex items-center px-4 py-2 bg-white text-purple-600 rounded-xl hover:bg-purple-50 transition-all duration-200 shadow-lg hover:shadow-xl font-semibold"
-                title="Save to Dashboard"
-              >
-                <PlusCircleIcon className="w-5 h-5 mr-2" />
-                Save to Dashboard
-              </button>
+              {/* Enhanced AI Analysis Button - Only show when we have data */}
+              {(cachedData || insights || insightsData || visualizationData) && (
+                <EnhancedAIButton
+                  onClick={handleAIAnalysis}
+                  loading={isLoading && showAIAnalysis}
+                  disabled={!cachedData && !insights && !insightsData && !visualizationData}
+                  dataAvailable={!!(cachedData || insights || insightsData || visualizationData)}
+                  analysisReady={!!aiAnalysis}
+                />
+              )}
+              
+              {/* Analysis Depth Selector - Only show when AI analysis is active */}
+              {showAIAnalysis && aiAnalysis && !isLoading && (
+                <div className="flex items-center space-x-2">
+                  <label className="text-sm text-white/80">Depth:</label>
+                  <select
+                    value={analysisDepth}
+                    onChange={(e) => {
+                      setAnalysisDepth(e.target.value as 'quick' | 'standard' | 'deep');
+                      // Re-run analysis with new depth
+                      handleAIAnalysis();
+                    }}
+                    className={cn(
+                      "px-3 py-1 rounded-lg text-sm font-medium transition-all",
+                      resolvedTheme === 'cosmic'
+                        ? "bg-cyan-900/50 text-cyan-200 border border-cyan-500/30"
+                        : resolvedTheme === 'dark'
+                        ? "bg-gray-700 text-gray-200"
+                        : "bg-white/90 text-purple-700"
+                    )}
+                  >
+                    <option value="quick">Quick</option>
+                    <option value="standard">Standard</option>
+                    <option value="deep">Deep</option>
+                  </select>
+                </div>
+              )}
+              
+              {!isFromDashboard && (
+                <button
+                  onClick={() => setShowSaveModal(true)}
+                  className={cn(
+                    "flex items-center px-4 py-2 rounded-xl transition-all duration-200 shadow-lg hover:shadow-xl font-semibold",
+                    resolvedTheme === 'cosmic'
+                      ? "bg-cyan-500 text-black hover:bg-cyan-400"
+                      : resolvedTheme === 'dark'
+                      ? "bg-gray-700 text-white hover:bg-gray-600"
+                      : "bg-white text-purple-600 hover:bg-purple-50"
+                  )}
+                  title={t('dynamicInsights.saveToDashboard')}
+                >
+                  <PlusCircleIcon className="w-5 h-5 mr-2" />
+                  {t('dynamicInsights.saveToDashboard')}
+                </button>
+              )}
               
               <button
                 onClick={loadDynamicInsights}
                 className="p-3 bg-white/20 text-white rounded-xl hover:bg-white/30 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:scale-110"
-                title="Refresh insights"
+                title={t('dynamicInsights.refreshInsights')}
               >
                 <ArrowPathIcon className="w-6 h-6" />
               </button>
@@ -887,6 +1849,7 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
               <button
                 onClick={onClose}
                 className="p-3 bg-white/20 text-white rounded-xl hover:bg-white/30 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:scale-110"
+                aria-label={t('dynamicInsights.close')}
               >
                 <XMarkIcon className="w-6 h-6" />
               </button>
@@ -894,7 +1857,7 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           </div>
         </div>
 
-        {/* Enhanced Loading State */}
+        {/* Enhanced Loading State with Progress */}
         {isLoading && (
           <div className="p-16 text-center">
             <div className="relative w-24 h-24 mx-auto mb-8">
@@ -906,27 +1869,73 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
               
               {/* Center icon */}
               <div className="absolute inset-6 rounded-full bg-gradient-to-r from-purple-500 to-pink-600 flex items-center justify-center">
-                <SparklesIcon className="w-6 h-6 text-white animate-pulse" />
+                {showAIAnalysis ? (
+                  <BeakerIcon className="w-6 h-6 text-white animate-pulse" />
+                ) : (
+                  <SparklesIcon className="w-6 h-6 text-white animate-pulse" />
+                )}
               </div>
             </div>
             
-            <h3 className="text-2xl font-bold text-gray-800 mb-4">Analyzing Real Data</h3>
-            <p className="text-gray-600 text-lg mb-6">Connecting to your database and generating AI-powered insights...</p>
+            {/* Progress Bar */}
+            {loadingProgress > 0 && (
+              <div className="max-w-md mx-auto mb-6">
+                <div className="h-3 bg-gray-200 rounded-full overflow-hidden">
+                  <div 
+                    className="h-full bg-gradient-to-r from-purple-500 to-pink-600 transition-all duration-500 ease-out"
+                    style={{ width: `${loadingProgress}%` }}
+                  />
+                </div>
+                <p className={cn(
+                  "text-sm mt-2",
+                  resolvedTheme === 'cosmic' ? "text-cyan-200" : resolvedTheme === 'dark' ? "text-gray-300" : "text-gray-600"
+                )}>
+                  {loadingProgress.toFixed(0)}% {t('dynamicInsights.complete')}
+                </p>
+              </div>
+            )}
+            
+            <h3 className={cn(
+              "text-2xl font-bold mb-4",
+              resolvedTheme === 'cosmic' ? "text-cyan-100" : resolvedTheme === 'dark' ? "text-white" : "text-gray-800"
+            )}>{t('dynamicInsights.analyzingRealData')}</h3>
+            <p className={cn(
+              "text-lg mb-6",
+              resolvedTheme === 'cosmic' ? "text-cyan-200" : resolvedTheme === 'dark' ? "text-gray-300" : "text-gray-600"
+            )}>{t('dynamicInsights.connectingToDatabase')}</p>
             
             {/* Loading phases */}
             <div className="space-y-3 max-w-md mx-auto">
               {[
-                'Connecting to database...',
-                'Analyzing data patterns...',
-                'Generating insights...',
-                'Creating visualizations...'
+                t('dynamicInsights.connectingPhase'),
+                t('dynamicInsights.analyzingPhase'),
+                t('dynamicInsights.generatingPhase'),
+                t('dynamicInsights.creatingPhase')
               ].map((phase, index) => (
-                <div key={index} className={`flex items-center space-x-3 p-3 rounded-lg transition-all duration-500 ${
-                  animationPhase >= index ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-500'
-                }`}>
-                  <div className={`w-4 h-4 rounded-full ${
-                    animationPhase >= index ? 'bg-purple-500 animate-pulse' : 'bg-gray-300'
-                  }`}></div>
+                <div key={index} className={cn(
+                  "flex items-center space-x-3 p-3 rounded-lg transition-all duration-500",
+                  animationPhase >= index 
+                    ? resolvedTheme === 'cosmic'
+                      ? "bg-cyan-900/50 text-cyan-200"
+                      : resolvedTheme === 'dark'
+                      ? "bg-purple-900/50 text-purple-200"
+                      : "bg-purple-100 text-purple-800"
+                    : resolvedTheme === 'cosmic'
+                    ? "bg-gray-800/30 text-gray-500"
+                    : resolvedTheme === 'dark'
+                    ? "bg-gray-800/50 text-gray-500"
+                    : "bg-gray-100 text-gray-500"
+                )}>
+                  <div className={cn(
+                    "w-4 h-4 rounded-full",
+                    animationPhase >= index 
+                      ? resolvedTheme === 'cosmic'
+                        ? "bg-cyan-500 animate-pulse"
+                        : "bg-purple-500 animate-pulse"
+                      : resolvedTheme === 'cosmic' || resolvedTheme === 'dark'
+                      ? "bg-gray-600"
+                      : "bg-gray-300"
+                  )}></div>
                   <span className="text-sm font-medium">{phase}</span>
                 </div>
               ))}
@@ -938,49 +1947,95 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
         {error && !isLoading && (
           <div className="p-16 text-center">
             <ExclamationTriangleIcon className="w-20 h-20 text-amber-500 mx-auto mb-6" />
-            <h3 className="text-2xl font-bold text-gray-800 mb-4">Connection Issue</h3>
-            <p className="text-gray-600 mb-8 text-lg">{error}</p>
+            <h3 className={cn(
+              "text-2xl font-bold mb-4",
+              resolvedTheme === 'cosmic' ? "text-cyan-100" : resolvedTheme === 'dark' ? "text-white" : "text-gray-800"
+            )}>{t('dynamicInsights.connectionIssue')}</h3>
+            <p className={cn(
+              "mb-8 text-lg",
+              resolvedTheme === 'cosmic' ? "text-cyan-200" : resolvedTheme === 'dark' ? "text-gray-300" : "text-gray-600"
+            )}>{error}</p>
             <button
               onClick={loadDynamicInsights}
               className="bg-gradient-to-r from-purple-600 to-pink-600 text-white px-8 py-4 rounded-xl font-semibold hover:from-purple-700 hover:to-pink-700 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:scale-105"
             >
-              Try Again
+              {t('dynamicInsights.tryAgain')}
             </button>
           </div>
         )}
 
+        {/* No Data State */}
+        {!isLoading && !error && !insights && !visualizationData && !cachedData && !insightsData && (
+          <div className="p-16 text-center">
+            <InformationCircleIcon className="w-20 h-20 text-gray-400 mx-auto mb-6" />
+            <h3 className={cn(
+              "text-2xl font-bold mb-4",
+              resolvedTheme === 'cosmic' ? "text-cyan-100" : resolvedTheme === 'dark' ? "text-white" : "text-gray-800"
+            )}>{t('dynamicInsights.noDataAvailable')}</h3>
+            <p className={cn(
+              "mb-8 text-lg",
+              resolvedTheme === 'cosmic' ? "text-cyan-200" : resolvedTheme === 'dark' ? "text-gray-300" : "text-gray-600"
+            )}>{t('dynamicInsights.tryRefreshing')}</p>
+            <button
+              onClick={loadDynamicInsights}
+              className="bg-gradient-to-r from-purple-600 to-pink-600 text-white px-8 py-4 rounded-xl font-semibold hover:from-purple-700 hover:to-pink-700 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:scale-105"
+            >
+              {t('dynamicInsights.tryAgain')}
+            </button>
+          </div>
+        )}
+        
         {/* Dashboard Content */}
-        {!isLoading && !error && insights && (
+        {!isLoading && !error && (insights || (visualizationData && cachedData) || insightsData) && (
           <>
-            {/* Enhanced Tab Navigation */}
-            <div className="bg-gradient-to-r from-gray-50 via-blue-50 to-purple-50 border-b px-8 py-6">
-              <div className="flex space-x-2 overflow-x-auto">
-                {tabs.map((tab, index) => (
-                  <button
-                    key={tab.id}
-                    onClick={() => setCurrentTab(index)}
-                    className={`flex items-center space-x-3 px-6 py-4 rounded-xl text-sm font-semibold transition-all duration-300 whitespace-nowrap transform hover:scale-105 ${
-                      currentTab === index
-                        ? `bg-gradient-to-r ${tab.color} text-white shadow-xl border-2 border-white/20`
-                        : 'text-gray-600 hover:text-gray-900 hover:bg-white/60 border-2 border-transparent'
-                    }`}
-                  >
-                    <div className={`w-6 h-6 ${currentTab === index ? 'text-white' : 'text-gray-500'}`}>
-                      {tab.icon}
-                    </div>
-                    <span>{tab.name}</span>
-                  </button>
-                ))}
+            {/* Enhanced Tab Navigation - Only show if more than one tab */}
+            {tabs.length > 1 && (
+              <div className="bg-gradient-to-r from-gray-50 via-blue-50 to-purple-50 border-b px-8 py-6">
+                <div className="flex space-x-2 overflow-x-auto">
+                  {tabs.map((tab, index) => (
+                    <button
+                      key={tab.id}
+                      onClick={() => setCurrentTab(index)}
+                      className={`flex items-center space-x-3 px-6 py-4 rounded-xl text-sm font-semibold transition-all duration-300 whitespace-nowrap transform hover:scale-105 ${
+                        currentTab === index
+                          ? `bg-gradient-to-r ${tab.color} text-white shadow-xl border-2 border-white/20`
+                          : 'text-gray-600 hover:text-gray-900 hover:bg-white/60 border-2 border-transparent'
+                      }`}
+                    >
+                      <div className={`w-6 h-6 ${currentTab === index ? 'text-white' : 'text-gray-500'}`}>
+                        {tab.icon}
+                      </div>
+                      <span>{tab.name}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Tab Content with Enhanced Backgrounds */}
-            <div className={`p-8 max-h-[70vh] overflow-y-auto bg-gradient-to-br ${tabs[currentTab]?.gradient || 'from-gray-50 to-blue-50'}`}>
+            <div className={cn(
+              "p-8 min-h-[60vh] max-h-[75vh] overflow-y-auto",
+              resolvedTheme === 'cosmic' 
+                ? "bg-gradient-to-br from-gray-900 via-purple-900/20 to-cyan-900/20"
+                : resolvedTheme === 'dark'
+                ? "bg-gradient-to-br from-gray-900 to-gray-800"
+                : `bg-gradient-to-br ${tabs[currentTab]?.gradient || 'from-gray-50 to-blue-50'}`
+            )}>
               <div className="mb-6 text-center">
-                <div className="inline-flex items-center space-x-2 bg-white/70 backdrop-blur-sm rounded-full px-4 py-2 border border-gray-200/50">
+                <div className={cn(
+                  "inline-flex items-center space-x-2 backdrop-blur-sm rounded-full px-4 py-2 border",
+                  resolvedTheme === 'cosmic' 
+                    ? "bg-cyan-900/50 border-cyan-500/30" 
+                    : resolvedTheme === 'dark'
+                    ? "bg-gray-800/70 border-gray-600"
+                    : "bg-white/70 border-gray-200/50"
+                )}>
                   <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                  <span className="text-xs text-gray-600 font-medium">
-                    Generated: {new Date(insights.data.generated_at).toLocaleString()}
+                  <span className={cn(
+                    "text-xs font-medium",
+                    resolvedTheme === 'cosmic' ? "text-cyan-200" : resolvedTheme === 'dark' ? "text-gray-300" : "text-gray-600"
+                  )}>
+                    {t('dynamicInsights.generated')}: {new Date(insights?.data?.generated_at || visualizationData?.timestamp || Date.now()).toLocaleString()}
                   </span>
                 </div>
               </div>
@@ -995,7 +2050,14 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
       <SaveToDashboardModal
         isOpen={showSaveModal}
         onClose={() => setShowSaveModal(false)}
-        insightsData={insights?.data}
+        insightsData={{
+          // Use visualization data if available, otherwise fall back to insights data
+          ...(insights?.data || {}),
+          visualizationData: visualizationData,
+          cachedData: cachedData,
+          userQuery: userQuery,
+          connectionId: insights?.data?.connectionId
+        }}
         queryId={queryId}
         chartType="insights"
       />

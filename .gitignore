@@ -1,10 +1,16 @@
 # Dependencies
 node_modules/
 backend/venv/
+venv/
 __pycache__/
+**/__pycache__/
 *.pyc
 *.pyo
+*.pyd
+*.so
+*.egg
 *.egg-info/
+.Python
 
 # Large database files
 AdventureWorks2022.bak
@@ -44,3 +50,53 @@ build/
 # Temporary files
 *.tmp
 *.temp
+
+# Cache directories
+backend/cache/
+**/cache/
+backend/cache/schemas/
+backend/cache/site-packages/
+.cache/
+*.cache
+
+# Python specific
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Backup files
+*.bak
+AdventureWorks2019.bak
+restore-scripts/
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# pyenv
+.python-version
+
+# pipenv
+Pipfile.lock
+
+# Poetry
+poetry.lock
+
+# Celery
+celerybeat-schedule
+celerybeat.pid
+
+# Spyder project settings
+.spyderproject
+.spyproject
+
+# Rope project settings
+.ropeproject

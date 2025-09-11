@@ -4,6 +4,8 @@ export interface QueryRequest {
   question: string;
   connection_id?: string;
   tenant_id: string;
+  auto_visualize?: boolean;  // Enable intelligent chart generation
+  session_id?: string;  // For conversation context
 }
 
 export interface QueryResponse {
@@ -35,6 +37,34 @@ export interface QueryResponse {
     response: string;
     suggestions?: string[];
     confidence?: number;
+  };
+  // Advanced visualization data from backend
+  visualizations?: Array<{
+    primary: {
+      type: string;
+      data?: any;
+      config?: any;
+      figure?: any;
+      html?: string;
+    };
+    alternatives: Array<{
+      type: string;
+      confidence: number;
+      reasoning: string;
+    }>;
+    insights: string[];
+    interactive_features?: any;
+    confidence?: number;
+  }>;
+  // Query intent and context
+  query_intent?: {
+    type: string;
+    confidence: number;
+  };
+  context?: {
+    session_id?: string;
+    has_context?: boolean;
+    conversation_length?: number;
   };
 }
 

@@ -19,6 +19,9 @@ services:
       - OPENAI_API_KEY=${OPENAI_API_KEY}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
       - AI_LEARNING_DB_URL=postgresql+asyncpg://ai_learn:learn_secure_2024@ai-learning-postgres:5432/ai_learning
+      - MPLCONFIGDIR=/tmp/matplotlib
+      - TRANSFORMERS_CACHE=/tmp/transformers
+      - HF_HOME=/tmp/huggingface
     volumes:
       - .:/app
       - ./logs:/app/logs

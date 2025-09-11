@@ -18,6 +18,8 @@ from typing import List
 from uuid import UUID
 from datetime import datetime
 import structlog
+import time
+from monitoring.metrics import AIMetrics, DatabaseMetrics, CacheMetrics
 
 logger = structlog.get_logger()
 query_router = APIRouter(prefix="/queries", tags=["queries"])
@@ -46,29 +48,27 @@ async def ask_question(
     db: AsyncSession = Depends(get_internal_db)
 ):
     """Submit a natural language question for analysis."""
+    start_time = time.time()
+    success = False
+    
     try:
         user_id = current_user.user_id
         tenant_id = current_user.tenant_id
         
-        # If no connection_id provided, use the first available connection
+        # Connection ID is now optional - intelligent routing will determine it if not provided
         connection_id = request.connection_id
-        if not connection_id:
-            from infrastructure.repositories.connection_repository import ConnectionRepository
-            conn_repo = ConnectionRepository(db)
-            connections = await conn_repo.get_active_connections(tenant_id)
-            if not connections:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="No database connections available. Please create a connection first."
-                )
-            connection_id = connections[0].id
         
+        # Let the query service handle database selection intelligently
         query_id = await query_service.process_question(
             tenant_id=tenant_id,
             user_id=user_id,
-            connection_id=connection_id,
-            question=request.question
+            connection_id=connection_id,  # Can be None - intelligent router will select
+            question=request.question,
+            auto_visualize=request.auto_visualize,  # Pass visualization flag
+            session_id=request.session_id  # Pass session for context
         )
+        
+        success = True
         
         return QueryResponse(
             id=query_id,
@@ -85,6 +85,15 @@ async def ask_question(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Failed to process question: {str(e)}"
+        )
+    finally:
+        # Record AI metrics
+        duration = time.time() - start_time
+        AIMetrics.record_request(
+            service="query_assistant",
+            model="gpt-4",  # You might want to get this from config
+            duration=duration,
+            success=success
         )
 
 
@@ -168,7 +177,9 @@ async def get_query_result(
                 pass  # Not a conversational response, continue with normal processing
         
         # Get full result for SQL queries
-        result = await query_service.get_query_result(query_id)
+        # For now, always enable auto_visualize for completed queries
+        # This ensures visualization data is included when available
+        result = await query_service.get_query_result(query_id, auto_visualize=True)
         
         # Check for AI Intelligence metadata
         ai_metadata = None
@@ -187,7 +198,8 @@ async def get_query_result(
             cached=result.cached,
             created_at=result.created_at,
             completed_at=query_data.completed_at,
-            ai_intelligence=ai_metadata  # Include AI metadata if available
+            ai_intelligence=ai_metadata,  # Include AI metadata if available
+            visualizations=result.visualizations if hasattr(result, 'visualizations') else None  # Include visualization data
         )
         
     except HTTPException:

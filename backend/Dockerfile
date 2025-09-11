@@ -24,19 +24,8 @@ RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
 # Copy requirements and install Python dependencies
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-# Install enterprise feature dependencies
-RUN pip install --no-cache-dir \
-    prometheus-client \
-    psutil \
-    sqlparse \
-    structlog \
-    cryptography
-
-# Download spaCy language model for AI Intelligence
-RUN python -m spacy download en_core_web_sm
+COPY requirements_all.txt .
+RUN pip install --no-cache-dir -r requirements_all.txt
 
 # Stage 2: Production stage
 FROM python:3.11-slim
