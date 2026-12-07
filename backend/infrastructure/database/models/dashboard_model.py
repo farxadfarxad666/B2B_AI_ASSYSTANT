@@ -14,7 +14,6 @@ class DashboardModel(Base):
     owner_user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     
-    # Relationships
     collection = relationship("CollectionModel", back_populates="dashboards")
     owner = relationship("UserModel", back_populates="dashboards")
     tiles = relationship("DashboardTileModel", back_populates="dashboard", cascade="all, delete-orphan")

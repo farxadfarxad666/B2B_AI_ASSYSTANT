@@ -1,7 +1,6 @@
 import { format as dateFnsFormat } from 'date-fns';
 import { enUS, ru, az } from 'date-fns/locale';
 
-// Map language codes to date-fns locales
 const localeMap: Record<string, any> = {
   en: enUS,
   ru: ru,
@@ -15,9 +14,6 @@ interface FormatOptions {
   timezone?: string;
 }
 
-/**
- * Format a date according to user preferences
- */
 export function formatDate(
   date: Date | string | number,
   options: FormatOptions = {}
@@ -31,7 +27,6 @@ export function formatDate(
     ? new Date(date) 
     : date;
 
-  // Map user date format preference to date-fns format
   const formatMap: Record<string, string> = {
     'YYYY-MM-DD': 'yyyy-MM-dd',
     'MM/DD/YYYY': 'MM/dd/yyyy',
@@ -50,9 +45,6 @@ export function formatDate(
   }
 }
 
-/**
- * Format a time according to user preferences
- */
 export function formatTime(
   date: Date | string | number,
   options: FormatOptions = {}
@@ -77,9 +69,6 @@ export function formatTime(
   }
 }
 
-/**
- * Format a date and time according to user preferences
- */
 export function formatDateTime(
   date: Date | string | number,
   options: FormatOptions = {}
@@ -89,9 +78,6 @@ export function formatDateTime(
   return `${formattedDate} ${formattedTime}`;
 }
 
-/**
- * Format a number according to locale
- */
 export function formatNumber(
   value: number,
   language: string = 'en',
@@ -107,9 +93,6 @@ export function formatNumber(
   }
 }
 
-/**
- * Format currency according to locale and currency code
- */
 export function formatCurrency(
   value: number,
   language: string = 'en',
@@ -128,9 +111,6 @@ export function formatCurrency(
   }
 }
 
-/**
- * Format relative time (e.g., "2 hours ago", "in 3 days")
- */
 export function formatRelativeTime(
   date: Date | string | number,
   language: string = 'en'
@@ -165,9 +145,6 @@ export function formatRelativeTime(
   return rtf.format(0, 'second');
 }
 
-/**
- * Create a formatter hook that can be used in components
- */
 export function useFormatters(userSettings?: {
   language?: string;
   dateFormat?: string;

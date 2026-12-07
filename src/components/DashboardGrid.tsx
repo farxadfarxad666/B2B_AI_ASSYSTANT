@@ -72,7 +72,6 @@ const DashboardGrid: React.FC<DashboardGridProps> = ({ dashboardId, dashboardNam
   });
 
   const fetchTiles = async (forceRefresh = false) => {
-    // Check cache validity (5 minutes)
     const now = Date.now();
     if (!forceRefresh && lastFetch && (now - lastFetch) < 300000 && tiles.length > 0) {
       return; // Use cached data
@@ -81,7 +80,6 @@ const DashboardGrid: React.FC<DashboardGridProps> = ({ dashboardId, dashboardNam
     if (forceRefresh) setRefreshing(true);
 
     try {
-      // Fetch all tiles first
       const tilesResponse = await api.get(`/dashboards/${dashboardId}/tiles`);
       
       if (!tilesResponse.data || tilesResponse.data.length === 0) {
@@ -91,10 +89,8 @@ const DashboardGrid: React.FC<DashboardGridProps> = ({ dashboardId, dashboardNam
         return;
       }
 
-      // Get unique card IDs to batch fetch
       const uniqueCardIds = [...new Set(tilesResponse.data.map((t: Tile) => t.card_id))];
       
-      // Initialize tiles with loading state
       const initialTiles: TileWithCard[] = tilesResponse.data.map((tile: Tile) => ({
         ...tile,
         card: { id: tile.card_id } as ICard,
@@ -103,9 +99,7 @@ const DashboardGrid: React.FC<DashboardGridProps> = ({ dashboardId, dashboardNam
       setTiles(initialTiles);
       setLoading(false);
 
-      // Batch fetch cards and their data in parallel
       const cardPromises = uniqueCardIds.map(async (cardId: any) => {
-        // Check cache first
         if (!forceRefresh && dataCache.has(cardId)) {
           return { cardId, card_id: cardId, ...dataCache.get(cardId) };
         }
@@ -123,7 +117,6 @@ const DashboardGrid: React.FC<DashboardGridProps> = ({ dashboardId, dashboardNam
             data: dataResponse?.data || null
           };
           
-          // Update cache
           dataCache.set(cardId, result);
           return result;
         } catch (error) {
@@ -135,7 +128,6 @@ const DashboardGrid: React.FC<DashboardGridProps> = ({ dashboardId, dashboardNam
       const cardResults = await Promise.all(cardPromises);
       const cardMap = new Map(cardResults.map(r => [r.cardId || r.card_id, r]));
 
-      // Update tiles with fetched data
       const updatedTiles: TileWithCard[] = tilesResponse.data.map((tile: Tile) => {
         const cardData = cardMap.get(tile.card_id);
         return {
@@ -162,7 +154,6 @@ const DashboardGrid: React.FC<DashboardGridProps> = ({ dashboardId, dashboardNam
   useEffect(() => {
     fetchTiles();
     
-    // Set up auto-refresh every 5 minutes
     const interval = setInterval(() => {
       fetchTiles(false); // Use cache if valid
     }, 300000);
@@ -193,7 +184,6 @@ const DashboardGrid: React.FC<DashboardGridProps> = ({ dashboardId, dashboardNam
 
   return (
     <>
-      {/* Delete Confirmation Modal */}
       {deleteModal.isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
@@ -311,7 +301,6 @@ const DashboardGrid: React.FC<DashboardGridProps> = ({ dashboardId, dashboardNam
                     if (deleteModal.tileId) {
                       try {
                         await api.delete(`/dashboards/${dashboardId}/tiles/${deleteModal.tileId}`);
-                        // Remove from cache
                         const tileToDelete = tiles.find(t => t.id === deleteModal.tileId);
                         if (tileToDelete) {
                           dataCache.delete(tileToDelete.card_id);
@@ -340,7 +329,6 @@ const DashboardGrid: React.FC<DashboardGridProps> = ({ dashboardId, dashboardNam
           ? 'bg-gradient-to-br from-gray-900 to-gray-800'
           : 'bg-gradient-to-br from-gray-50 via-purple-50/20 to-blue-50/20'
       }`}>
-        {/* Cosmic Background Effects */}
         {resolvedTheme === 'cosmic' && (
           <>
             <div className="absolute inset-0 overflow-hidden pointer-events-none">
@@ -351,7 +339,6 @@ const DashboardGrid: React.FC<DashboardGridProps> = ({ dashboardId, dashboardNam
           </>
         )}
         
-        {/* Enhanced Header */}
         <div className={`border-b px-6 py-4 relative z-10 ${
           resolvedTheme === 'cosmic'
             ? 'bg-black/30 border-cyan-500/30 cosmic-glow'
@@ -414,7 +401,6 @@ const DashboardGrid: React.FC<DashboardGridProps> = ({ dashboardId, dashboardNam
             </div>
           </div>
 
-          {/* Quick Stats Bar */}
           <div className="flex items-center space-x-6 mt-4">
             <div className="flex items-center space-x-2">
               <div className={`w-2 h-2 rounded-full animate-pulse ${
@@ -520,7 +506,6 @@ const DashboardGrid: React.FC<DashboardGridProps> = ({ dashboardId, dashboardNam
             }}
           >
             {tiles.map((tile) => {
-              // Show loading state for tiles still loading
               if (tile.loading) {
                 return (
                   <div
@@ -564,7 +549,6 @@ const DashboardGrid: React.FC<DashboardGridProps> = ({ dashboardId, dashboardNam
                 );
               }
 
-              // Show error state if failed to load
               if (tile.error) {
                 return (
                   <div
@@ -614,10 +598,8 @@ const DashboardGrid: React.FC<DashboardGridProps> = ({ dashboardId, dashboardNam
                 );
               }
 
-              // Get insights data - viz_spec contains the full insights data
               let insights = tile.card?.viz_spec || tile.data;
               
-              // Log for debugging
               console.log('Tile insights data:', {
                 tileId: tile.id,
                 cardId: tile.card_id,
@@ -639,7 +621,6 @@ const DashboardGrid: React.FC<DashboardGridProps> = ({ dashboardId, dashboardNam
                     insights={insights}
                     onDelete={() => handleDeleteTile(tile.id, tile.card?.display_name || tile.card?.name || 'Tile')}
                     onViewDetails={() => {
-                      // Pass the full insights data including visualization
                       setSelectedInsights({
                         data: insights,
                         connectionId: insights?.data?.connectionId || null,
@@ -660,7 +641,6 @@ const DashboardGrid: React.FC<DashboardGridProps> = ({ dashboardId, dashboardNam
         </div>
       </div>
       
-      {/* Insights Modal */}
       {showInsightsModal && selectedInsights && (
         <DynamicInsightsDashboard
           isOpen={showInsightsModal}

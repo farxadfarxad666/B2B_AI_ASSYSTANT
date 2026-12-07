@@ -109,27 +109,22 @@ const DynamicChartTile: React.FC<DynamicChartTileProps> = ({
 }) => {
   const [isHovered, setIsHovered] = useState(false);
 
-  // Extract and process data
   const { chartData, chartType, metrics } = useMemo(() => {
     const resultData = tile.card.result_data;
     if (!resultData) {
       return { chartData: [], chartType: 'bar', metrics: {} };
     }
 
-    // Determine chart type from backend
     const vizType = tile.card.visualization_type || resultData.visualization_type || 'bar';
     
-    // Extract data based on structure
     let data = [];
     let extractedMetrics = {};
 
-    // Try different data structures
     if (resultData.data && Array.isArray(resultData.data)) {
       data = resultData.data;
     } else if (resultData.rows && Array.isArray(resultData.rows)) {
       data = resultData.rows;
     } else if (resultData.analysis?.distributions) {
-      // Convert distributions to chart data
       const distributions = resultData.analysis.distributions;
       data = Object.entries(distributions).flatMap(([category, values]: [string, any]) => 
         Object.entries(values).map(([key, value]) => ({
@@ -140,7 +135,6 @@ const DynamicChartTile: React.FC<DynamicChartTileProps> = ({
       ).slice(0, 10);
     }
 
-    // Extract metrics
     if (resultData.analysis?.keyMetrics) {
       extractedMetrics = resultData.analysis.keyMetrics;
     } else if (resultData.metrics) {
@@ -365,7 +359,6 @@ const DynamicChartTile: React.FC<DynamicChartTileProps> = ({
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
-      {/* Gradient accent */}
       <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-purple-600 to-blue-600"></div>
 
       <CardHeader className={viewMode === 'list' ? 'flex-shrink-0 w-1/3' : ''}>
@@ -416,7 +409,6 @@ const DynamicChartTile: React.FC<DynamicChartTileProps> = ({
           </DropdownMenu>
         </div>
 
-        {/* Quick metrics */}
         {Object.keys(metrics).length > 0 && (
           <div className="flex items-center space-x-2 mt-3">
             <Badge variant="outline" className="text-xs">
@@ -434,7 +426,6 @@ const DynamicChartTile: React.FC<DynamicChartTileProps> = ({
       <CardContent className={viewMode === 'list' ? 'flex-1' : ''}>
         {renderChart()}
         
-        {/* Hover overlay with actions */}
         {isHovered && (
           <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent pointer-events-none"></div>
         )}

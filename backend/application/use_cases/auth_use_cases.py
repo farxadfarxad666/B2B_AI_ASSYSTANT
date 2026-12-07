@@ -39,20 +39,16 @@ class RegisterUserUseCase:
     ) -> User:
         """Register a new user."""
         try:
-            # Check if user already exists
             existing_user = await self.user_repository.find_by_email(email)
             if existing_user:
                 raise AIAnalystException("User with this email already exists")
             
-            # Verify tenant exists
             tenant_data = await self.tenant_repository.get_by_id(tenant_id)
             if not tenant_data:
                 raise AIAnalystException("Tenant not found")
             
-            # Create password with SHA-512 and secret word
             password_obj = Password.create_from_plain(password, settings.secret_key)
             
-            # Create and save user
             user = await self.user_repository.create(
                 tenant_id=tenant_id,
                 email=email,
@@ -85,7 +81,6 @@ class LoginUseCase:
     async def execute(self, email: str, password: str) -> Dict[str, Any]:
         """Authenticate user and return tokens."""
         try:
-            # Find user by email
             user = await self.user_repository.find_by_email(email)
             if not user:
                 logger.error("User not found", email=email)
@@ -96,20 +91,16 @@ class LoginUseCase:
                        has_password=bool(user.password),
                        secret_key=settings.secret_key[:20] + "...")
             
-            # Verify password
             if not user.verify_password(password, settings.secret_key):
                 logger.error("Password verification failed", email=email)
                 raise AIAnalystException("Invalid email or password")
             
-            # Check if user is active
             if not user.is_active:
                 raise AIAnalystException("Account is deactivated")
             
-            # Record login
             user.record_login()
             await self.user_repository.update(user)
             
-            # Create JWT payload
             jwt_payload = JWTPayload(
                 user_id=user.id,
                 tenant_id=user.tenant_id,
@@ -117,7 +108,6 @@ class LoginUseCase:
                 role=user.role.value
             )
             
-            # Create tokens
             access_token = self.jwt_service.create_access_token(jwt_payload)
             refresh_token = await self.jwt_service.create_refresh_token(jwt_payload)
             
@@ -182,13 +172,10 @@ class LogoutUseCase:
     async def execute(self, refresh_token: str) -> bool:
         """Logout user by revoking refresh token."""
         try:
-            # Verify and extract JTI from refresh token
             payload = await self.jwt_service.verify_refresh_token(refresh_token)
             if not payload:
-                # Token is already invalid, consider logout successful
                 return True
             
-            # Revoke the refresh token
             success = await self.jwt_service.revoke_refresh_token(payload.jti)
             
             logger.info("User logged out successfully", user_id=payload.user_id)
@@ -196,8 +183,6 @@ class LogoutUseCase:
             
         except Exception as e:
             logger.error("Logout failed", error=str(e))
-            # Even if revocation fails, we consider logout successful
-            # since the client will discard the tokens
             return True
 
 
@@ -240,20 +225,16 @@ class ChangePasswordUseCase:
     ) -> bool:
         """Change user password."""
         try:
-            # Get user
             user = await self.user_repository.get_by_id(user_id)
             if not user:
                 raise AIAnalystException("User not found")
             
-            # Verify current password
             if not user.verify_password(current_password, settings.secret_key):
                 raise AIAnalystException("Current password is incorrect")
             
-            # Change password
             user.change_password(new_password, settings.secret_key)
             await self.user_repository.update(user)
             
-            # Optionally logout from all devices for security
             if logout_all_devices:
                 await self.jwt_service.revoke_all_user_tokens(user_id)
             

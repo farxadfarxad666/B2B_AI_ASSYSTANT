@@ -489,27 +489,27 @@ async def ask_question_with_mcp(
 
 ## Benefits of This Integration
 
-🚀 **Enhanced Query Generation**
+**Enhanced Query Generation**
 - Queries are generated based on actual database schema
 - Better understanding of table relationships
 - More accurate column mappings
 
-📊 **Improved Visualizations**  
+**Improved Visualizations**  
 - Charts generated with knowledge of data relationships
 - Better aggregation suggestions
 - Context-aware chart type recommendations
 
-🎯 **Business Context Awareness**
+**Business Context Awareness**
 - Automatic domain detection (E-commerce, CRM, etc.)
 - Business entity recognition
 - KPI suggestions based on data structure
 
-⚡ **Real-time Schema Updates**
+**Real-time Schema Updates**
 - Always works with current database structure
 - Automatic adaptation to schema changes
 - Dynamic query optimization
 
-🔒 **Enterprise Security**
+**Enterprise Security**
 - Read-only database access
 - Query safety checks
 - Tenant isolation

@@ -58,13 +58,11 @@ const SaveToDashboardModal: React.FC<SaveToDashboardModalProps> = ({
       setDashboards(response.data || []);
     } catch (error: any) {
       console.error('Failed to load dashboards:', error);
-      // Show user-friendly error message
       if (error.response?.status === 404) {
         console.log('No dashboards found, user can create new ones');
       } else if (error.response?.data?.detail) {
         console.error('Server error:', error.response.data.detail);
       }
-      // Still allow user to create new dashboards even if loading fails
       setDashboards([]);
     } finally {
       setIsLoading(false);
@@ -77,7 +75,6 @@ const SaveToDashboardModal: React.FC<SaveToDashboardModalProps> = ({
       return;
     }
 
-    // Check if we have insights data
     if (!insightsData) {
       console.error('No insights data available to save');
       alert('No data available to save. Please generate insights first.');
@@ -90,7 +87,6 @@ const SaveToDashboardModal: React.FC<SaveToDashboardModalProps> = ({
     try {
       let dashboardId = selectedDashboard;
 
-      // Create new dashboard if needed
       if (isCreatingNew) {
         console.log('Creating new dashboard:', newDashboardName);
         const newDashboard = await dashboardService.createDashboard({
@@ -102,8 +98,6 @@ const SaveToDashboardModal: React.FC<SaveToDashboardModalProps> = ({
         console.log('New dashboard created with ID:', dashboardId);
       }
 
-      // Transform insights to dynamic format if needed
-      // Make sure we capture ALL the data from the AI Assistant
       const dynamicInsights = {
         metadata: {
           id: queryId || `insights-${Date.now()}`,
@@ -135,14 +129,11 @@ const SaveToDashboardModal: React.FC<SaveToDashboardModalProps> = ({
           primary: insightsData.visualization?.primary || insightsData.data?.visualization?.primary || insightsData.visualizationData?.primary
         },
         recommendations: insightsData.recommendations || insightsData.data?.recommendations || [],
-        // Include visualization data if present - ensure it's in the correct format
         visualization: insightsData.visualization || 
                       insightsData.data?.visualization || 
                       insightsData.visualizationData ||
                       (insightsData.visualizationData && Array.isArray(insightsData.visualizationData) ? insightsData.visualizationData[0] : null),
-        // Preserve the original structure as well
         originalData: insightsData,
-        // Include cached data if present
         cachedData: insightsData.cachedData
       };
       
@@ -153,7 +144,6 @@ const SaveToDashboardModal: React.FC<SaveToDashboardModalProps> = ({
         fullData: dynamicInsights
       });
 
-      // Add insights tile to dashboard
       if (!dashboardId) {
         throw new Error('Dashboard ID is required');
       }
@@ -179,14 +169,12 @@ const SaveToDashboardModal: React.FC<SaveToDashboardModalProps> = ({
       setSavedSuccessfully(true);
       setTimeout(() => {
         onClose();
-        // Redirect to the main dashboard page
         window.location.href = '/dashboard';
       }, 1500);
 
     } catch (error: any) {
       console.error('Failed to save to dashboard:', error);
       
-      // Show more detailed error message
       let errorMessage = t('saveToDashboard.failedToSave') || 'Failed to save to dashboard';
       
       if (error.response?.data?.detail) {
@@ -214,7 +202,6 @@ const SaveToDashboardModal: React.FC<SaveToDashboardModalProps> = ({
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
       <div className="bg-background border border-border rounded-2xl shadow-2xl p-8 max-w-2xl w-full mx-4 max-h-[80vh] overflow-y-auto">
-        {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center">
             <ChartBarIcon className="w-8 h-8 text-primary mr-3" />
@@ -240,7 +227,6 @@ const SaveToDashboardModal: React.FC<SaveToDashboardModalProps> = ({
           </div>
         ) : (
           <>
-            {/* Choose Action */}
             <div className="mb-6">
               <label className="block text-sm font-medium text-foreground mb-3">
                 {t('saveToDashboard.chooseOption')}
@@ -284,7 +270,6 @@ const SaveToDashboardModal: React.FC<SaveToDashboardModalProps> = ({
               </div>
             </div>
 
-            {/* Existing Dashboards List */}
             {!isCreatingNew && (
               <div className="mb-6">
                 <label className="block text-sm font-medium text-foreground mb-3">
@@ -338,7 +323,6 @@ const SaveToDashboardModal: React.FC<SaveToDashboardModalProps> = ({
               </div>
             )}
 
-            {/* New Dashboard Form */}
             {isCreatingNew && (
               <div className="mb-6 space-y-4">
                 <div>
@@ -368,7 +352,6 @@ const SaveToDashboardModal: React.FC<SaveToDashboardModalProps> = ({
               </div>
             )}
 
-            {/* Preview */}
             <div className="mb-6 p-4 bg-muted/50 rounded-lg">
               <p className="text-sm font-medium text-foreground mb-2">
                 {t('saveToDashboard.whatWillBeSaved')}
@@ -381,7 +364,6 @@ const SaveToDashboardModal: React.FC<SaveToDashboardModalProps> = ({
               </ul>
             </div>
 
-            {/* Action Buttons */}
             <div className="flex justify-end space-x-4">
               <button
                 onClick={onClose}

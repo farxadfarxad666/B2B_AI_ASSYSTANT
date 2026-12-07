@@ -1,7 +1,4 @@
-"""
-AI Learning Backup Management API
-Endpoints for managing learning data backups and versions
-"""
+"""AI Learning Backup Management API"""
 
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
 from typing import Dict, List, Optional
@@ -20,12 +17,10 @@ import structlog
 logger = structlog.get_logger()
 router = APIRouter(prefix="/api/v1/learning/backup", tags=["Learning Backup"])
 
-# Initialize services
 persistence_service = LearningPersistenceService()
 backup_scheduler = LearningBackupScheduler(persistence_service)
 
 
-# Request/Response Models
 class CreateBackupRequest(BaseModel):
     tenant_id: UUID
     description: Optional[str] = "Manual backup"
@@ -82,18 +77,15 @@ async def create_backup(
 ):
     """Create a backup of learning data for a tenant"""
     try:
-        # Check permissions
         if str(current_user.tenant_id) != str(request.tenant_id):
             if current_user.role not in [UserRole.ADMIN, UserRole.SUPER_ADMIN]:
                 raise HTTPException(status_code=403, detail="Admin access required")
         
-        # Create version first
         version = await persistence_service.create_version(
             tenant_id=request.tenant_id,
             description=request.description
         )
         
-        # Create backup
         backup = await persistence_service.create_backup(
             tenant_id=request.tenant_id,
             version_id=version.version_id,
@@ -121,7 +113,6 @@ async def restore_backup(
 ):
     """Restore learning data from a backup"""
     try:
-        # Check permissions
         if str(current_user.tenant_id) != str(request.tenant_id):
             if current_user.role not in [UserRole.ADMIN, UserRole.SUPER_ADMIN]:
                 raise HTTPException(status_code=403, detail="Admin access required")
@@ -152,7 +143,6 @@ async def create_version(
 ):
     """Create a new version of learning data"""
     try:
-        # Check permissions
         if str(current_user.tenant_id) != str(request.tenant_id):
             if current_user.role not in [UserRole.ADMIN, UserRole.SUPER_ADMIN]:
                 raise HTTPException(status_code=403, detail="Admin access required")
@@ -185,7 +175,6 @@ async def get_version_history(
 ):
     """Get version history for a tenant"""
     try:
-        # Check permissions
         if str(current_user.tenant_id) != str(tenant_id):
             if current_user.role not in [UserRole.ADMIN, UserRole.SUPER_ADMIN]:
                 raise HTTPException(status_code=403, detail="Admin access required")
@@ -209,7 +198,6 @@ async def rollback_version(
 ):
     """Rollback to a specific version"""
     try:
-        # Check permissions - only admins can rollback
         if current_user.role not in [UserRole.ADMIN, UserRole.SUPER_ADMIN]:
             raise HTTPException(status_code=403, detail="Admin access required")
         
@@ -239,7 +227,6 @@ async def list_backups(
 ):
     """List all backups for a tenant"""
     try:
-        # Check permissions
         if str(current_user.tenant_id) != str(tenant_id):
             if current_user.role not in [UserRole.ADMIN, UserRole.SUPER_ADMIN]:
                 raise HTTPException(status_code=403, detail="Admin access required")
@@ -272,7 +259,6 @@ async def export_learning_data(
 ):
     """Export all learning data for a tenant"""
     try:
-        # Check permissions
         if str(current_user.tenant_id) != str(tenant_id):
             if current_user.role not in [UserRole.ADMIN, UserRole.SUPER_ADMIN]:
                 raise HTTPException(status_code=403, detail="Admin access required")
@@ -306,11 +292,9 @@ async def import_learning_data(
 ):
     """Import learning data for a tenant"""
     try:
-        # Check permissions - only admins can import
         if current_user.role not in [UserRole.ADMIN, UserRole.SUPER_ADMIN]:
             raise HTTPException(status_code=403, detail="Admin access required")
         
-        # Read file content
         content = await file.read()
         
         success = await persistence_service.import_learning_data(
@@ -340,7 +324,6 @@ async def trigger_manual_backup(
 ):
     """Trigger a manual backup for a tenant"""
     try:
-        # Check permissions
         if str(current_user.tenant_id) != str(tenant_id):
             if current_user.role not in [UserRole.ADMIN, UserRole.SUPER_ADMIN]:
                 raise HTTPException(status_code=403, detail="Admin access required")
@@ -364,7 +347,6 @@ async def get_backup_statistics(
 ):
     """Get backup statistics for a tenant"""
     try:
-        # Check permissions
         if str(current_user.tenant_id) != str(tenant_id):
             if current_user.role not in [UserRole.ADMIN, UserRole.SUPER_ADMIN]:
                 raise HTTPException(status_code=403, detail="Admin access required")
@@ -409,7 +391,6 @@ async def cleanup_old_backups(
 ):
     """Manually trigger cleanup of expired backups"""
     try:
-        # Only admins can trigger cleanup
         if current_user.role not in [UserRole.ADMIN, UserRole.SUPER_ADMIN]:
             raise HTTPException(status_code=403, detail="Admin access required")
         

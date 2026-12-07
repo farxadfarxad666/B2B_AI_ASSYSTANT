@@ -35,7 +35,6 @@ const EnhancedAIButton: React.FC<EnhancedAIButtonProps> = ({
   const [animationStep, setAnimationStep] = useState(0);
   const [progress, setProgress] = useState(0);
 
-  // Simulate progress when loading
   useEffect(() => {
     if (loading) {
       const interval = setInterval(() => {
@@ -50,7 +49,6 @@ const EnhancedAIButton: React.FC<EnhancedAIButtonProps> = ({
     }
   }, [loading]);
 
-  // Animation cycle for the icon
   useEffect(() => {
     const interval = setInterval(() => {
       setAnimationStep(prev => (prev + 1) % 4);
@@ -58,7 +56,6 @@ const EnhancedAIButton: React.FC<EnhancedAIButtonProps> = ({
     return () => clearInterval(interval);
   }, []);
 
-  // Keyboard accessibility
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if ((e.key === 'Enter' || e.key === ' ') && !disabled && !loading) {
       e.preventDefault();
@@ -109,7 +106,6 @@ const EnhancedAIButton: React.FC<EnhancedAIButtonProps> = ({
 
   return (
     <div className="relative inline-block">
-      {/* Main Button */}
       <button
         onClick={onClick}
         onKeyDown={handleKeyDown}
@@ -148,7 +144,6 @@ const EnhancedAIButton: React.FC<EnhancedAIButtonProps> = ({
           ]
         )}
       >
-        {/* Loading Progress Bar */}
         {loading && (
           <div className="absolute inset-0 overflow-hidden rounded-xl">
             <div 
@@ -158,7 +153,6 @@ const EnhancedAIButton: React.FC<EnhancedAIButtonProps> = ({
           </div>
         )}
 
-        {/* Button Content */}
         <div className="relative z-10 flex items-center space-x-3">
           <div className={cn(
             "transition-transform duration-300",
@@ -171,7 +165,6 @@ const EnhancedAIButton: React.FC<EnhancedAIButtonProps> = ({
             {loading ? t('dynamicInsights.processing') : t('dynamicInsights.intelligentAnalysis')}
           </span>
 
-          {/* Status Indicator */}
           {!loading && dataAvailable && (
             <div className={cn(
               "w-2 h-2 rounded-full animate-pulse",
@@ -180,7 +173,6 @@ const EnhancedAIButton: React.FC<EnhancedAIButtonProps> = ({
           )}
         </div>
 
-        {/* Pulse Animation */}
         {!loading && !disabled && (
           <div className="absolute inset-0 rounded-xl animate-ping opacity-30">
             <div className={cn(
@@ -193,7 +185,6 @@ const EnhancedAIButton: React.FC<EnhancedAIButtonProps> = ({
         )}
       </button>
 
-      {/* Help Icon */}
       <button
         onClick={() => setShowHelp(!showHelp)}
         className={cn(
@@ -212,7 +203,6 @@ const EnhancedAIButton: React.FC<EnhancedAIButtonProps> = ({
         <QuestionMarkCircleIcon className="w-4 h-4" />
       </button>
 
-      {/* Status Message */}
       <div 
         id="ai-analysis-status"
         className={cn(
@@ -227,7 +217,6 @@ const EnhancedAIButton: React.FC<EnhancedAIButtonProps> = ({
         {getStatusMessage()}
       </div>
 
-      {/* Help Tooltip */}
       {showHelp && (
         <div className={cn(
           "absolute top-full mt-4 left-1/2 transform -translate-x-1/2",
@@ -270,7 +259,6 @@ const EnhancedAIButton: React.FC<EnhancedAIButtonProps> = ({
         </div>
       )}
 
-      {/* Mobile Touch Feedback */}
       <style jsx>{`
         @media (hover: none) {
           button:active {

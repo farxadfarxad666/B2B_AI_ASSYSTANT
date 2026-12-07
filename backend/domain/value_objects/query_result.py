@@ -15,7 +15,7 @@ class QueryResult(BaseModel):
     truncated: bool = False
     metadata: Optional[Dict[str, Any]] = None
     created_at: datetime
-    visualizations: Optional[List[Dict[str, Any]]] = None  # Advanced visualization data
+    visualizations: Optional[List[Dict[str, Any]]] = None
     
     class Config:
         frozen = True

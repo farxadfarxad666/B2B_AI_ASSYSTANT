@@ -1,8 +1,4 @@
-"""Scalability Manager - Integration module for all scalability features.
-
-This module integrates connection pooling, load balancing, and async processing
-to provide a unified interface for scalable database operations.
-"""
+"""Scalability Manager - Integration module for all scalability features."""
 
 import asyncio
 from dataclasses import dataclass
@@ -31,21 +27,18 @@ logger = structlog.get_logger()
 class ScalabilityConfig:
     """Configuration for scalability features."""
     
-    # Connection pooling
     enable_connection_pooling: bool = True
     pool_min_size: int = 5
     pool_max_size: int = 50
     pool_acquire_timeout: float = 10.0
     pool_recycle_time: int = 3600
     
-    # Load balancing
     enable_load_balancing: bool = True
     default_lb_strategy: LoadBalancingStrategy = LoadBalancingStrategy.LEAST_CONNECTIONS
     read_preference: NodeRole = NodeRole.REPLICA
     max_replica_lag_bytes: int = 10_000_000
     sticky_session_ttl: int = 300
     
-    # Async processing
     enable_batch_processing: bool = True
     batch_max_size: int = 100
     batch_max_wait_time: float = 1.0
@@ -54,7 +47,6 @@ class ScalabilityConfig:
     stream_chunk_size: int = 1000
     stream_buffer_size: int = 10000
     
-    # Health and monitoring
     health_check_interval: int = 10
     stats_collection_interval: int = 60
     enable_auto_scaling: bool = True
@@ -68,7 +60,6 @@ class ScalabilityManager:
     def __init__(self, config: Optional[ScalabilityConfig] = None):
         self.config = config or ScalabilityConfig()
         
-        # Core components
         self.pool_manager = ConnectionPoolManager() if self.config.enable_connection_pooling else None
         self.load_balancer = QueryLoadBalancer() if self.config.enable_load_balancing else None
         self.async_processor = AsyncQueryProcessor(
@@ -82,12 +73,10 @@ class ScalabilityManager:
             )
         ) if (self.config.enable_batch_processing or self.config.enable_streaming) else None
         
-        # Database configurations
         self.database_configs: Dict[str, Dict[str, Any]] = {}
         self.database_engines: Dict[str, Any] = {}
         self.active_sessions: Dict[str, AsyncSession] = {}
         
-        # Monitoring
         self.query_history: List[Dict[str, Any]] = []
         self.performance_metrics: Dict[str, Any] = {
             'total_queries': 0,
@@ -99,7 +88,6 @@ class ScalabilityManager:
             'cache_misses': 0
         }
         
-        # Background tasks
         self._monitor_task: Optional[asyncio.Task] = None
         self._auto_scale_task: Optional[asyncio.Task] = None
         
@@ -107,9 +95,7 @@ class ScalabilityManager:
         """Initialize the scalability manager."""
         logger.info("Initializing scalability manager")
         
-        # Initialize components
         if self.pool_manager:
-            # Pool manager is already initialized
             pass
         
         if self.load_balancer:
@@ -118,7 +104,6 @@ class ScalabilityManager:
         if self.async_processor:
             await self.async_processor.initialize(self._execute_query_internal)
         
-        # Start background tasks
         self._monitor_task = asyncio.create_task(self._monitoring_loop())
         
         if self.config.enable_auto_scaling:
@@ -141,7 +126,6 @@ class ScalabilityManager:
                    database_id=database_id,
                    role=role.value)
         
-        # Store configuration
         self.database_configs[database_id] = {
             'connection_url': connection_url,
             'role': role,
@@ -151,7 +135,6 @@ class ScalabilityManager:
             'capabilities': capabilities or []
         }
         
-        # Create connection pool
         if self.pool_manager:
             pool_config = PoolConfig(
                 min_size=self.config.pool_min_size,
@@ -161,14 +144,12 @@ class ScalabilityManager:
             )
             await self.pool_manager.create_pool(database_id, connection_url, pool_config)
         else:
-            # Create basic engine
             self.database_engines[database_id] = create_async_engine(
                 connection_url,
                 pool_size=20,
                 max_overflow=0
             )
         
-        # Add to load balancer
         if self.load_balancer:
             node = DatabaseNode(
                 node_id=database_id,
@@ -197,7 +178,6 @@ class ScalabilityManager:
         self.performance_metrics['total_queries'] += 1
         
         try:
-            # Route query if load balancing is enabled
             if self.load_balancer and not database_id:
                 routing_decision = await self.load_balancer.route_query(
                     query=query,
@@ -211,29 +191,24 @@ class ScalabilityManager:
                            strategy=routing_decision.strategy_used.value)
             
             if not database_id:
-                # Use first available database
                 if self.database_configs:
                     database_id = list(self.database_configs.keys())[0]
                 else:
                     raise ValueError("No database configured")
             
-            # Process based on mode
             if mode == ProcessingMode.SINGLE:
                 result = await self._execute_single_query(query, database_id, priority)
                 
             elif mode == ProcessingMode.BATCH and self.async_processor:
-                # Submit to batch processor
                 request_id = await self.async_processor.submit_query(
                     query=query,
                     database_id=database_id,
                     mode=mode,
                     priority=priority
                 )
-                # Wait for result
                 result = await self.async_processor.wait_for_result(request_id)
                 
             elif mode == ProcessingMode.STREAM and self.async_processor:
-                # Create stream
                 stream_id = await self.async_processor.submit_query(
                     query=query,
                     database_id=database_id,
@@ -243,32 +218,27 @@ class ScalabilityManager:
                 result = {'stream_id': stream_id, 'type': 'stream'}
                 
             else:
-                # Fallback to single execution
                 result = await self._execute_single_query(query, database_id, priority)
             
-            # Update metrics
             execution_time = (datetime.utcnow() - start_time).total_seconds()
             self.performance_metrics['successful_queries'] += 1
             self._update_avg_response_time(execution_time)
             
-            # Record in history
             self.query_history.append({
-                'query': query[:100],  # Truncate for storage
+                'query': query[:100],
                 'database_id': database_id,
                 'execution_time': execution_time,
                 'timestamp': datetime.utcnow(),
                 'success': True
             })
             
-            # Trim history
             if len(self.query_history) > 1000:
                 self.query_history = self.query_history[-1000:]
             
-            # Release connection in load balancer
             if self.load_balancer and database_id:
                 await self.load_balancer.release_connection(
                     database_id,
-                    execution_time * 1000  # Convert to ms
+                    execution_time * 1000
                 )
             
             return result
@@ -281,7 +251,6 @@ class ScalabilityManager:
                         database_id=database_id,
                         error=str(e))
             
-            # Record failure
             self.query_history.append({
                 'query': query[:100],
                 'database_id': database_id,
@@ -301,9 +270,7 @@ class ScalabilityManager:
     ) -> Any:
         """Execute a single query on a specific database."""
         
-        # Get connection based on priority
         if self.pool_manager:
-            # Map numeric priority to enum
             if priority >= 8:
                 conn_priority = ConnectionPriority.CRITICAL
             elif priority >= 6:
@@ -320,7 +287,6 @@ class ScalabilityManager:
                 result = await conn.execute(query)
                 return result.fetchall()
         else:
-            # Use basic engine
             engine = self.database_engines.get(database_id)
             if not engine:
                 raise ValueError(f"Database {database_id} not found")
@@ -348,14 +314,12 @@ class ScalabilityManager:
         if not self.async_processor:
             raise RuntimeError("Streaming not enabled")
         
-        # Submit streaming query
         stream_id = await self.async_processor.submit_query(
             query=query,
             database_id=database_id or list(self.database_configs.keys())[0],
             mode=ProcessingMode.STREAM
         )
         
-        # Read from stream
         async for item in self.async_processor.read_stream(stream_id):
             yield item
     
@@ -367,7 +331,6 @@ class ScalabilityManager:
         """Execute multiple queries as a batch."""
         
         if not self.async_processor:
-            # Execute sequentially
             results = []
             for query, db_id in queries:
                 try:
@@ -385,7 +348,6 @@ class ScalabilityManager:
                     ))
             return results
         
-        # Submit all queries to batch processor
         request_ids = []
         for query, db_id in queries:
             request_id = await self.async_processor.submit_query(
@@ -396,7 +358,6 @@ class ScalabilityManager:
             )
             request_ids.append(request_id)
         
-        # Wait for all results
         results = []
         for request_id in request_ids:
             result = await self.async_processor.wait_for_result(request_id)
@@ -422,7 +383,6 @@ class ScalabilityManager:
             try:
                 await asyncio.sleep(self.config.stats_collection_interval)
                 
-                # Collect statistics
                 stats = await self.get_statistics()
                 
                 logger.info("Scalability statistics",
@@ -430,7 +390,6 @@ class ScalabilityManager:
                            avg_response_time=stats['performance']['avg_response_time'],
                            active_connections=stats['connections']['total_active'])
                 
-                # Check for issues
                 if stats['performance']['failed_queries'] > stats['performance']['total_queries'] * 0.1:
                     logger.warning("High failure rate detected",
                                  failure_rate=stats['performance']['failed_queries'] / 
@@ -443,12 +402,11 @@ class ScalabilityManager:
         """Background task for auto-scaling."""
         while True:
             try:
-                await asyncio.sleep(30)  # Check every 30 seconds
+                await asyncio.sleep(30)
                 
                 if not self.pool_manager:
                     continue
                 
-                # Get pool statistics for each database
                 for database_id in self.database_configs.keys():
                     stats = self.pool_manager.get_pool_stats(database_id)
                     if not stats:
@@ -456,21 +414,18 @@ class ScalabilityManager:
                     
                     usage_ratio = stats.active_connections / stats.max_size
                     
-                    # Scale up if needed
                     if usage_ratio > self.config.scale_up_threshold:
-                        new_max = min(stats.max_size + 10, 100)  # Cap at 100
+                        new_max = min(stats.max_size + 10, 100)
                         logger.info("Scaling up connection pool",
                                   database_id=database_id,
                                   old_max=stats.max_size,
                                   new_max=new_max)
                         
-                        # Update pool configuration
                         await self.pool_manager.resize_pool(
                             database_id,
                             max_size=new_max
                         )
                     
-                    # Scale down if needed
                     elif usage_ratio < self.config.scale_down_threshold:
                         new_max = max(stats.max_size - 5, self.config.pool_min_size)
                         if new_max < stats.max_size:
@@ -497,7 +452,6 @@ class ScalabilityManager:
             'recent_queries': []
         }
         
-        # Connection pool statistics
         if self.pool_manager:
             pool_stats = {}
             total_active = 0
@@ -521,17 +475,14 @@ class ScalabilityManager:
                 'total_idle': total_idle
             }
         
-        # Load balancing statistics
         if self.load_balancer:
             lb_stats = self.load_balancer.get_stats()
             stats['load_balancing'] = lb_stats
         
-        # Async processing statistics
         if self.async_processor:
             async_stats = self.async_processor.get_stats()
             stats['async_processing'] = async_stats
         
-        # Recent query performance
         if self.query_history:
             recent = self.query_history[-10:]
             stats['recent_queries'] = [
@@ -554,7 +505,6 @@ class ScalabilityManager:
             'components': {}
         }
         
-        # Check connection pools
         if self.pool_manager:
             pool_health = []
             for db_id in self.database_configs.keys():
@@ -571,7 +521,6 @@ class ScalabilityManager:
             if not all(pool_health):
                 health['status'] = 'degraded'
         
-        # Check load balancer
         if self.load_balancer:
             lb_stats = self.load_balancer.get_stats()
             lb_healthy = lb_stats['healthy_nodes'] > 0
@@ -585,7 +534,6 @@ class ScalabilityManager:
             if not lb_healthy:
                 health['status'] = 'unhealthy'
         
-        # Check async processor
         if self.async_processor:
             async_stats = self.async_processor.get_stats()
             async_healthy = async_stats['failed_queries'] < async_stats['total_queries'] * 0.1
@@ -599,7 +547,6 @@ class ScalabilityManager:
             if not async_healthy:
                 health['status'] = 'degraded'
         
-        # Overall performance check
         if self.performance_metrics['failed_queries'] > self.performance_metrics['total_queries'] * 0.05:
             health['status'] = 'degraded'
             health['components']['performance'] = {
@@ -614,13 +561,11 @@ class ScalabilityManager:
         """Shutdown the scalability manager."""
         logger.info("Shutting down scalability manager")
         
-        # Cancel background tasks
         if self._monitor_task:
             self._monitor_task.cancel()
         if self._auto_scale_task:
             self._auto_scale_task.cancel()
         
-        # Shutdown components
         if self.pool_manager:
             await self.pool_manager.shutdown()
         
@@ -630,7 +575,6 @@ class ScalabilityManager:
         if self.async_processor:
             await self.async_processor.shutdown()
         
-        # Close database engines
         for engine in self.database_engines.values():
             await engine.dispose()
         

@@ -1,7 +1,4 @@
-"""
-Advanced Query Intent Classification System
-Provides deep understanding of user query intentions for intelligent routing and processing
-"""
+"""Advanced Query Intent Classification System"""
 
 import re
 from typing import Dict, List, Any, Optional, Tuple
@@ -43,10 +40,7 @@ class IntentClassification:
 
 
 class QueryIntentClassifier:
-    """
-    Advanced intent classification system for understanding query purposes
-    and intelligently routing them to appropriate processing pipelines
-    """
+    """Advanced intent classification system for understanding query purposes"""
     
     def __init__(self):
         self.intent_patterns = self._initialize_intent_patterns()
@@ -234,46 +228,37 @@ class QueryIntentClassifier:
         }
         
     def classify_intent(self, query: str, context: Optional[Dict] = None) -> IntentClassification:
-        """
-        Classify query intent with advanced pattern matching and context analysis
-        """
+        """Classify query intent with advanced pattern matching and context analysis"""
         query_lower = query.lower()
         intent_scores = {}
         detected_features = []
         
-        # Score each intent based on patterns and keywords
         for intent, config in self.intent_patterns.items():
             score = 0.0
             matches = 0
             
-            # Check keywords
             for keyword in config['keywords']:
                 if keyword in query_lower:
                     score += 0.3 * config['confidence_weight']
                     matches += 1
                     
-            # Check patterns
             for pattern in config['patterns']:
                 if re.search(pattern, query_lower, re.IGNORECASE):
                     score += 0.5 * config['confidence_weight']
                     matches += 1
                     
-            # Check SQL indicators if query contains SQL
             if any(indicator in query.upper() for indicator in config['sql_indicators']):
                 score += 0.2 * config['confidence_weight']
                 matches += 1
                 
-            # Apply context boost if available
             if context and 'previous_intent' in context:
                 if context['previous_intent'] == intent.value:
-                    score *= 1.2  # Boost for consistency
+                    score *= 1.2
                     
             if matches > 0:
                 intent_scores[intent] = score / matches
                 
-        # Determine primary and secondary intents
         if not intent_scores:
-            # Default to exploration if no specific intent detected
             primary_intent = QueryIntent.EXPLORATION
             confidence = 0.5
         else:
@@ -281,24 +266,19 @@ class QueryIntentClassifier:
             primary_intent = sorted_intents[0][0]
             confidence = sorted_intents[0][1]
             
-        # Get secondary intents (those with score > 0.3)
         secondary_intents = [
             intent for intent, score in intent_scores.items()
             if intent != primary_intent and score > 0.3
         ]
         
-        # Calculate complexity score
         complexity_score = self._calculate_complexity(query, primary_intent)
         
-        # Determine required features
         required_features = self.feature_requirements.get(primary_intent, [])
         
-        # Generate optimization suggestions
         suggested_optimizations = self._generate_optimizations(
             primary_intent, complexity_score, context
         )
         
-        # Build metadata
         metadata = {
             'query_length': len(query),
             'detected_patterns': matches if 'matches' in locals() else 0,
@@ -332,7 +312,6 @@ class QueryIntentClassifier:
         complexity = 0.0
         query_upper = query.upper()
         
-        # Check for complexity indicators
         if 'JOIN' in query_upper:
             join_count = query_upper.count('JOIN')
             if join_count == 1:
@@ -352,7 +331,6 @@ class QueryIntentClassifier:
         if any(stat in query_upper for stat in ['STDDEV', 'VARIANCE', 'CORR']):
             complexity += self.complexity_indicators['statistical_functions']
             
-        # Intent-specific complexity adjustments
         intent_complexity_map = {
             QueryIntent.PREDICTIVE: 0.8,
             QueryIntent.ANOMALY_DETECTION: 0.7,
@@ -377,7 +355,6 @@ class QueryIntentClassifier:
         """Generate optimization suggestions based on intent and complexity"""
         optimizations = []
         
-        # General optimizations based on complexity
         if complexity > 0.7:
             optimizations.append("Consider breaking into smaller queries")
             optimizations.append("Use materialized views for complex aggregations")
@@ -386,7 +363,6 @@ class QueryIntentClassifier:
             optimizations.append("Implement query result caching")
             optimizations.append("Add appropriate indexes")
             
-        # Intent-specific optimizations
         intent_optimizations = {
             QueryIntent.AGGREGATION: [
                 "Use pre-aggregated tables if available",
@@ -417,14 +393,13 @@ class QueryIntentClassifier:
         if intent in intent_optimizations:
             optimizations.extend(intent_optimizations[intent])
             
-        # Context-based optimizations
         if context:
             if context.get('repeated_query'):
                 optimizations.append("Enable query result caching")
             if context.get('large_dataset'):
                 optimizations.append("Implement sampling for initial exploration")
                 
-        return optimizations[:5]  # Return top 5 optimizations
+        return optimizations[:5]
         
     def get_intent_complexity_matrix(self) -> Dict[str, Dict[str, float]]:
         """Get complexity matrix for all intents"""

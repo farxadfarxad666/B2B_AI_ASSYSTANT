@@ -2,7 +2,7 @@
 
 FastAPI-based backend for the AI Data Analyst Assistant with DDD architecture.
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Prerequisites
 
@@ -46,7 +46,7 @@ FastAPI-based backend for the AI Data Analyst Assistant with DDD architecture.
    make docker-compose-down
    ```
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 backend/
@@ -66,7 +66,7 @@ backend/
 └── utils/                # Utility functions
 ```
 
-## 🛠️ Available Commands
+## Available Commands
 
 ### Makefile Commands
 
@@ -96,7 +96,7 @@ make docker-compose-down # Stop all services
 make clean             # Clean up virtual environments and cache
 ```
 
-## 🔧 Configuration
+## Configuration
 
 ### Environment Variables
 
@@ -116,7 +116,7 @@ The application uses PostgreSQL with the following extensions:
 
 Tables are automatically created from `init.sql` when using Docker Compose.
 
-## 🐳 Docker Services
+## Docker Services
 
 The `docker-compose.yml` includes:
 
@@ -127,14 +127,14 @@ The `docker-compose.yml` includes:
 - **celery-beat**: Scheduled task processing
 - **minio**: Object storage for file uploads
 
-## 🔍 API Endpoints
+## API Endpoints
 
 - `GET /` - Health check
 - `GET /health` - Detailed health status
 - `GET /docs` - Interactive API documentation (Swagger UI)
 - `GET /redoc` - Alternative API documentation
 
-## 🧪 Testing
+## Testing
 
 ```bash
 # Run all tests
@@ -147,13 +147,13 @@ make test-cov
 pytest tests/test_auth.py -v
 ```
 
-## 📊 Monitoring
+## Monitoring
 
 - **Health Checks**: Built-in health check endpoints
 - **Logging**: Structured JSON logging with structlog
 - **Metrics**: Prometheus metrics (if configured)
 
-## 🔒 Security
+## Security
 
 - JWT-based authentication
 - Password hashing with bcrypt
@@ -161,7 +161,7 @@ pytest tests/test_auth.py -v
 - CORS configuration
 - Rate limiting (if configured)
 
-## 🚀 Deployment
+## Deployment
 
 ### Production Docker
 
@@ -184,7 +184,7 @@ Ensure all required environment variables are set:
 - `INTERNAL_DATABASE_URL`: Production database URL
 - `REDIS_URL`: Production Redis URL
 
-## 🤝 Contributing
+## Contributing
 
 1. Fork the repository
 2. Create a feature branch
@@ -193,6 +193,6 @@ Ensure all required environment variables are set:
 5. Format code: `make format`
 6. Submit a pull request
 
-## 📝 License
+## License
 
 This project is licensed under the MIT License.

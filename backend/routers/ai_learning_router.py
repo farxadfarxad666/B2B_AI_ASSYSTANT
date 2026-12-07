@@ -1,6 +1,4 @@
-"""
-AI Learning Router - Handles interactive learning feedback from MCP server
-"""
+"""AI Learning Router - Handles interactive learning feedback from MCP server"""
 from fastapi import APIRouter, Depends, HTTPException, status
 from typing import Dict, Any, List
 from pydantic import BaseModel
@@ -19,7 +17,7 @@ router = APIRouter(
 )
 
 class QueryPattern(BaseModel):
-    mistake_type: str  # 'table_name' | 'column_name' | 'join' | 'aggregation' | 'syntax'
+    mistake_type: str
     correction: str
 
 class LearningFeedback(BaseModel):
@@ -37,7 +35,6 @@ class InteractiveLearning(BaseModel):
     user_intent: str
     connection_id: str
     
-# In-memory storage for learning (in production, use database)
 learning_history: List[LearningFeedback] = []
 pattern_corrections: Dict[str, str] = {}
 
@@ -46,31 +43,24 @@ async def receive_learning_feedback(
     feedback: LearningFeedback,
     current_user: User = Depends(get_current_user)
 ):
-    """
-    Receive learning feedback from MCP server and store for AI Intelligence
-    """
+    """Receive learning feedback from MCP server and store for AI Intelligence"""
     try:
         logger.info("Received AI learning feedback",
                    user_id=current_user.id,
                    original_query=feedback.original_query[:100])
         
-        # Store learning history
         learning_history.append(feedback)
         
-        # Extract and store pattern corrections
         for pattern in feedback.patterns:
             key = f"{pattern.mistake_type}:{feedback.original_query[:50]}"
             pattern_corrections[key] = pattern.correction
         
-        # If AI Intelligence is available, update it
         try:
             from services.ai_intelligence.query_learning import QueryExecution, QueryLearningSystem
             import asyncio
             
-            # Create learning system instance
             learning_system = QueryLearningSystem()
             
-            # Record the execution
             execution = QueryExecution(
                 query_id=str(UUID().hex),
                 query_text=feedback.original_query,
@@ -87,7 +77,6 @@ async def receive_learning_feedback(
             
             await learning_system.record_execution(execution)
             
-            # Learn from patterns
             for pattern in feedback.patterns:
                 await learning_system.learn_pattern({
                     'type': pattern.mistake_type,
@@ -120,27 +109,22 @@ async def interactive_learning_session(
     learning: InteractiveLearning,
     current_user: User = Depends(get_current_user)
 ):
-    """
-    Start an interactive learning session for a failed query
-    """
+    """Start an interactive learning session for a failed query"""
     try:
         logger.info("Starting interactive learning session",
                    user_id=current_user.id,
                    failed_query=learning.failed_query[:100])
         
-        # Analyze the failure
         issues = []
         suggestions = []
         questions = []
         
-        # Check for common issues
         if "does not exist" in learning.error:
             table_match = learning.error.split("relation \"")[1].split("\"")[0] if "relation \"" in learning.error else None
             if table_match:
                 issues.append(f"Table '{table_match}' does not exist")
                 questions.append(f"What is the correct table name for {learning.user_intent}?")
                 
-                # Suggest correct tables based on intent
                 if "sales" in learning.user_intent.lower() or "product" in learning.user_intent.lower():
                     suggestions.extend([
                         "Use 'sales.salesorderheader' for order data",
@@ -153,7 +137,6 @@ async def interactive_learning_session(
                 issues.append("PostgreSQL doesn't support MATERIALIZED in WITH clause")
                 suggestions.append("Remove MATERIALIZED keyword from WITH clause")
         
-        # Check for aggregation issues
         if "SUM(totaldue)" in learning.failed_query:
             issues.append("Using order total instead of line item totals")
             suggestions.append("Use SUM(sod.linetotal) from salesorderdetail instead")
@@ -190,9 +173,7 @@ async def get_learning_history(
     limit: int = 10,
     current_user: User = Depends(get_current_user)
 ):
-    """
-    Get recent learning history
-    """
+    """Get recent learning history"""
     try:
         recent_learnings = learning_history[-limit:] if len(learning_history) > limit else learning_history
         
@@ -222,11 +203,8 @@ async def get_pattern_suggestions(
     query_pattern: str,
     current_user: User = Depends(get_current_user)
 ):
-    """
-    Get suggestions for a specific query pattern
-    """
+    """Get suggestions for a specific query pattern"""
     try:
-        # Find similar patterns in history
         similar_patterns = []
         for feedback in learning_history:
             if query_pattern.lower() in feedback.original_query.lower():

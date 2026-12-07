@@ -1,4 +1,3 @@
-# AI Intelligence System - Core Components
 from .data_profiler import DataProfiler
 from .query_optimizer import NeuralQueryOptimizer
 from .context_analyzer import ContextAnalyzer

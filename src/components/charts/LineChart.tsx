@@ -68,19 +68,16 @@ const LineChart: React.FC<LineChartProps> = ({
   const chartWidth = width - padding * 2;
   const chartHeight = height - padding * 2;
 
-  // Calculate points
   const points = animatedData.map((item, index) => {
     const x = padding + (index / (animatedData.length - 1)) * chartWidth;
     const y = padding + chartHeight - ((item.value - minValue) / valueRange) * chartHeight;
     return { x, y, value: item.value, name: item.name };
   });
 
-  // Create path for line
   const linePath = points.reduce((path, point, index) => {
     return path + (index === 0 ? `M ${point.x} ${point.y}` : ` L ${point.x} ${point.y}`);
   }, '');
 
-  // Create path for area
   const areaPath = linePath + 
     ` L ${points[points.length - 1].x} ${height - padding}` +
     ` L ${padding} ${height - padding} Z`;
@@ -88,7 +85,6 @@ const LineChart: React.FC<LineChartProps> = ({
   return (
     <div className="bg-white/90 backdrop-blur-xl rounded-2xl p-6 border border-gray-200/50 shadow-xl">
       <svg width={width} height={height} className="overflow-visible">
-        {/* Grid lines */}
         <defs>
           <linearGradient id={`lineGradient-${color}`} x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stopColor="#3B82F6" />
@@ -100,7 +96,6 @@ const LineChart: React.FC<LineChartProps> = ({
           </linearGradient>
         </defs>
         
-        {/* Grid */}
         {[...Array(5)].map((_, i) => (
           <line
             key={i}
@@ -114,7 +109,6 @@ const LineChart: React.FC<LineChartProps> = ({
           />
         ))}
         
-        {/* Area fill */}
         {showArea && (
           <path
             d={areaPath}
@@ -123,7 +117,6 @@ const LineChart: React.FC<LineChartProps> = ({
           />
         )}
         
-        {/* Line */}
         <path
           d={linePath}
           fill="none"
@@ -134,10 +127,8 @@ const LineChart: React.FC<LineChartProps> = ({
           className="transition-all duration-1000 ease-out drop-shadow-sm"
         />
         
-        {/* Data points */}
         {showDots && points.map((point, index) => (
           <g key={index}>
-            {/* Glow effect */}
             <circle
               cx={point.x}
               cy={point.y}
@@ -146,7 +137,6 @@ const LineChart: React.FC<LineChartProps> = ({
               opacity="0.3"
               className="animate-pulse"
             />
-            {/* Main dot */}
             <circle
               cx={point.x}
               cy={point.y}
@@ -157,7 +147,6 @@ const LineChart: React.FC<LineChartProps> = ({
               className="transition-all duration-300 hover:r-6 cursor-pointer drop-shadow-lg"
             />
             
-            {/* Tooltip on hover */}
             <g className="opacity-0 hover:opacity-100 transition-opacity duration-200">
               <rect
                 x={point.x - 30}
@@ -182,7 +171,6 @@ const LineChart: React.FC<LineChartProps> = ({
         ))}
       </svg>
       
-      {/* X-axis labels */}
       <div className="flex justify-between mt-4 px-10">
         {data.map((item, index) => (
           <span key={index} className="text-xs font-medium text-gray-600">

@@ -22,10 +22,10 @@ logger = structlog.get_logger()
 
 class PoolType(str, Enum):
     """Connection pool types."""
-    STATIC = "static"      # Fixed size pool
-    DYNAMIC = "dynamic"    # Grows/shrinks based on load
-    QUEUE = "queue"       # Standard queue-based pool
-    NULL = "null"         # No pooling (for debugging)
+    STATIC = "static"
+    DYNAMIC = "dynamic"
+    QUEUE = "queue"
+    NULL = "null"
 
 
 class ConnectionPriority(str, Enum):
@@ -48,21 +48,17 @@ class PoolConfig:
     pool_pre_ping: bool = True
     echo_pool: bool = False
     
-    # Dynamic scaling parameters
-    scale_up_threshold: float = 0.8  # Scale up when pool usage > 80%
-    scale_down_threshold: float = 0.3  # Scale down when pool usage < 30%
-    scale_check_interval: int = 60  # Check every 60 seconds
+    scale_up_threshold: float = 0.8
+    scale_down_threshold: float = 0.3
+    scale_check_interval: int = 60
     
-    # Health check parameters
-    health_check_interval: int = 30  # Health check every 30 seconds
+    health_check_interval: int = 30
     max_retries: int = 3
     retry_delay: float = 1.0
     
-    # Connection validation
     validation_query: str = "SELECT 1"
-    max_connection_age: int = 7200  # 2 hours
+    max_connection_age: int = 7200
     
-    # Priority queue settings
     enable_priority_queue: bool = True
     priority_timeout_multipliers: Dict[ConnectionPriority, float] = field(
         default_factory=lambda: {
@@ -115,16 +111,13 @@ class EnhancedConnectionPool:
         self._is_initialized = False
         self._shutdown = False
         
-        # Connection tracking
         self._active_connections: Dict[str, Tuple[AsyncSession, datetime]] = {}
         self._connection_times: deque = deque(maxlen=100)
         self._wait_times: deque = deque(maxlen=100)
         
-        # Priority queue for connection requests
         self._priority_queue: List[ConnectionRequest] = []
         self._queue_lock = asyncio.Lock()
         
-        # Background tasks
         self._health_check_task: Optional[asyncio.Task] = None
         self._scale_monitor_task: Optional[asyncio.Task] = None
         
@@ -134,7 +127,6 @@ class EnhancedConnectionPool:
             return
             
         try:
-            # Create engine with appropriate pool class
             pool_class = self._get_pool_class()
             
             self._engine = create_async_engine(
@@ -156,13 +148,10 @@ class EnhancedConnectionPool:
                 }
             )
             
-            # Register pool event listeners
             self._register_pool_events()
             
-            # Test connection
             await self._test_connection()
             
-            # Start background tasks
             self._health_check_task = asyncio.create_task(self._health_check_loop())
             self._scale_monitor_task = asyncio.create_task(self._scale_monitor_loop())
             
@@ -182,7 +171,7 @@ class EnhancedConnectionPool:
             PoolType.STATIC: StaticPool,
             PoolType.QUEUE: QueuePool,
             PoolType.NULL: NullPool,
-            PoolType.DYNAMIC: QueuePool  # Use QueuePool with dynamic adjustment
+            PoolType.DYNAMIC: QueuePool
         }
         return pool_map.get(self.config.pool_type, QueuePool)
     
@@ -234,18 +223,15 @@ class EnhancedConnectionPool:
         start_time = time.time()
         timeout = timeout or self.config.pool_timeout
         
-        # Adjust timeout based on priority
         if self.config.enable_priority_queue:
             timeout *= self.config.priority_timeout_multipliers.get(priority, 1.0)
         
         connection_id = f"conn_{start_time}_{random.randint(1000, 9999)}"
         
         try:
-            # Track wait time
             self.stats.waiting_requests += 1
             self.stats.total_requests += 1
             
-            # Get connection with priority handling
             if self.config.enable_priority_queue and priority != ConnectionPriority.NORMAL:
                 session = await self._acquire_with_priority(priority, timeout)
             else:
@@ -256,7 +242,6 @@ class EnhancedConnectionPool:
             self.stats.avg_wait_time = sum(self._wait_times) / len(self._wait_times)
             self.stats.waiting_requests = max(0, self.stats.waiting_requests - 1)
             
-            # Track active connection
             self._active_connections[connection_id] = (session, datetime.utcnow())
             
             conn_start = time.time()
@@ -264,16 +249,13 @@ class EnhancedConnectionPool:
             try:
                 yield session
                 
-                # Track successful request
                 self.stats.successful_requests += 1
                 
-                # Update connection time stats
                 conn_time = time.time() - conn_start
                 self._connection_times.append(conn_time)
                 self.stats.avg_connection_time = sum(self._connection_times) / len(self._connection_times)
                 
             finally:
-                # Clean up connection
                 await session.close()
                 if connection_id in self._active_connections:
                     del self._active_connections[connection_id]
@@ -293,7 +275,6 @@ class EnhancedConnectionPool:
                         error=str(e))
             raise
         finally:
-            # Update pool efficiency
             if self.stats.total_requests > 0:
                 self.stats.pool_efficiency = (
                     self.stats.successful_requests / self.stats.total_requests
@@ -314,7 +295,6 @@ class EnhancedConnectionPool:
         )
         
         async with self._queue_lock:
-            # Insert request in priority order
             inserted = False
             for i, existing in enumerate(self._priority_queue):
                 if self._compare_priority(request, existing) > 0:
@@ -325,15 +305,12 @@ class EnhancedConnectionPool:
             if not inserted:
                 self._priority_queue.append(request)
         
-        # Process queue
         asyncio.create_task(self._process_priority_queue())
         
-        # Wait for connection with timeout
         try:
             session = await asyncio.wait_for(request.future, timeout=timeout)
             return session
         except asyncio.TimeoutError:
-            # Remove from queue if still waiting
             async with self._queue_lock:
                 if request in self._priority_queue:
                     self._priority_queue.remove(request)
@@ -354,7 +331,6 @@ class EnhancedConnectionPool:
         if val1 != val2:
             return val1 - val2
         
-        # If same priority, older request wins
         return -1 if req1.requested_at < req2.requested_at else 1
     
     async def _process_priority_queue(self):
@@ -364,12 +340,10 @@ class EnhancedConnectionPool:
                 request = self._priority_queue[0]
                 
                 try:
-                    # Try to create session
                     session = AsyncSession(self._engine)
                     request.future.set_result(session)
                     self._priority_queue.pop(0)
                 except Exception as e:
-                    # If pool is exhausted, break and retry later
                     logger.debug("Pool exhausted, retrying later", error=str(e))
                     break
     
@@ -385,11 +359,9 @@ class EnhancedConnectionPool:
     async def _perform_health_check(self):
         """Perform connection pool health check."""
         try:
-            # Test connection
             async with self._engine.begin() as conn:
                 result = await conn.execute(text(self.config.validation_query))
                 
-            # Check for stale connections
             now = datetime.utcnow()
             stale_connections = []
             
@@ -398,7 +370,6 @@ class EnhancedConnectionPool:
                 if age > self.config.max_connection_age:
                     stale_connections.append(conn_id)
             
-            # Close stale connections
             for conn_id in stale_connections:
                 if conn_id in self._active_connections:
                     session, _ = self._active_connections[conn_id]
@@ -433,7 +404,6 @@ class EnhancedConnectionPool:
             
         pool = self._engine.pool
         
-        # Calculate pool usage
         total_size = pool.size() + pool.overflow()
         checked_out = pool.checked_out()
         usage = checked_out / total_size if total_size > 0 else 0
@@ -443,10 +413,8 @@ class EnhancedConnectionPool:
                     checked_out=checked_out,
                     total_size=total_size)
         
-        # Scale up if needed
         if usage > self.config.scale_up_threshold:
             await self._scale_up()
-        # Scale down if needed
         elif usage < self.config.scale_down_threshold:
             await self._scale_down()
     
@@ -459,8 +427,6 @@ class EnhancedConnectionPool:
         new_size = min(current_size + 5, self.config.max_size)
         
         if new_size > current_size:
-            # Note: SQLAlchemy doesn't directly support dynamic resizing
-            # This is a placeholder for custom pool implementation
             logger.info("Scaling up connection pool",
                        current_size=current_size,
                        new_size=new_size)
@@ -522,20 +488,17 @@ class EnhancedConnectionPool:
         """Shutdown the connection pool."""
         self._shutdown = True
         
-        # Cancel background tasks
         if self._health_check_task:
             self._health_check_task.cancel()
         if self._scale_monitor_task:
             self._scale_monitor_task.cancel()
         
-        # Close all active connections
         for conn_id, (session, _) in list(self._active_connections.items()):
             try:
                 await session.close()
             except Exception as e:
                 logger.error(f"Error closing connection {conn_id}", error=str(e))
         
-        # Dispose engine
         if self._engine:
             await self._engine.dispose()
         
@@ -599,5 +562,4 @@ class ConnectionPoolManager:
         logger.info("All connection pools shutdown")
 
 
-# Global connection pool manager instance
 connection_pool_manager = ConnectionPoolManager()

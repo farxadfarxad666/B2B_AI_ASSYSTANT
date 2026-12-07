@@ -1,6 +1,4 @@
-"""
-Query Processing Tasks
-"""
+"""Query Processing Tasks"""
 
 from celery import current_task
 from celery_app import celery_app
@@ -13,47 +11,32 @@ logger = structlog.get_logger()
 
 @celery_app.task(bind=True)
 def process_query_async(self, query_id: str, tenant_id: str, user_id: str, connection_id: str, question: str):
-    """
-    Process a query asynchronously with Celery
-    
-    Args:
-        query_id: UUID of the query
-        tenant_id: Tenant identifier
-        user_id: User identifier  
-        connection_id: Database connection identifier
-        question: Natural language question
-    """
+    """Process a query asynchronously with Celery"""
     try:
         logger.info("Starting async query processing", 
                    query_id=query_id, 
                    tenant_id=tenant_id,
                    task_id=self.request.id)
         
-        # Update task progress
         self.update_state(
             state='PROGRESS',
             meta={'status': 'processing', 'step': 'initializing'}
         )
         
-        # This would typically run the actual query processing
-        # For now, we'll simulate the processing
         import time
         
-        # Simulate SQL generation
         self.update_state(
             state='PROGRESS', 
             meta={'status': 'processing', 'step': 'generating_sql'}
         )
         time.sleep(2)
         
-        # Simulate query execution
         self.update_state(
             state='PROGRESS',
             meta={'status': 'processing', 'step': 'executing_query'}
         )
         time.sleep(3)
         
-        # Mock result
         result = {
             'query_id': query_id,
             'status': 'completed',
@@ -70,7 +53,6 @@ def process_query_async(self, query_id: str, tenant_id: str, user_id: str, conne
                    query_id=query_id,
                    row_count=result['row_count'])
         
-        # Send webhook notification (fire and forget)
         try:
             send_webhook_notification.delay(
                 tenant_id=tenant_id,
@@ -93,7 +75,6 @@ def process_query_async(self, query_id: str, tenant_id: str, user_id: str, conne
                     error=str(e),
                     task_id=self.request.id)
         
-        # Send failure webhook
         try:
             send_webhook_notification.delay(
                 tenant_id=tenant_id,
@@ -104,7 +85,6 @@ def process_query_async(self, query_id: str, tenant_id: str, user_id: str, conne
         except Exception as webhook_error:
             logger.warning("Failed to schedule failure webhook", error=str(webhook_error))
         
-        # Re-raise the exception so Celery marks the task as failed
         raise
 
 
@@ -112,17 +92,13 @@ def process_query_async(self, query_id: str, tenant_id: str, user_id: str, conne
 def send_webhook_notification(self, tenant_id: str, query_id: str, status: str, 
                              row_count: int = None, preview_url: str = None, 
                              metadata: dict = None):
-    """
-    Send webhook notification for query completion
-    """
+    """Send webhook notification for query completion"""
     try:
         logger.info("Sending webhook notification", 
                    query_id=query_id,
                    tenant_id=tenant_id,
                    status=status)
         
-        # This is a synchronous call to the webhook service
-        # In a real async environment, you'd use asyncio.run() or similar
         import asyncio
         
         async def send_webhook():
@@ -135,7 +111,6 @@ def send_webhook_notification(self, tenant_id: str, query_id: str, status: str,
                 metadata=metadata
             )
         
-        # Run the async webhook call
         result = asyncio.run(send_webhook())
         
         if result.ok:
@@ -156,17 +131,12 @@ def send_webhook_notification(self, tenant_id: str, query_id: str, status: str,
 
 @celery_app.task
 def cleanup_old_query_results():
-    """
-    Periodic task to clean up old query results
-    """
+    """Periodic task to clean up old query results"""
     try:
         logger.info("Starting cleanup of old query results")
         
-        # Clean up results older than 30 days
         cutoff_date = datetime.now() - timedelta(days=30)
         
-        # This would typically clean up old files, database records, etc.
-        # For now, just log the action
         logger.info("Cleanup completed", cutoff_date=cutoff_date.isoformat())
         
         return {'cleaned_up': True, 'cutoff_date': cutoff_date.isoformat()}

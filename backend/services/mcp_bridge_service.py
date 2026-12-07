@@ -1,6 +1,4 @@
-"""
-MCP Bridge Service - HTTP bridge to communicate with MCP Database Server
-"""
+"""MCP Bridge Service - HTTP bridge to communicate with MCP Database Server"""
 import asyncio
 import json
 import subprocess
@@ -38,7 +36,6 @@ class MCPBridgeService:
     async def start_mcp_server(self) -> bool:
         """Start the MCP server process"""
         try:
-            # Change to MCP server directory and start the server
             self.process = await asyncio.create_subprocess_exec(
                 'node', 'dist/index.js',
                 cwd=self.mcp_server_path,
@@ -64,14 +61,12 @@ class MCPBridgeService:
     
     async def send_mcp_request(self, method: str, params: Dict[str, Any]) -> Dict[str, Any]:
         """Send request to MCP server via JSON-RPC over stdio"""
-        # Check if process is still alive
         if not self.process or self.process.returncode is not None:
             logger.info("MCP server process not running, starting...")
             if not await self.start_mcp_server():
                 raise Exception("Failed to start MCP server")
         
         try:
-            # Create JSON-RPC request
             request = {
                 "jsonrpc": "2.0",
                 "id": 1,
@@ -79,12 +74,10 @@ class MCPBridgeService:
                 "params": params
             }
             
-            # Send request
             request_json = json.dumps(request) + "\n"
             self.process.stdin.write(request_json.encode())
             await self.process.stdin.drain()
             
-            # Read response with timeout
             response_line = await asyncio.wait_for(self.process.stdout.readline(), timeout=30.0)
             if not response_line:
                 raise Exception("No response from MCP server")
@@ -108,7 +101,6 @@ class MCPBridgeService:
     async def connect_to_database(self, connection_id: str, db_config: Dict[str, Any]) -> bool:
         """Connect to database via MCP server"""
         try:
-            # Always cache the config so we can reconnect later if needed
             self.connection_cache[connection_id] = db_config
             
             result = await self.send_mcp_request("tools/call", {
@@ -126,7 +118,6 @@ class MCPBridgeService:
                 }
             })
             
-            # Parse the response content
             if result.get("content") and len(result["content"]) > 0:
                 content = json.loads(result["content"][0]["text"])
                 if content.get("success"):
@@ -154,7 +145,6 @@ class MCPBridgeService:
                 content = json.loads(result["content"][0]["text"])
                 schema = content.get("schema", {})
                 
-                # Format for LLM context
                 tables = []
                 for table in schema.get("tables", []):
                     tables.append({
@@ -192,7 +182,6 @@ class MCPBridgeService:
                     sql_preview=sql[:100] if sql else "None",
                     limit=limit)
         try:
-            # If connection not in cache but we have the config, try to reconnect
             if connection_id not in self.connection_cache:
                 logger.error("Connection not found in cache for query execution", connection_id=connection_id)
                 return MCPQueryResult(
@@ -204,7 +193,6 @@ class MCPBridgeService:
                     error_message="Database connection not established"
                 )
             
-            # Try to reconnect to database if MCP process was restarted
             db_config = self.connection_cache[connection_id]
             reconnect_result = await self.send_mcp_request("tools/call", {
                 "name": "connect_database",
@@ -221,7 +209,6 @@ class MCPBridgeService:
                 }
             })
             
-            # Now execute the query
             result = await self.send_mcp_request("tools/call", {
                 "name": "execute_query",
                 "arguments": {
@@ -270,8 +257,6 @@ class MCPBridgeService:
     async def disconnect_database(self, connection_id: str) -> bool:
         """Disconnect from database"""
         try:
-            # Note: Current MCP server doesn't have explicit disconnect tool
-            # Connection cleanup is handled when process stops
             self.connection_cache.pop(connection_id, None)
             logger.info("MCP database disconnected", connection_id=connection_id)
             return True
@@ -283,8 +268,6 @@ class MCPBridgeService:
     async def send_learning_feedback(self, connection_id: str, learning_data: dict) -> dict:
         """Send learning feedback to MCP interactive teacher"""
         try:
-            # For now, we'll simulate the learning process since MCP integration needs more setup
-            # In production, this would communicate with the MCP server's interactive learning tool
             
             error_type = learning_data.get("error_type", "unknown")
             failed_query = learning_data.get("failed_query", "")
@@ -292,13 +275,11 @@ class MCPBridgeService:
             
             corrected_query = None
             
-            # Apply automatic corrections based on error patterns
             if error_type == "postgresql_syntax" and "MATERIALIZED" in failed_query:
                 corrected_query = failed_query.replace("WITH MATERIALIZED", "WITH")
                 logger.info("Auto-corrected PostgreSQL MATERIALIZED syntax")
             
             elif error_type == "table_not_found" and "database_type" in failed_query.lower():
-                # Fix placeholder table names
                 if "sales" in user_intent.lower() or "revenue" in user_intent.lower():
                     corrected_query = failed_query.replace("database_type", "sales.salesorderheader")
                     corrected_query = corrected_query.replace("SUM(revenue)", "SUM(totaldue)")
@@ -333,5 +314,4 @@ class MCPBridgeService:
         await self.stop_mcp_server()
 
 
-# Global instance
 mcp_bridge = MCPBridgeService()

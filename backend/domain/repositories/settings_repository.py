@@ -1,6 +1,4 @@
-"""
-Settings Repository Interface
-"""
+"""Settings Repository Interface"""
 
 from abc import ABC, abstractmethod
 from typing import Optional, List, Dict, Any
@@ -91,7 +89,6 @@ class SettingsRepository(ABC):
         """Get default settings for a level and category"""
         pass
     
-    # Settings History Methods
     @abstractmethod
     async def save_history(self, history: SettingsHistory) -> SettingsHistory:
         """Save settings change history"""
@@ -115,7 +112,6 @@ class SettingsRepository(ABC):
         """Rollback settings to a previous version"""
         pass
     
-    # Search and Filter Methods
     @abstractmethod
     async def search_settings(
         self,
@@ -137,7 +133,6 @@ class SettingsRepository(ABC):
         """Find all settings with a specific key-value pair"""
         pass
     
-    # Validation and Compliance
     @abstractmethod
     async def validate_settings(
         self,
@@ -155,7 +150,6 @@ class SettingsRepository(ABC):
         """Check if settings meet compliance requirements"""
         pass
     
-    # Import/Export Methods
     @abstractmethod
     async def export_settings(
         self,

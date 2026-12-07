@@ -1,8 +1,4 @@
-"""
-Webhook Service for n8n Integration
-
-Handles sending webhook payloads to n8n and processing responses.
-"""
+"""Webhook Service for n8n Integration"""
 
 import httpx
 import structlog
@@ -35,16 +31,7 @@ class WebhookService:
         payload: WebhookPayload, 
         config: Optional[WebhookConfig] = None
     ) -> WebhookResponse:
-        """
-        Send webhook payload to n8n
-        
-        Args:
-            payload: Data to send to n8n
-            config: Webhook configuration (uses default if not provided)
-            
-        Returns:
-            WebhookResponse with the result
-        """
+        """Send webhook payload to n8n"""
         if config is None:
             config = self.default_config
             
@@ -57,19 +44,15 @@ class WebhookService:
                 timestamp=datetime.now()
             )
         
-        # Prepare headers
         headers = config.headers.copy() if config.headers else {}
         
-        # Add authentication if configured
         if settings.n8n_webhook_token:
             headers["Authorization"] = f"Bearer {settings.n8n_webhook_token}"
         
-        # Prepare payload data with JSON-serializable format
         payload_data = payload.model_dump(mode='json')
         payload_data["idempotency_key"] = f"{payload.tenant_id}_{payload.query_id}"
         payload_data["received_at"] = datetime.now().isoformat()
         
-        # Send webhook with retry logic
         for attempt in range(config.retry_count):
             try:
                 logger.info("Sending webhook to n8n", 
@@ -164,20 +147,7 @@ class WebhookService:
         preview_url: Optional[str] = None,
         metadata: Optional[Dict[str, Any]] = None
     ) -> WebhookResponse:
-        """
-        Convenience method for sending query completion webhooks
-        
-        Args:
-            tenant_id: Tenant identifier
-            query_id: Query identifier
-            status: Query status
-            row_count: Number of rows returned
-            preview_url: URL to preview results
-            metadata: Additional metadata
-            
-        Returns:
-            WebhookResponse with the result
-        """
+        """Convenience method for sending query completion webhooks"""
         payload = WebhookPayload(
             tenant_id=tenant_id,
             query_id=query_id,
@@ -195,5 +165,4 @@ class WebhookService:
         await self.client.aclose()
 
 
-# Global webhook service instance
 webhook_service = WebhookService() 

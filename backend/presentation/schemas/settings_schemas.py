@@ -1,6 +1,4 @@
-"""
-Settings Schemas for API Request/Response
-"""
+"""Settings Schemas for API Request/Response"""
 
 from typing import Dict, Any, List, Optional
 from uuid import UUID

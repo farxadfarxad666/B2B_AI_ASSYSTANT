@@ -1,9 +1,9 @@
 #!/bin/bash
 
-echo "🚀 Setting up full AdventureWorks database in PostgreSQL container a6ed138bcd93"
+echo "Setting up full AdventureWorks database in PostgreSQL container a6ed138bcd93"
 
 # Download the PostgreSQL-compatible AdventureWorks scripts
-echo "📦 Downloading PostgreSQL-compatible AdventureWorks data..."
+echo "Downloading PostgreSQL-compatible AdventureWorks data..."
 
 # Create temp directory
 mkdir -p /tmp/adventureworks_pg
@@ -12,10 +12,10 @@ mkdir -p /tmp/adventureworks_pg
 cd /tmp/adventureworks_pg
 
 # Method 1: Try to download pre-converted PostgreSQL version
-echo "🔍 Looking for PostgreSQL-compatible AdventureWorks..."
+echo "Looking for PostgreSQL-compatible AdventureWorks..."
 
 # Create the database and schemas in your existing container
-echo "🗄️ Setting up database in PostgreSQL container a6ed138bcd93..."
+echo "Setting up database in PostgreSQL container a6ed138bcd93..."
 
 docker exec -i a6ed138bcd93 psql -U postgres << 'EOF'
 -- Drop and recreate the database
@@ -24,7 +24,7 @@ CREATE DATABASE adventureworks2019;
 EOF
 
 # Connect to the new database and create the full schema
-echo "📊 Creating comprehensive AdventureWorks schema..."
+echo "Creating comprehensive AdventureWorks schema..."
 
 docker exec -i a6ed138bcd93 psql -U postgres -d adventureworks2019 << 'EOF'
 -- Create schemas
@@ -305,10 +305,10 @@ CREATE TABLE humanresources.employee (
 COMMIT;
 EOF
 
-echo "✅ Basic AdventureWorks schema created successfully!"
+echo "Basic AdventureWorks schema created successfully!"
 
 # Test the database
-echo "🧪 Testing database connectivity..."
+echo "Testing database connectivity..."
 docker exec -i a6ed138bcd93 psql -U postgres -d adventureworks2019 -c "
 SELECT 
     schemaname,
@@ -322,12 +322,12 @@ ORDER BY schemaname, tablename;
 
 echo ""
 echo "=============================================="
-echo "✅ AdventureWorks Database Setup Complete!"
+echo "AdventureWorks Database Setup Complete!"
 echo "=============================================="
 echo "Container: a6ed138bcd93"
 echo "Database: adventureworks2019"
 echo "Connection: docker exec -it a6ed138bcd93 psql -U postgres -d adventureworks2019"
 echo ""
-echo "🎯 Ready for use! The full schema structure has been created."
+echo "Ready for use! The full schema structure has been created."
 echo "You can now populate it with data or use it for development."
 echo "=============================================="

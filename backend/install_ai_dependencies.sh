@@ -1,23 +1,23 @@
 #!/bin/bash
 
-echo "🚀 Installing AI Intelligence System Dependencies..."
+echo "Installing AI Intelligence System Dependencies..."
 echo "=================================================="
 
 # Activate virtual environment if it exists
 if [ -d "venv" ]; then
-    echo "✅ Activating virtual environment..."
+    echo "Activating virtual environment..."
     source venv/bin/activate
 elif [ -d ".venv" ]; then
-    echo "✅ Activating virtual environment..."
+    echo "Activating virtual environment..."
     source .venv/bin/activate
 else
-    echo "⚠️  No virtual environment found. Creating one..."
+    echo " No virtual environment found. Creating one..."
     python3 -m venv venv
     source venv/bin/activate
 fi
 
 echo ""
-echo "📦 Installing AI Intelligence libraries..."
+echo "Installing AI Intelligence libraries..."
 echo "------------------------------------------"
 
 # Install main AI dependencies
@@ -48,19 +48,19 @@ pip install fuzzywuzzy>=0.18.0
 pip install python-Levenshtein>=0.21.0
 
 echo ""
-echo "✅ AI Intelligence dependencies installed successfully!"
+echo "AI Intelligence dependencies installed successfully!"
 echo ""
-echo "📊 Installed packages summary:"
+echo "Installed packages summary:"
 echo "------------------------------"
 pip list | grep -E "torch|scikit-learn|scipy|spacy|aiosqlite|networkx|sqlparse|fuzzywuzzy|Levenshtein"
 
 echo ""
-echo "🎯 Next steps:"
+echo "Next steps:"
 echo "1. Restart your backend server"
 echo "2. The AI Intelligence will automatically activate"
 echo "3. Check logs for 'AI Intelligence system initialized successfully'"
 echo ""
-echo "💡 To use GPU acceleration (if available):"
+echo "To use GPU acceleration (if available):"
 echo "   pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118"
 echo ""
-echo "✨ Your B2B AI Assistant now has extreme intelligence!"
+echo "Your B2B AI Assistant now has extreme intelligence!"

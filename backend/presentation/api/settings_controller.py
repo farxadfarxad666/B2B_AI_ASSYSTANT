@@ -1,7 +1,4 @@
-"""
-Settings API Controller
-Handles all settings-related HTTP endpoints
-"""
+"""Settings API Controller"""
 
 from typing import Dict, Any, List, Optional
 from uuid import UUID
@@ -117,7 +114,6 @@ async def get_tenant_settings(
 ):
     """Get tenant-level settings (admin only)"""
     try:
-        # For tenant settings, we need to get the raw tenant settings, not merged
         tenant_id = current_user.tenant_id
         
         if category:
@@ -128,7 +124,6 @@ async def get_tenant_settings(
             )
             return settings.settings_data if settings else {}
         else:
-            # Get all categories
             all_settings = {}
             for cat in SettingsCategory:
                 cat_settings = await settings_service.repository.get_by_category(
@@ -197,7 +192,6 @@ async def get_system_settings(
             )
             return settings.settings_data if settings else {}
         else:
-            # Get all categories
             all_settings = {}
             for cat in SettingsCategory:
                 cat_settings = await settings_service.repository.get_by_category(
@@ -256,19 +250,16 @@ async def reset_settings_to_defaults(
 ):
     """Reset settings to default values"""
     try:
-        # Determine entity_id based on level
         if level == SettingsLevel.USER:
             entity_id = current_user.id
         elif level == SettingsLevel.TENANT:
-            # Require admin for tenant reset
             if current_user.role not in ["admin", "super_admin"]:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="Admin privileges required to reset tenant settings"
                 )
             entity_id = current_user.tenant_id
-        else:  # SYSTEM
-            # Require super admin for system reset
+        else:
             if current_user.role != "super_admin":
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
@@ -362,12 +353,11 @@ async def export_settings(
 ):
     """Export settings for backup or migration"""
     try:
-        # Determine entity_id based on level
         if request.level == SettingsLevel.USER:
             entity_id = current_user.id
         elif request.level == SettingsLevel.TENANT:
             entity_id = current_user.tenant_id
-        else:  # SYSTEM
+        else:
             if current_user.role != "super_admin":
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
@@ -401,12 +391,11 @@ async def import_settings(
 ):
     """Import settings from backup or migration"""
     try:
-        # Determine entity_id based on level
         if request.level == SettingsLevel.USER:
             entity_id = current_user.id
         elif request.level == SettingsLevel.TENANT:
             entity_id = current_user.tenant_id
-        else:  # SYSTEM
+        else:
             if current_user.role != "super_admin":
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,

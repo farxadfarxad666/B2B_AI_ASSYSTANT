@@ -19,10 +19,8 @@ const DynamicDashboardTile: React.FC<DynamicDashboardTileProps> = ({
   const { resolvedTheme } = useTheme();
   const { t, language } = useLanguage();
   
-  // Check if we have the original saved data structure
   const actualInsights = insights?.originalData || insights;
   
-  // Dynamically extract data from ANY structure
   const extractMetadata = () => {
     return {
       title: actualInsights?.metadata?.title || 
@@ -42,9 +40,7 @@ const DynamicDashboardTile: React.FC<DynamicDashboardTileProps> = ({
     };
   };
 
-  // Dynamically find distributions in the data
   const findDistributions = () => {
-    // Check multiple possible locations
     const distributions = actualInsights?.analysis?.distributions || 
                          actualInsights?.distributions ||
                          actualInsights?.data?.distributions;
@@ -53,12 +49,10 @@ const DynamicDashboardTile: React.FC<DynamicDashboardTileProps> = ({
       return distributions;
     }
 
-    // Generate distributions from cachedData if available
     if (actualInsights?.cachedData && Array.isArray(actualInsights.cachedData) && actualInsights.cachedData.length > 0) {
       const firstRow = actualInsights.cachedData[0];
       const keys = Object.keys(firstRow);
       
-      // Find a suitable field for distribution (preferably with counts or names)
       if (keys.includes('department_name') && keys.includes('employee_count')) {
         const dist: any = {};
         actualInsights.cachedData.forEach((row: any) => {
@@ -67,7 +61,6 @@ const DynamicDashboardTile: React.FC<DynamicDashboardTileProps> = ({
         return { [t('common.departmentDistribution')]: dist };
       }
       
-      // Generic distribution for any categorical field
       const categoricalField = keys.find(k => typeof firstRow[k] === 'string');
       const numericField = keys.find(k => typeof firstRow[k] === 'number');
       
@@ -80,7 +73,6 @@ const DynamicDashboardTile: React.FC<DynamicDashboardTileProps> = ({
       }
     }
 
-    // Try to find breakdown data in nested structures
     if (actualInsights?.departments?.breakdown) {
       return {
         'Department': Object.fromEntries(
@@ -104,7 +96,6 @@ const DynamicDashboardTile: React.FC<DynamicDashboardTileProps> = ({
     return null;
   };
 
-  // Dynamically find metrics in the data
   const findMetrics = () => {
     const metrics = actualInsights?.analysis?.keyMetrics || 
                    actualInsights?.keyMetrics || 
@@ -112,7 +103,6 @@ const DynamicDashboardTile: React.FC<DynamicDashboardTileProps> = ({
                    actualInsights?.metrics || 
                    [];
     
-    // If no metrics, try to create from statistics
     if (metrics.length === 0 && actualInsights?.analysis?.statistics) {
       const stats = actualInsights.analysis.statistics;
       return Object.entries(stats).slice(0, 4).map(([key, value]: [string, any]) => ({
@@ -122,7 +112,6 @@ const DynamicDashboardTile: React.FC<DynamicDashboardTileProps> = ({
       }));
     }
 
-    // If still no metrics, try to extract from any numeric data
     if (metrics.length === 0 && actualInsights?.data?.columns) {
       const numericCols = actualInsights.data.columns.filter((col: any) => col.type === 'number');
       return numericCols.slice(0, 4).map((col: any) => ({
@@ -135,7 +124,6 @@ const DynamicDashboardTile: React.FC<DynamicDashboardTileProps> = ({
     return metrics;
   };
 
-  // Dynamically find sample data
   const findSampleData = () => {
     return actualInsights?.cachedData?.slice(0, 3) ||
            actualInsights?.data?.sampleData || 
@@ -145,7 +133,6 @@ const DynamicDashboardTile: React.FC<DynamicDashboardTileProps> = ({
            [];
   };
 
-  // Dynamically find columns info
   const findColumns = () => {
     return actualInsights?.data?.columns || 
            actualInsights?.columns || 
@@ -158,12 +145,10 @@ const DynamicDashboardTile: React.FC<DynamicDashboardTileProps> = ({
   const sampleData = findSampleData();
   const columns = findColumns();
 
-  // Check for visualization data (it's an array, get first element)
   const visualizationData = Array.isArray(actualInsights?.visualization) 
     ? actualInsights.visualization[0] 
     : actualInsights?.visualization;
   
-  // Convert distributions to visualization format for IntelligentChartRenderer
   const createVisualizationFromDistributions = () => {
     if (!distributions || Object.keys(distributions).length === 0) return null;
     
@@ -172,7 +157,6 @@ const DynamicDashboardTile: React.FC<DynamicDashboardTileProps> = ({
     
     if (!distData || Object.keys(distData).length === 0) return null;
     
-    // Convert to chart data format
     const chartData = Object.entries(distData)
       .filter(([_, value]: [string, any]) => Number(value) > 0)
       .map(([name, value]) => ({
@@ -182,7 +166,6 @@ const DynamicDashboardTile: React.FC<DynamicDashboardTileProps> = ({
     
     if (chartData.length === 0) return null;
     
-    // Create visualization object matching IntelligentChartRenderer format
     return {
       primary: {
         type: 'bar',
@@ -208,7 +191,6 @@ const DynamicDashboardTile: React.FC<DynamicDashboardTileProps> = ({
     };
   };
   
-  // Create visualization from metrics
   const createVisualizationFromMetrics = () => {
     const validMetrics = metrics.filter((m: any) => 
       m.value && m.value !== '—' && m.value !== 0 && m.value !== '0'
@@ -228,7 +210,6 @@ const DynamicDashboardTile: React.FC<DynamicDashboardTileProps> = ({
     };
   };
   
-  // Create visualization for sample data table
   const createVisualizationFromSampleData = () => {
     if (!sampleData || sampleData.length === 0) return null;
     
@@ -256,7 +237,6 @@ const DynamicDashboardTile: React.FC<DynamicDashboardTileProps> = ({
       style={{ minHeight: '600px', maxHeight: '800px' }}
     >
       <div className="p-6">
-        {/* If we have visualization data, use IntelligentChartRenderer */}
         {(() => {
           if (visualizationData) {
             return (
@@ -276,10 +256,8 @@ const DynamicDashboardTile: React.FC<DynamicDashboardTileProps> = ({
             );
           }
           
-          // Otherwise render the regular tile content
           return (
             <>
-              {/* Header */}
               <div className="flex items-start justify-between mb-6">
                 <div className="flex-1">
                   <div className="flex items-center gap-2 mb-2">
@@ -316,7 +294,6 @@ const DynamicDashboardTile: React.FC<DynamicDashboardTileProps> = ({
                 </button>
               </div>
 
-              {/* Column Info - if available */}
               {columns.length > 0 && (
                 <div className="grid grid-cols-3 gap-3 mb-4">
                   {columns.slice(0, 3).map((col: any, idx: number) => (
@@ -339,9 +316,7 @@ const DynamicDashboardTile: React.FC<DynamicDashboardTileProps> = ({
                 </div>
               )}
 
-        {/* Dynamic Visualizations */}
         <div className="space-y-6">
-          {/* Smart content detection - show what we have */}
           {(() => {
             const hasDistributions = distributions && Object.keys(distributions).length > 0 && 
               Object.values(distributions).some((d: any) => Object.keys(d).length > 0);
@@ -351,7 +326,6 @@ const DynamicDashboardTile: React.FC<DynamicDashboardTileProps> = ({
                                (actualInsights?.insights?.length > 0) || 
                                (actualInsights?.recommendations?.length > 0);
             
-            // If we have NO meaningful data, show a nice summary instead
             if (!hasDistributions && !hasRealMetrics && !hasSamples && !hasInsights) {
               return (
                 <div className={cn(
@@ -394,7 +368,6 @@ const DynamicDashboardTile: React.FC<DynamicDashboardTileProps> = ({
             
             return null; // Continue with normal rendering
           })()}
-          {/* Distributions using IntelligentChartRenderer */}
           {(() => {
             const distVisualization = createVisualizationFromDistributions();
             if (!distVisualization) return null;
@@ -412,7 +385,6 @@ const DynamicDashboardTile: React.FC<DynamicDashboardTileProps> = ({
             );
           })()}
 
-          {/* Metrics using IntelligentChartRenderer */}
           {(() => {
             const metricsVisualization = createVisualizationFromMetrics();
             if (!metricsVisualization) return null;
@@ -430,7 +402,6 @@ const DynamicDashboardTile: React.FC<DynamicDashboardTileProps> = ({
             );
           })()}
 
-          {/* Sample Data using IntelligentChartRenderer */}
           {(() => {
             const sampleDataVisualization = createVisualizationFromSampleData();
             if (!sampleDataVisualization) return null;
@@ -448,7 +419,6 @@ const DynamicDashboardTile: React.FC<DynamicDashboardTileProps> = ({
             );
           })()}
 
-          {/* Insights - ONLY if we have actual insights */}
           {(() => {
             const allInsights = [
               ...(actualInsights?.analysis?.insights || []),
@@ -499,7 +469,6 @@ const DynamicDashboardTile: React.FC<DynamicDashboardTileProps> = ({
           })()}
         </div>
 
-              {/* Footer */}
               <div className={cn("mt-6 pt-4 border-t border-border")}>
                 <button
                   onClick={onViewDetails}

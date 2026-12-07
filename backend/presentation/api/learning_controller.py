@@ -1,6 +1,4 @@
-"""
-API endpoints for AI Learning status and management
-"""
+"""API endpoints for AI Learning status and management"""
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import UUID
@@ -19,7 +17,6 @@ logger = structlog.get_logger()
 
 learning_router = APIRouter(prefix="/learning", tags=["ai-learning"])
 
-# Global instance for tracking learning sessions
 _auto_learner_instance: Optional[DatabaseAutoLearner] = None
 
 def get_auto_learner() -> DatabaseAutoLearner:
@@ -38,11 +35,8 @@ async def get_learning_status(
     current_user = Depends(get_current_user),
     db: AsyncSession = Depends(get_internal_db)
 ) -> Dict:
-    """
-    Get the learning status for a database connection
-    """
+    """Get the learning status for a database connection"""
     try:
-        # Verify user has access to this connection
         conn_repo = ConnectionRepository(db)
         connection = await conn_repo.get_by_id(connection_id)
         
@@ -58,10 +52,8 @@ async def get_learning_status(
                 detail="Access denied"
             )
         
-        # Get auto learner and check for active learning sessions
         auto_learner = get_auto_learner()
         
-        # Find session for this connection
         for session_id, session in auto_learner.learning_sessions.items():
             if session['connection_id'] == connection_id:
                 status = await auto_learner.get_learning_status(session_id)
@@ -71,7 +63,6 @@ async def get_learning_status(
                     "session": status
                 }
         
-        # No active learning session
         return {
             "connection_id": str(connection_id),
             "learning_active": False,
@@ -96,11 +87,8 @@ async def start_learning(
     current_user = Depends(get_current_user),
     db: AsyncSession = Depends(get_internal_db)
 ) -> Dict:
-    """
-    Manually start or restart learning for a connection
-    """
+    """Manually start or restart learning for a connection"""
     try:
-        # Verify user has access to this connection
         conn_repo = ConnectionRepository(db)
         connection = await conn_repo.get_by_id(connection_id)
         
@@ -116,7 +104,6 @@ async def start_learning(
                 detail="Access denied"
             )
         
-        # Get cached schema
         from services.schema_cache_service import SchemaCacheService
         schema_service = SchemaCacheService(conn_repo, db)
         schema = await schema_service.get_cached_schema(connection_id)
@@ -127,11 +114,9 @@ async def start_learning(
                 detail="Schema not available for this connection. Please refresh schema first."
             )
         
-        # Start learning
         auto_learner = get_auto_learner()
         result = await auto_learner.start_learning_phase(connection_id, schema)
         
-        # Update connection status
         await conn_repo.update_status(connection_id, status='learning', is_active=False)
         
         return {
@@ -158,18 +143,14 @@ async def force_connection_ready(
     current_user = Depends(get_current_user),
     db: AsyncSession = Depends(get_internal_db)
 ) -> Dict:
-    """
-    Force a connection to be ready (admin override)
-    """
+    """Force a connection to be ready (admin override)"""
     try:
-        # Verify admin access
         if current_user.role != 'admin':
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Admin access required"
             )
         
-        # Verify connection exists and belongs to tenant
         conn_repo = ConnectionRepository(db)
         connection = await conn_repo.get_by_id(connection_id)
         
@@ -185,14 +166,12 @@ async def force_connection_ready(
                 detail="Access denied"
             )
         
-        # Force ready in auto learner if session exists
         auto_learner = get_auto_learner()
         for session_id, session in auto_learner.learning_sessions.items():
             if session['connection_id'] == connection_id:
                 await auto_learner.force_ready(session_id)
                 break
         
-        # Update connection status
         await conn_repo.update_status(connection_id, status='active', is_active=True)
         
         return {
@@ -218,11 +197,8 @@ async def get_learning_statistics(
     current_user = Depends(get_current_user),
     db: AsyncSession = Depends(get_internal_db)
 ) -> Dict:
-    """
-    Get detailed learning statistics for a connection
-    """
+    """Get detailed learning statistics for a connection"""
     try:
-        # Verify user has access
         conn_repo = ConnectionRepository(db)
         connection = await conn_repo.get_by_id(connection_id)
         
@@ -232,14 +208,11 @@ async def get_learning_statistics(
                 detail="Access denied"
             )
         
-        # Get learning system stats
         learning_system = QueryLearningSystem()
         
-        # Get patterns learned for this connection
         patterns = await learning_system.get_learned_patterns()
         connection_patterns = [p for p in patterns if str(connection_id) in str(p.get('metadata', ''))]
         
-        # Get success metrics
         success_patterns = [p for p in connection_patterns if p.get('success_rate', 0) > 0.7]
         
         return {
@@ -249,7 +222,7 @@ async def get_learning_statistics(
                 "successful_patterns": len(success_patterns),
                 "average_success_rate": sum(p.get('success_rate', 0) for p in connection_patterns) / max(1, len(connection_patterns)),
                 "unique_query_types": len(set(p.get('pattern_type', 'unknown') for p in connection_patterns)),
-                "top_patterns": connection_patterns[:5]  # Top 5 patterns
+                "top_patterns": connection_patterns[:5]
             }
         }
         

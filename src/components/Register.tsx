@@ -96,7 +96,6 @@ const Register: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-indigo-900 via-purple-900 to-pink-800 flex items-center justify-center p-4">
-      {/* Background Effects */}
       <div className="absolute inset-0 overflow-hidden">
         <div className="absolute -top-40 -right-32 w-80 h-80 bg-purple-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse"></div>
         <div className="absolute -bottom-40 -left-32 w-80 h-80 bg-pink-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse"></div>
@@ -104,9 +103,7 @@ const Register: React.FC = () => {
       </div>
 
       <div className="relative max-w-md w-full">
-        {/* Main Register Card */}
         <div className="bg-white/10 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/20 p-8">
-          {/* Logo & Title */}
           <div className="text-center mb-8">
             <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-2xl mb-4 shadow-lg">
               <ChartBarIcon className="w-8 h-8 text-white" />
@@ -115,16 +112,13 @@ const Register: React.FC = () => {
             <p className="text-gray-300">Create your account and start analyzing data with AI</p>
           </div>
 
-          {/* Error Message */}
           {error && (
             <div className="bg-red-500/20 border border-red-500/30 rounded-xl p-4 mb-6">
               <p className="text-red-200 text-sm">{error}</p>
             </div>
           )}
 
-          {/* Register Form */}
           <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Full Name Input */}
             <div>
               <label className="block text-sm font-medium text-gray-200 mb-2">Full Name</label>
               <div className="relative">
@@ -143,7 +137,6 @@ const Register: React.FC = () => {
               </div>
             </div>
 
-            {/* Organization ID */}
             <div>
               <label className="block text-sm font-medium text-gray-200 mb-2">Organization ID</label>
               <div className="relative">
@@ -163,7 +156,6 @@ const Register: React.FC = () => {
               <p className="text-xs text-gray-400 mt-1">Ask your administrator for your organization ID</p>
             </div>
 
-            {/* Email Input */}
             <div>
               <label className="block text-sm font-medium text-gray-200 mb-2">Email Address</label>
               <div className="relative">
@@ -182,7 +174,6 @@ const Register: React.FC = () => {
               </div>
             </div>
 
-            {/* Password Input */}
             <div>
               <label className="block text-sm font-medium text-gray-200 mb-2">Password</label>
               <div className="relative">
@@ -212,7 +203,6 @@ const Register: React.FC = () => {
               </div>
             </div>
 
-            {/* Confirm Password Input */}
             <div>
               <label className="block text-sm font-medium text-gray-200 mb-2">Confirm Password</label>
               <div className="relative">
@@ -242,7 +232,6 @@ const Register: React.FC = () => {
               </div>
             </div>
 
-            {/* Role Selection */}
             <div>
               <label className="block text-sm font-medium text-gray-200 mb-2">Role</label>
               <select
@@ -257,7 +246,6 @@ const Register: React.FC = () => {
               </select>
             </div>
 
-            {/* Register Button */}
             <button
               type="submit"
               disabled={loading}
@@ -274,7 +262,6 @@ const Register: React.FC = () => {
             </button>
           </form>
 
-          {/* Login Link */}
           <div className="mt-6 text-center">
             <p className="text-gray-300">
               Already have an account?{' '}

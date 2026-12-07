@@ -7,7 +7,6 @@ import os
 
 logger = structlog.get_logger()
 
-# Try to import OpenTelemetry, but make it optional
 try:
     from opentelemetry import trace
     from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
@@ -24,7 +23,6 @@ try:
     TRACING_AVAILABLE = True
 except ImportError:
     TRACING_AVAILABLE = False
-    # Create dummy classes to prevent errors
     class DummyTracer:
         def start_as_current_span(self, name, **kwargs):
             return self
@@ -39,7 +37,6 @@ except ImportError:
         def add_event(self, name, attributes=None):
             pass
 
-# Tracer instance
 tracer: Optional[Any] = None
 
 
@@ -51,17 +48,7 @@ def setup_tracing(
     otlp_endpoint: Optional[str] = None,
     console_export: bool = False
 ) -> None:
-    """
-    Initialize OpenTelemetry tracing with multiple exporters.
-    
-    Args:
-        service_name: Name of the service
-        service_version: Version of the service
-        environment: Environment (development, staging, production)
-        jaeger_endpoint: Jaeger collector endpoint
-        otlp_endpoint: OTLP collector endpoint
-        console_export: Whether to export spans to console
-    """
+    """Initialize OpenTelemetry tracing with multiple exporters."""
     if not TRACING_AVAILABLE:
         logger.warning("OpenTelemetry not available, tracing disabled")
         return
@@ -69,7 +56,6 @@ def setup_tracing(
     global tracer
     
     try:
-        # Create resource with service information
         resource = Resource.create({
             SERVICE_NAME: service_name,
             SERVICE_VERSION: service_version,
@@ -77,17 +63,14 @@ def setup_tracing(
             "deployment": os.getenv("DEPLOYMENT_ID", "local"),
         })
         
-        # Create tracer provider
         provider = TracerProvider(resource=resource)
         
-        # Add console exporter if enabled
         if console_export:
             provider.add_span_processor(
                 BatchSpanProcessor(ConsoleSpanExporter())
             )
             logger.info("Console span exporter enabled")
         
-        # Add Jaeger exporter if endpoint provided
         if jaeger_endpoint:
             jaeger_exporter = JaegerExporter(
                 agent_host_name=jaeger_endpoint.split(":")[0],
@@ -98,21 +81,18 @@ def setup_tracing(
             )
             logger.info(f"Jaeger exporter enabled: {jaeger_endpoint}")
         
-        # Add OTLP exporter if endpoint provided
         if otlp_endpoint:
             otlp_exporter = OTLPSpanExporter(
                 endpoint=otlp_endpoint,
-                insecure=True,  # Use secure=False for development
+                insecure=True,
             )
             provider.add_span_processor(
                 BatchSpanProcessor(otlp_exporter)
             )
             logger.info(f"OTLP exporter enabled: {otlp_endpoint}")
         
-        # Set tracer provider
         trace.set_tracer_provider(provider)
         
-        # Get tracer
         tracer = trace.get_tracer(service_name, service_version)
         
         logger.info("Tracing initialized successfully",
@@ -126,35 +106,24 @@ def setup_tracing(
 
 
 def instrument_app(app) -> None:
-    """
-    Instrument FastAPI application and dependencies for tracing.
-    
-    Args:
-        app: FastAPI application instance
-    """
+    """Instrument FastAPI application and dependencies for tracing."""
     if not TRACING_AVAILABLE:
         logger.warning("OpenTelemetry not available, instrumentation skipped")
         return
         
     try:
-        # Instrument FastAPI
         FastAPIInstrumentor.instrument_app(app)
         logger.info("FastAPI instrumentation enabled")
         
-        # Instrument SQLAlchemy
-        # Note: Engine should be passed here if available
         SQLAlchemyInstrumentor().instrument()
         logger.info("SQLAlchemy instrumentation enabled")
         
-        # Instrument Redis
         RedisInstrumentor().instrument()
         logger.info("Redis instrumentation enabled")
         
-        # Instrument Requests (for external HTTP calls)
         RequestsInstrumentor().instrument()
         logger.info("Requests instrumentation enabled")
         
-        # Instrument AsyncPG
         AsyncPGInstrumentor().instrument()
         logger.info("AsyncPG instrumentation enabled")
         
@@ -168,19 +137,8 @@ def trace_span(
     attributes: Optional[Dict[str, Any]] = None,
     kind: Optional[Any] = None
 ):
-    """
-    Context manager for creating a traced span.
-    
-    Args:
-        name: Name of the span
-        attributes: Optional attributes to add to the span
-        kind: Optional span kind
-    
-    Yields:
-        Span object
-    """
+    """Context manager for creating a traced span."""
     if not TRACING_AVAILABLE or tracer is None:
-        # Return dummy context if tracing not available
         dummy = DummyTracer()
         yield dummy
         return
@@ -195,22 +153,15 @@ def trace_span(
         try:
             yield span
         except Exception as e:
-            # Record exception in span
             span.set_status(Status(StatusCode.ERROR, str(e)))
             span.record_exception(e)
             raise
         else:
-            # Set success status
             span.set_status(Status(StatusCode.OK))
 
 
 def add_span_attributes(attributes: Dict[str, Any]) -> None:
-    """
-    Add attributes to the current span.
-    
-    Args:
-        attributes: Dictionary of attributes to add
-    """
+    """Add attributes to the current span."""
     if not TRACING_AVAILABLE:
         return
         
@@ -221,13 +172,7 @@ def add_span_attributes(attributes: Dict[str, Any]) -> None:
 
 
 def add_span_event(name: str, attributes: Optional[Dict[str, Any]] = None) -> None:
-    """
-    Add an event to the current span.
-    
-    Args:
-        name: Event name
-        attributes: Optional event attributes
-    """
+    """Add an event to the current span."""
     if not TRACING_AVAILABLE:
         return
         
@@ -237,20 +182,12 @@ def add_span_event(name: str, attributes: Optional[Dict[str, Any]] = None) -> No
 
 
 def get_trace_context() -> Dict[str, str]:
-    """
-    Get the current trace context for propagation.
-    
-    Returns:
-        Dictionary with trace context headers
-    """
+    """Get the current trace context for propagation."""
     if not TRACING_AVAILABLE:
         return {}
         
-    # This would include trace ID, span ID, and flags
-    # Implementation depends on propagation format
     return {}
 
 
-# Create dummy tracer if tracing not available
 if not TRACING_AVAILABLE:
     tracer = DummyTracer()

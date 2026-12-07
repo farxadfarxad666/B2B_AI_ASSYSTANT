@@ -64,17 +64,14 @@ export const AllActivities: React.FC = () => {
     try {
       setLoading(true);
       
-      // Calculate offset based on current page
       const offset = (pagination.page - 1) * pagination.limit;
       
-      // Use the recent activities endpoint with proper pagination
       const data = await activityService.getRecentActivities(
         pagination.limit,
         offset,
         filterType !== 'all' ? filterType : undefined
       );
       
-      // Apply client-side search filter if needed
       let filteredData = data;
       if (searchTerm) {
         filteredData = data.filter(a => 
@@ -86,8 +83,6 @@ export const AllActivities: React.FC = () => {
       
       setActivities(filteredData);
       
-      // For now, estimate total pages based on whether we got a full page
-      // In production, the backend should return total count
       const hasMore = data.length === pagination.limit;
       setPagination(prev => ({
         ...prev,
@@ -152,9 +147,7 @@ export const AllActivities: React.FC = () => {
   };
 
   const translateActivityTitle = (title: string): string => {
-    // Map common activity titles to translation keys
     const activityMap: { [key: string]: string } = {
-      // User activities
       'User registered': 'admin.userRegistered',
       'User Registered': 'admin.userRegistered',
       'İstifadəçi daxil oldu': 'admin.userLoggedIn',
@@ -168,7 +161,6 @@ export const AllActivities: React.FC = () => {
       'User Deleted': 'admin.userDeleted',
       'Role Changed': 'admin.roleChanged',
       
-      // Connection activities
       'Connection created': 'admin.connectionCreated',
       'Connection Added': 'admin.connectionAdded',
       'Connection updated': 'admin.connectionUpdated',
@@ -178,14 +170,12 @@ export const AllActivities: React.FC = () => {
       'Connection tested': 'admin.connectionTested',
       'Connection Tested': 'admin.connectionTested',
       
-      // Query activities
       'Query executed': 'admin.queryExecuted',
       'Query Executed': 'admin.queryExecuted',
       'Query failed': 'admin.queryFailed',
       'Query Failed': 'admin.queryFailed',
       'Query Milestone': 'admin.queryMilestone',
       
-      // Organization/Tenant activities
       'Organization created': 'admin.organizationCreated',
       'Tenant Created': 'admin.tenantCreated',
       'Organization updated': 'admin.organizationUpdated',
@@ -193,7 +183,6 @@ export const AllActivities: React.FC = () => {
       'Organization deleted': 'admin.organizationDeleted',
       'Tenant Deleted': 'admin.tenantDeleted',
       
-      // Settings and system
       'Settings updated': 'admin.settingsUpdated',
       'Settings Changed': 'admin.settingsChanged',
       'User settings updated for general': 'admin.settingsUpdated',
@@ -203,13 +192,11 @@ export const AllActivities: React.FC = () => {
       'System Maintenance': 'admin.systemMaintenance',
     };
     
-    // Check for exact match first
     const translationKey = activityMap[title];
     if (translationKey) {
       return t(translationKey);
     }
     
-    // Pattern matching for dynamic titles
     if (title.includes('settings updated')) {
       return t('admin.settingsUpdated');
     }
@@ -223,7 +210,6 @@ export const AllActivities: React.FC = () => {
   const translateActivityDescription = (description: string | null): string => {
     if (!description) return t('admin.systemActivity');
     
-    // Pattern matching for descriptions
     if (description.includes('created account')) return t('admin.createdAccount');
     if (description.includes('logged in') || description.includes('signed in')) return t('admin.loggedInDesc');
     if (description.includes('logged out') || description.includes('signed out')) return t('admin.loggedOutDesc');
@@ -294,7 +280,6 @@ export const AllActivities: React.FC = () => {
           ? 'bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 min-h-screen activities-dark'
           : 'bg-gradient-to-br from-slate-50 to-blue-50 min-h-screen'
       }`}>
-      {/* Cosmic Background Effects */}
       {resolvedTheme === 'cosmic' && (
         <>
           <div className="absolute inset-0 bg-gradient-to-r from-purple-500/5 via-transparent to-cyan-500/5 animate-pulse"></div>
@@ -303,7 +288,6 @@ export const AllActivities: React.FC = () => {
           <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-indigo-500/5 rounded-full blur-2xl animate-pulse" style={{animationDelay: '4s'}}></div>
         </>
       )}
-      {/* Header and Filters */}
       <Card className={`backdrop-blur-xl shadow-xl relative z-10 ${
         resolvedTheme === 'cosmic'
           ? 'bg-black/30 border-cyan-500/30 cosmic-glow'
@@ -349,7 +333,6 @@ export const AllActivities: React.FC = () => {
           </div>
         </CardHeader>
         <CardContent>
-          {/* Filters Row */}
           <div className="flex flex-col lg:flex-row gap-4 mb-6">
             <form onSubmit={handleSearch} className="flex-1 flex gap-2">
               <div className="relative flex-1">
@@ -434,7 +417,6 @@ export const AllActivities: React.FC = () => {
             </Select>
           </div>
 
-          {/* Activities List */}
           {loading ? (
             <div className="flex items-center justify-center py-12">
               <div className="text-center">
@@ -593,7 +575,6 @@ export const AllActivities: React.FC = () => {
                 })}
               </div>
 
-              {/* Pagination */}
               {pagination.totalPages > 1 && (
                 <div className={`flex items-center justify-between mt-6 pt-4 relative z-10 ${
                   resolvedTheme === 'cosmic'

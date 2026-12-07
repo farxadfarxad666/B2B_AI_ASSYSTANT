@@ -1,6 +1,4 @@
-"""
-Settings Domain Entity - Comprehensive settings management for B2B AI Assistant
-"""
+"""Settings Domain Entity - Comprehensive settings management for B2B AI Assistant"""
 
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
@@ -11,53 +9,43 @@ import json
 
 class SettingsLevel(str, Enum):
     """Settings hierarchy levels"""
-    SYSTEM = "system"          # Global system settings (super admin only)
-    TENANT = "tenant"          # Organization-wide settings
-    USER = "user"             # Individual user preferences
-    CONNECTION = "connection"  # Database connection specific settings
+    SYSTEM = "system"
+    TENANT = "tenant"
+    USER = "user"
+    CONNECTION = "connection"
 
 
 class SettingsCategory(str, Enum):
     """Settings categories for organization"""
-    # Core System Settings
     GENERAL = "general"
     SECURITY = "security"
     PERFORMANCE = "performance"
     AI_MODELS = "ai_models"
     
-    # Query & Data Settings
     QUERY_EXECUTION = "query_execution"
     DATA_GOVERNANCE = "data_governance"
     CACHING = "caching"
     
-    # Integration Settings
     INTEGRATIONS = "integrations"
     NOTIFICATIONS = "notifications"
     WEBHOOKS = "webhooks"
     
-    # UI/UX Settings
     APPEARANCE = "appearance"
     DASHBOARDS = "dashboards"
     VISUALIZATIONS = "visualizations"
     
-    # Monitoring & Compliance
     MONITORING = "monitoring"
     AUDIT = "audit"
     COMPLIANCE = "compliance"
     
-    # Advanced Features
     MACHINE_LEARNING = "machine_learning"
     NATURAL_LANGUAGE = "natural_language"
     FEDERATION = "federation"
 
 
 class Settings:
-    """
-    Comprehensive settings entity that handles all configuration aspects
-    of the B2B AI Assistant system
-    """
+    """Comprehensive settings entity that handles all configuration aspects"""
     
-    # Default settings structure with all categories
     DEFAULT_SETTINGS = {
         SettingsCategory.GENERAL: {
             "organization_name": "",
@@ -491,11 +479,11 @@ class Settings:
     def __init__(
         self,
         level: SettingsLevel,
-        entity_id: UUID,  # tenant_id, user_id, or system_id
+        entity_id: UUID,
         category: SettingsCategory,
         settings_data: Dict[str, Any],
         is_active: bool = True,
-        is_inherited: bool = True,  # Whether to inherit from higher level
+        is_inherited: bool = True,
         id: Optional[UUID] = None,
         created_by: Optional[UUID] = None,
         updated_by: Optional[UUID] = None,
@@ -565,7 +553,6 @@ class Settings:
         """Validate settings against rules"""
         errors = []
         
-        # Add validation logic based on category
         if self.category == SettingsCategory.SECURITY:
             if self.get_value("password_min_length", 8) < 6:
                 errors.append("Password minimum length must be at least 6")
@@ -626,7 +613,6 @@ class SettingsHistory:
         self.changed_by = changed_by
         self.change_reason = change_reason
         self.created_at = created_at or datetime.now(timezone.utc)
-        # Compute changes if not provided
         if changes is not None:
             self.changes = changes
         else:

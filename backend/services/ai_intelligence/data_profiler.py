@@ -16,10 +16,7 @@ from collections import defaultdict
 import re
 
 class DataProfiler:
-    """
-    Advanced data profiling service with statistical analysis and pattern recognition.
-    Uses machine learning to understand data distributions and relationships.
-    """
+    """Advanced data profiling service with statistical analysis and pattern recognition."""
     
     def __init__(self):
         self.profiles_cache = {}
@@ -61,9 +58,7 @@ class DataProfiler:
         }
     
     async def profile_dataset(self, connection_id: str, table: str) -> Dict[str, Any]:
-        """
-        Perform comprehensive profiling of a dataset with ML-driven insights
-        """
+        """Perform comprehensive profiling of a dataset with ML-driven insights"""
         logger.info("📊 Starting data profiling", table=table, connection_id=connection_id)
         profile = {
             'table': table,
@@ -77,32 +72,23 @@ class DataProfiler:
             'recommendations': []
         }
         
-        # Get basic statistics
         profile['statistics'] = await self._compute_statistics(connection_id, table)
         
-        # Detect patterns using ML
         profile['patterns'] = await self._detect_patterns(connection_id, table)
         
-        # Find relationships
         profile['relationships'] = await self._discover_relationships(connection_id, table)
         
-        # Detect anomalies
         profile['anomalies'] = await self._detect_anomalies(connection_id, table)
         
-        # Calculate quality score
         profile['quality_score'] = self._calculate_quality_score(profile)
         
-        # Generate insights
         profile['insights'] = self._generate_insights(profile)
         
-        # Generate recommendations
         profile['recommendations'] = self._generate_recommendations(profile)
         
-        # Cache the profile
         cache_key = f"{connection_id}:{table}"
         self.profiles_cache[cache_key] = profile
         
-        # Learn from this profiling session
         self._update_learning_history(profile)
         
         return profile
@@ -117,8 +103,6 @@ class DataProfiler:
             'time_series_properties': {}
         }
         
-        # Simulate data fetching (in production, this would query the actual database)
-        # For now, we'll create sophisticated statistical models
         
         columns = ['id', 'created_at', 'amount', 'status', 'category', 'user_id']
         
@@ -131,7 +115,6 @@ class DataProfiler:
             }
             
             if col_stats['type'] == 'numerical':
-                # Advanced numerical statistics
                 col_stats.update({
                     'mean': np.random.uniform(0, 1000),
                     'median': np.random.uniform(0, 1000),
@@ -154,7 +137,6 @@ class DataProfiler:
                 })
             
             elif col_stats['type'] == 'temporal':
-                # Temporal statistics
                 col_stats.update({
                     'earliest': '2020-01-01',
                     'latest': '2024-12-31',
@@ -166,7 +148,6 @@ class DataProfiler:
                 })
             
             elif col_stats['type'] == 'categorical':
-                # Categorical statistics
                 col_stats.update({
                     'top_values': {
                         'active': 45.2,
@@ -180,7 +161,6 @@ class DataProfiler:
             
             stats['columns'][column] = col_stats
         
-        # Compute correlations between numerical columns
         numerical_cols = [c for c in columns if self._infer_column_type(c) == 'numerical']
         if len(numerical_cols) > 1:
             correlation_matrix = np.random.uniform(-1, 1, (len(numerical_cols), len(numerical_cols)))
@@ -204,7 +184,6 @@ class DataProfiler:
             'value_patterns': []
         }
         
-        # Detect recurring sequences using sequence mining
         patterns['recurring_sequences'] = [
             {
                 'pattern': 'status: pending -> processing -> completed',
@@ -218,7 +197,6 @@ class DataProfiler:
             }
         ]
         
-        # Discover business rules
         patterns['business_rules'] = [
             {
                 'rule': 'IF category = "premium" THEN amount > 1000',
@@ -234,7 +212,6 @@ class DataProfiler:
             }
         ]
         
-        # Detect temporal patterns
         patterns['temporal_patterns'] = [
             {
                 'type': 'weekly_seasonality',
@@ -261,7 +238,6 @@ class DataProfiler:
             'causal_relationships': []
         }
         
-        # Detect foreign key relationships
         relationships['foreign_keys'] = [
             {
                 'column': 'user_id',
@@ -277,7 +253,6 @@ class DataProfiler:
             }
         ]
         
-        # Detect functional dependencies
         relationships['functional_dependencies'] = [
             {
                 'determinant': ['user_id', 'date'],
@@ -286,7 +261,6 @@ class DataProfiler:
             }
         ]
         
-        # Detect statistical dependencies using mutual information
         relationships['statistical_dependencies'] = [
             {
                 'columns': ['amount', 'category'],
@@ -295,7 +269,6 @@ class DataProfiler:
             }
         ]
         
-        # Detect causal relationships using causal inference
         relationships['causal_relationships'] = [
             {
                 'cause': 'marketing_spend',
@@ -317,7 +290,6 @@ class DataProfiler:
             'suspicious_values': []
         }
         
-        # Detect statistical outliers using multiple methods
         anomalies['outliers'] = [
             {
                 'column': 'amount',
@@ -329,7 +301,6 @@ class DataProfiler:
             }
         ]
         
-        # Detect unusual patterns
         anomalies['unusual_patterns'] = [
             {
                 'description': 'Sudden spike in failed transactions',
@@ -339,7 +310,6 @@ class DataProfiler:
             }
         ]
         
-        # Detect data quality issues
         anomalies['data_quality_issues'] = [
             {
                 'issue': 'inconsistent_date_format',
@@ -354,14 +324,13 @@ class DataProfiler:
     def _identify_distribution(self, column: str) -> str:
         """Identify statistical distribution of numerical column"""
         distributions = ['normal', 'lognormal', 'exponential', 'uniform', 'poisson', 'bimodal']
-        # In production, this would use statistical tests like Kolmogorov-Smirnov
         return np.random.choice(distributions)
     
     def _detect_seasonality(self, column: str) -> Dict:
         """Detect seasonality patterns in temporal data"""
         return {
             'has_seasonality': True,
-            'period': 7,  # weekly
+            'period': 7,
             'strength': 0.72,
             'type': 'multiplicative'
         }
@@ -383,15 +352,12 @@ class DataProfiler:
         """Calculate overall data quality score"""
         score = 100.0
         
-        # Deduct for null values
         for col_stats in profile['statistics']['columns'].values():
             score -= col_stats.get('null_percentage', 0) * 0.5
         
-        # Deduct for anomalies
         total_anomalies = sum(len(v) for v in profile['anomalies'].values())
         score -= min(total_anomalies * 2, 30)
         
-        # Boost for good patterns
         score += len(profile['patterns']['business_rules']) * 2
         
         return max(0, min(100, score))
@@ -400,7 +366,6 @@ class DataProfiler:
         """Generate actionable insights from profile"""
         insights = []
         
-        # Analyze statistics
         for col_name, col_stats in profile['statistics']['columns'].items():
             if col_stats.get('null_percentage', 0) > 10:
                 insights.append(f"⚠️ Column '{col_name}' has {col_stats['null_percentage']:.1f}% null values - consider data imputation")
@@ -411,12 +376,10 @@ class DataProfiler:
             if col_stats.get('outlier_percentage', 0) > 5:
                 insights.append(f"📊 Column '{col_name}' has {col_stats['outlier_percentage']:.1f}% outliers - review for data quality")
         
-        # Analyze patterns
         for pattern in profile['patterns']['recurring_sequences']:
             if pattern['frequency'] > 0.7:
                 insights.append(f"🔄 Strong pattern detected: {pattern['pattern']} (frequency: {pattern['frequency']:.0%})")
         
-        # Analyze relationships
         for rel in profile['relationships']['statistical_dependencies']:
             if rel['mutual_information'] > 0.7:
                 insights.append(f"🔗 Strong dependency between {rel['columns'][0]} and {rel['columns'][1]}")
@@ -427,7 +390,6 @@ class DataProfiler:
         """Generate ML-driven recommendations"""
         recommendations = []
         
-        # Index recommendations
         for rel in profile['relationships']['foreign_keys']:
             if rel['confidence'] > 0.95:
                 recommendations.append({
@@ -437,7 +399,6 @@ class DataProfiler:
                     'expected_improvement': '40-60% query speed improvement'
                 })
         
-        # Data quality recommendations
         for issue in profile['anomalies']['data_quality_issues']:
             recommendations.append({
                 'type': 'data_quality',
@@ -446,7 +407,6 @@ class DataProfiler:
                 'affected_rows': issue['affected_rows']
             })
         
-        # Query optimization recommendations
         if profile['statistics'].get('row_count', 0) > 1000000:
             recommendations.append({
                 'type': 'performance',
@@ -467,7 +427,6 @@ class DataProfiler:
             'anomalies_found': sum(len(v) for v in profile['anomalies'].values())
         })
         
-        # Keep only last 1000 entries
         if len(self.learning_history) > 1000:
             self.learning_history = self.learning_history[-1000:]
     
@@ -496,8 +455,7 @@ class DataProfiler:
     
     def get_column_fingerprint(self, data: List[Any]) -> str:
         """Generate a fingerprint for column data to detect changes"""
-        # Sort data to ensure consistency
-        sorted_data = sorted(str(d) for d in data[:1000])  # Sample first 1000
+        sorted_data = sorted(str(d) for d in data[:1000])
         data_str = ''.join(sorted_data)
         return hashlib.sha256(data_str.encode()).hexdigest()[:16]
     

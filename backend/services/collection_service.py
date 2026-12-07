@@ -1,6 +1,4 @@
-"""
-Collection Service - Handles collection operations
-"""
+"""Collection Service - Handles collection operations"""
 from typing import Optional, List
 from uuid import UUID
 from infrastructure.repositories.collection_repository import CollectionRepository
@@ -30,7 +28,6 @@ class CollectionService:
     async def ensure_personal_collection(self, user_id: UUID, tenant_id: UUID) -> int:
         """Ensure user has a personal collection, create if not exists"""
         try:
-            # Try to get existing personal collection
             collection = await self.collection_repo.get_user_personal_collection(user_id, tenant_id)
             
             if collection:
@@ -39,7 +36,6 @@ class CollectionService:
                            collection_id=collection.id)
                 return collection.id
             
-            # Create new personal collection
             collection = await self.collection_repo.create(
                 name="My Collection",
                 owner_user_id=user_id,
@@ -60,7 +56,6 @@ class CollectionService:
     
     async def list_dashboards(self, collection_id: int, user_id: UUID, tenant_id: UUID):
         """List all dashboards in a collection"""
-        # Verify user has access to collection
         collection = await self.collection_repo.get_by_id(collection_id, user_id, tenant_id)
         if not collection:
             raise ValueError("Collection not found or access denied")
@@ -69,7 +64,6 @@ class CollectionService:
     
     async def create_dashboard(self, collection_id: int, name: str, user_id: UUID, tenant_id: UUID):
         """Create a new dashboard in a collection"""
-        # Verify user has access to collection
         collection = await self.collection_repo.get_by_id(collection_id, user_id, tenant_id)
         if not collection:
             raise ValueError("Collection not found or access denied")

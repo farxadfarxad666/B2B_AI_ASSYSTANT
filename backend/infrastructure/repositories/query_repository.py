@@ -29,7 +29,7 @@ class QueryRepository:
             user_id=user_id,
             connection_id=connection_id,
             question=question,
-            query_text=question,  # Use question as initial query_text
+            query_text=question,
             status=status
         )
         self.session.add(query)
@@ -61,7 +61,7 @@ class QueryRepository:
         llm_cost: Optional[float] = None,
         completed_at: Optional[str] = None,
         error_message: Optional[str] = None,
-        processing_details: Optional[dict] = None  # Add support for processing details
+        processing_details: Optional[dict] = None
     ) -> Optional[QueryModel]:
         """Update query fields."""
         try:
@@ -92,11 +92,8 @@ class QueryRepository:
                 if error_message is not None:
                     query.error_message = error_message
                 if processing_details is not None:
-                    # Store processing details in the result field temporarily
-                    # This will be overwritten when actual results come in
                     if query.result is None or not isinstance(query.result, dict):
                         query.result = {}
-                    # Ensure we have a dict before trying to merge
                     existing_result = query.result if isinstance(query.result, dict) else {}
                     query.result = {**existing_result, "processing_details": processing_details}
                 

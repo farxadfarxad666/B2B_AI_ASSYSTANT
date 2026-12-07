@@ -24,7 +24,6 @@ class CardRepository:
         nl_prompt: Optional[str]
     ) -> CardModel:
         """Create a new card."""
-        # Check for duplicate name in collection and append suffix if needed
         final_name = await self._get_unique_name(name, collection_id)
         
         card = CardModel(
@@ -72,7 +71,6 @@ class CardRepository:
         if count == 0:
             return base_name
         
-        # Check exact match first
         result = await self.session.execute(
             select(CardModel)
             .where(
@@ -84,7 +82,6 @@ class CardRepository:
         if result.scalar_one_or_none() is None:
             return base_name
         
-        # Find next available suffix
         suffix = 2
         while True:
             candidate_name = f"{base_name} ({suffix})"

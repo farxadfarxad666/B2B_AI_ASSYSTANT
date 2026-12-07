@@ -1,17 +1,10 @@
-"""remove_refresh_token_from_users_table
-
-Revision ID: 6fc57f875ea2
-Revises: c001da03cd30
-Create Date: 2025-08-26 03:15:58.248782
-
-"""
+"""remove_refresh_token_from_users_table"""
 from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
 
 
-# revision identifiers, used by Alembic.
 revision: str = '6fc57f875ea2'
 down_revision: Union[str, None] = 'c001da03cd30'
 branch_labels: Union[str, Sequence[str], None] = None
@@ -19,7 +12,6 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # Remove refresh_token column from users table if it exists
     op.execute("""
         DO $$
         BEGIN
@@ -33,7 +25,6 @@ def upgrade() -> None:
         END $$;
     """)
     
-    # Remove refresh_token_expires_at column if it exists
     op.execute("""
         DO $$
         BEGIN
@@ -47,7 +38,6 @@ def upgrade() -> None:
         END $$;
     """)
     
-    # Log the migration
     op.execute("""
         DO $$
         BEGIN
@@ -57,7 +47,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # Add back refresh_token column
     op.execute("""
         DO $$
         BEGIN
@@ -71,7 +60,6 @@ def downgrade() -> None:
         END $$;
     """)
     
-    # Add back refresh_token_expires_at column
     op.execute("""
         DO $$
         BEGIN

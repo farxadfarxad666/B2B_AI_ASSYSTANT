@@ -1,6 +1,4 @@
-"""
-Comprehensive tests for Enterprise Monitoring and Security features
-"""
+"""Comprehensive tests for Enterprise Monitoring and Security features"""
 
 import asyncio
 import time
@@ -11,7 +9,6 @@ from typing import Dict, List, Any
 import sys
 import os
 
-# Add backend to path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 from services.monitoring.enterprise_monitoring import (
@@ -41,15 +38,13 @@ def test_enterprise_monitoring():
     
     monitor = EnterpriseMonitoring()
     
-    # Test 1: Query Performance Monitoring
     print("\n1. Testing Query Performance Monitoring...")
     
     async def test_query_monitoring():
-        # Record multiple queries
         queries = [
             ("q1", "SELECT * FROM users", "postgresql", 50, 100, 1000, True),
             ("q2", "SELECT * FROM orders WHERE status='pending'", "mysql", 150, 50, 5000, False),
-            ("q3", "SELECT COUNT(*) FROM logs", "mongodb", 2000, 1, 1000000, True),  # Slow query
+            ("q3", "SELECT COUNT(*) FROM logs", "mongodb", 2000, 1, 1000000, True),
         ]
         
         for query_id, text, db, exec_time, rows_ret, rows_scan, cache in queries:
@@ -64,18 +59,15 @@ def test_enterprise_monitoring():
             )
             print(f"  ✓ Query {query_id}: Efficiency={metric.calculate_efficiency():.1f}%")
         
-        # Get analytics
         analytics = monitor.get_query_analytics(60)
         print(f"  ✓ Query Analytics: {analytics['total_queries']} queries, "
               f"Avg time: {analytics['avg_execution_time_ms']}ms")
         
         return analytics['total_queries'] == 3
     
-    # Test 2: AI Performance Monitoring
     print("\n2. Testing AI Performance Monitoring...")
     
     async def test_ai_monitoring():
-        # Record AI requests
         requests = [
             ("ai1", "openai", "gpt-4", "query_generation", 500, 150, 100, 0.02),
             ("ai2", "anthropic", "claude-3", "analysis", 1000, 500, 200, 0.05),
@@ -95,18 +87,15 @@ def test_enterprise_monitoring():
             )
             print(f"  ✓ AI Request {req_id}: Cost efficiency={metric.calculate_cost_efficiency():.0f} tokens/$")
         
-        # Get analytics
         analytics = monitor.get_ai_analytics(60)
         print(f"  ✓ AI Analytics: {analytics['total_requests']} requests, "
               f"Total cost: ${analytics['total_cost_usd']:.3f}")
         
         return analytics['total_requests'] == 3
     
-    # Test 3: System Health Monitoring
     print("\n3. Testing System Health Monitoring...")
     
     async def test_health_monitoring():
-        # Record system health
         health = await monitor.record_system_health(
             db_connections={
                 'main_db': {'active': 5, 'idle': 15},
@@ -119,18 +108,15 @@ def test_enterprise_monitoring():
         health_score = health.get_health_score()
         print(f"  ✓ System Health Score: {health_score:.1f}/100")
         
-        # Get health summary
         summary = monitor.get_system_health_summary()
         print(f"  ✓ Health Status: {summary['status']}")
         print(f"  ✓ Alerts: {len(summary['alerts'])} active")
         
         return health_score > 0
     
-    # Test 4: Error Tracking
     print("\n4. Testing Error Tracking...")
     
     def test_error_tracking():
-        # Record errors
         errors = [
             ("database_error", "Connection timeout", "error"),
             ("validation_error", "Invalid query syntax", "warning"),
@@ -141,10 +127,8 @@ def test_enterprise_monitoring():
             monitor.record_error(error_type, message, severity)
             print(f"  ✓ Recorded {severity}: {error_type}")
         
-        # Check error log
         return len(monitor.error_log) == 3
     
-    # Test 5: Dashboard Data
     print("\n5. Testing Dashboard Data Generation...")
     
     def test_dashboard():
@@ -158,7 +142,6 @@ def test_enterprise_monitoring():
         
         return 'timestamp' in dashboard
     
-    # Run tests
     loop = asyncio.get_event_loop()
     
     results = [
@@ -169,7 +152,6 @@ def test_enterprise_monitoring():
         ("Dashboard Data", test_dashboard())
     ]
     
-    # Summary
     passed = sum(1 for _, result in results if result)
     print(f"\n{'='*60}")
     print(f"Monitoring Tests: {passed}/{len(results)} passed")
@@ -186,7 +168,6 @@ def test_enterprise_security():
     
     security = EnterpriseSecurity()
     
-    # Create test context
     context = SecurityContext(
         user_id=uuid4(),
         tenant_id=uuid4(),
@@ -199,7 +180,6 @@ def test_enterprise_security():
         mfa_verified=True
     )
     
-    # Test 1: Query Sanitization
     print("\n1. Testing Query Sanitization...")
     
     def test_sanitization():
@@ -223,17 +203,14 @@ def test_enterprise_security():
         
         return all(results)
     
-    # Test 2: Row-Level Security
     print("\n2. Testing Row-Level Security...")
     
     def test_rls():
-        # Test tenant isolation
         query = "SELECT * FROM orders"
         tables = ["orders"]
         
         rls_query = security.apply_rls(query, context, tables)
         
-        # Check if RLS was applied
         has_where = "WHERE" in rls_query
         has_tenant_filter = str(context.tenant_id) in rls_query
         
@@ -243,7 +220,6 @@ def test_enterprise_security():
         
         return has_where or has_tenant_filter
     
-    # Test 3: Data Masking
     print("\n3. Testing Data Masking...")
     
     def test_masking():
@@ -265,18 +241,15 @@ def test_enterprise_security():
         print(f"  ✓ SSN masked: {masked['ssn']}")
         print(f"  ✓ Salary masked: {masked['salary']}")
         
-        # Check masking was applied
         return (
             masked['password'] == '[REDACTED]' and
             '*' in masked['email'] and
             '*' in masked['ssn']
         )
     
-    # Test 4: Audit Logging
     print("\n4. Testing Audit Logging...")
     
     def test_audit():
-        # Log various actions
         actions = [
             ("SELECT", "users", ["email", "name"]),
             ("UPDATE", "users", ["password"]),
@@ -294,7 +267,6 @@ def test_enterprise_security():
             )
             print(f"  ✓ Logged: {action} on {resource}")
         
-        # Generate compliance report
         report = security.generate_compliance_report(
             start_date=datetime.utcnow() - timedelta(hours=1),
             end_date=datetime.utcnow(),
@@ -306,7 +278,6 @@ def test_enterprise_security():
         
         return report['total_actions'] == 3
     
-    # Test 5: Injection Prevention
     print("\n5. Testing SQL Injection Prevention...")
     
     def test_injection_prevention():
@@ -330,9 +301,8 @@ def test_enterprise_security():
                 print(f"  ✗ Allowed: {attempt[:30]}...")
         
         print(f"  ✓ Blocked {blocked}/{len(injection_attempts)} injection attempts")
-        return blocked >= 4  # Should block at least 4 out of 5
+        return blocked >= 4
     
-    # Run tests
     results = [
         ("Query Sanitization", test_sanitization()),
         ("Row-Level Security", test_rls()),
@@ -341,7 +311,6 @@ def test_enterprise_security():
         ("Injection Prevention", test_injection_prevention())
     ]
     
-    # Summary
     passed = sum(1 for _, result in results if result)
     print(f"\n{'='*60}")
     print(f"Security Tests: {passed}/{len(results)} passed")
@@ -370,14 +339,11 @@ def test_integration():
     print("\n1. Testing Monitored Secure Query Execution...")
     
     async def test_secure_monitored_query():
-        # Simulate query execution with monitoring and security
         query = "SELECT * FROM sensitive_data WHERE department = 'sales'"
         
-        # Step 1: Sanitize query
         sanitization = security.sanitize_query(query, context)
         print(f"  ✓ Query sanitized: Risk level = {sanitization.risk_level.value}")
         
-        # Step 2: Apply RLS
         secure_query = security.apply_rls(
             sanitization.sanitized_query or query,
             context,
@@ -385,13 +351,10 @@ def test_integration():
         )
         print(f"  ✓ RLS applied: {secure_query[:50]}...")
         
-        # Step 3: Execute with monitoring
         start_time = time.time()
-        # Simulate execution
         await asyncio.sleep(0.1)
         exec_time = (time.time() - start_time) * 1000
         
-        # Step 4: Record performance
         perf_metric = await monitor.record_query_performance(
             query_id=str(uuid4()),
             query_text=secure_query,
@@ -403,7 +366,6 @@ def test_integration():
         )
         print(f"  ✓ Performance recorded: {exec_time:.1f}ms")
         
-        # Step 5: Audit log
         audit_entry = security.audit_log_action(
             context=context,
             action="SELECT",
@@ -415,7 +377,6 @@ def test_integration():
         )
         print(f"  ✓ Audit logged: {audit_entry.id}")
         
-        # Step 6: Mask results
         fake_results = [
             {"id": 1, "name": "John Doe", "ssn": "123-45-6789", "salary": 75000},
             {"id": 2, "name": "Jane Smith", "ssn": "987-65-4321", "salary": 85000}
@@ -426,7 +387,6 @@ def test_integration():
         
         return True
     
-    # Run integration test
     loop = asyncio.get_event_loop()
     result = loop.run_until_complete(test_secure_monitored_query())
     
@@ -445,7 +405,6 @@ def main():
     
     test_results = []
     
-    # Run test suites
     try:
         test_results.append(("Enterprise Monitoring", test_enterprise_monitoring()))
         test_results.append(("Enterprise Security", test_enterprise_security()))
@@ -456,7 +415,6 @@ def main():
         traceback.print_exc()
         return False
     
-    # Final report
     print("\n" + "="*60)
     print("FINAL REPORT")
     print("="*60)

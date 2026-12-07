@@ -33,14 +33,12 @@ class RedisTokenRepository:
             token_key = self._get_token_key(jti)
             user_tokens_key = self._get_user_tokens_key(user_id)
             
-            # Store token with user info
             token_data = {
                 "user_id": str(user_id),
                 "created_at": datetime.utcnow().isoformat(),
                 "expires_at": (datetime.utcnow() + timedelta(seconds=expires_in_seconds)).isoformat()
             }
             
-            # Use pipeline for atomic operations
             pipe = self.redis_client.pipeline()
             pipe.setex(token_key, expires_in_seconds, json.dumps(token_data))
             pipe.sadd(user_tokens_key, jti)
@@ -76,7 +74,7 @@ class RedisTokenRepository:
             
         except Exception as e:
             logger.error("Failed to check token revocation", jti=jti, error=str(e))
-            return True  # Assume revoked on error for security
+            return True
     
     async def revoke_token(self, jti: str, ttl_seconds: int = None) -> bool:
         """Revoke a token by adding it to revoked set."""
@@ -84,21 +82,17 @@ class RedisTokenRepository:
             revoked_key = self._get_revoked_key(jti)
             token_key = self._get_token_key(jti)
             
-            # Get token data to find user_id
             token_data = await self.get_token(jti)
             
             pipe = self.redis_client.pipeline()
             
-            # Mark as revoked
             if ttl_seconds:
                 pipe.setex(revoked_key, ttl_seconds, "1")
             else:
                 pipe.set(revoked_key, "1")
             
-            # Remove from active tokens
             pipe.delete(token_key)
             
-            # Remove from user's token set
             if token_data and "user_id" in token_data:
                 user_tokens_key = self._get_user_tokens_key(UUID(token_data["user_id"]))
                 pipe.srem(user_tokens_key, jti)
@@ -117,7 +111,6 @@ class RedisTokenRepository:
         try:
             user_tokens_key = self._get_user_tokens_key(user_id)
             
-            # Get all user tokens
             token_jtis = await self.redis_client.smembers(user_tokens_key)
             
             if not token_jtis:
@@ -125,15 +118,13 @@ class RedisTokenRepository:
             
             pipe = self.redis_client.pipeline()
             
-            # Revoke each token
             for jti in token_jtis:
                 revoked_key = self._get_revoked_key(jti)
                 token_key = self._get_token_key(jti)
                 
-                pipe.setex(revoked_key, 86400 * 30, "1")  # Keep revoked status for 30 days
+                pipe.setex(revoked_key, 86400 * 30, "1")
                 pipe.delete(token_key)
             
-            # Clear user's token set
             pipe.delete(user_tokens_key)
             
             await pipe.execute()
@@ -147,9 +138,7 @@ class RedisTokenRepository:
     
     async def cleanup_expired_tokens(self) -> int:
         """Cleanup expired tokens (Redis handles TTL automatically)."""
-        # Redis handles TTL automatically, but we can clean up revoked tokens older than 30 days
         try:
-            # This is optional - Redis will clean up expired keys automatically
             logger.info("Token cleanup completed (Redis handles TTL automatically)")
             return 0
             

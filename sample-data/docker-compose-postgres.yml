@@ -14,7 +14,7 @@ services:
     volumes:
       - adventureworks_data:/var/lib/postgresql/data
       - ./AdventureWorks2019.bak:/backup/AdventureWorks2019.bak:ro
-      - ./restore-scripts:/docker-entrypoint-initdb.d:ro
+      - ./init:/docker-entrypoint-initdb.d:ro
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]

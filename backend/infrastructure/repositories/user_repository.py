@@ -109,7 +109,6 @@ class UserRepository:
     async def update(self, user: User) -> User:
         """Update an existing user."""
         try:
-            # Convert timezone-aware datetimes to naive for PostgreSQL TIMESTAMP WITHOUT TIME ZONE
             last_login = user.last_login.replace(tzinfo=None) if user.last_login and user.last_login.tzinfo else user.last_login
             updated_at = user.updated_at.replace(tzinfo=None) if user.updated_at and user.updated_at.tzinfo else user.updated_at
             

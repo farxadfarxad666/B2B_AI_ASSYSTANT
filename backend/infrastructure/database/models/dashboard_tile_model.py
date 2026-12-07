@@ -16,6 +16,5 @@ class DashboardTileModel(Base):
     layout_h = Column(Integer, nullable=False, default=8)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     
-    # Relationships
     dashboard = relationship("DashboardModel", back_populates="tiles")
     card = relationship("CardModel", back_populates="tiles")

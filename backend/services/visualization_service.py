@@ -1,6 +1,4 @@
-"""
-Visualization Service for generating Power BI-style charts using pandas and plotly
-"""
+"""Visualization Service for generating Power BI-style charts using pandas and plotly"""
 
 import pandas as pd
 import plotly.express as px
@@ -46,7 +44,7 @@ class ChartConfig:
     color_column: Optional[str] = None
     size_column: Optional[str] = None
     facet_column: Optional[str] = None
-    aggregate_function: Optional[str] = None  # sum, avg, count, etc.
+    aggregate_function: Optional[str] = None
     color_scheme: str = "viridis"
     width: int = 800
     height: int = 600
@@ -82,23 +80,18 @@ class VisualizationService:
     ) -> VisualizationResult:
         """Create a visualization from data."""
         try:
-            # Convert data to pandas DataFrame
             df = pd.DataFrame(data)
             
             if df.empty:
                 return self._create_empty_chart_result(config)
             
-            # Generate insights from data
             insights = self._generate_insights(df, config)
             
-            # Create the chart based on type
             fig = await self._create_chart(df, config)
             
-            # Convert to HTML and JSON
             chart_html = fig.to_html(include_plotlyjs='cdn', div_id="chart")
             chart_json = fig.to_json()
             
-            # Generate data summary
             data_summary = self._generate_data_summary(df)
             
             return VisualizationResult(
@@ -139,7 +132,7 @@ class VisualizationService:
         elif config.chart_type == ChartType.TABLE:
             return self._create_table_chart(df, config)
         else:
-            return self._create_bar_chart(df, config)  # Default fallback
+            return self._create_bar_chart(df, config)
     
     def _create_bar_chart(self, df: pd.DataFrame, config: ChartConfig) -> go.Figure:
         """Create bar chart."""
@@ -235,7 +228,6 @@ class VisualizationService:
     
     def _create_heatmap(self, df: pd.DataFrame, config: ChartConfig) -> go.Figure:
         """Create heatmap."""
-        # Create correlation matrix for numeric columns
         numeric_cols = df.select_dtypes(include=[np.number]).columns
         if len(numeric_cols) > 1:
             corr_matrix = df[numeric_cols].corr()
@@ -246,7 +238,6 @@ class VisualizationService:
                 aspect="auto"
             )
         else:
-            # Fallback to simple heatmap
             fig = go.Figure()
             fig.add_annotation(text="Insufficient numeric data for heatmap", 
                              x=0.5, y=0.5, showarrow=False)
@@ -365,10 +356,8 @@ class VisualizationService:
         insights = []
         
         try:
-            # Basic data insights
             insights.append(f"Dataset contains {len(df)} records with {len(df.columns)} columns")
             
-            # Column-specific insights
             if config.y_column and config.y_column in df.columns:
                 col_data = df[config.y_column]
                 if pd.api.types.is_numeric_dtype(col_data):
@@ -379,12 +368,10 @@ class VisualizationService:
                         top_category = df.groupby(config.x_column)[config.y_column].sum().idxmax()
                         insights.append(f"Highest {config.y_column} category: {top_category}")
             
-            # Detect trends for time series data
             if config.x_column and config.x_column in df.columns:
                 if pd.api.types.is_datetime64_any_dtype(df[config.x_column]):
                     insights.append("Time series data detected - trends analysis available")
             
-            # Missing data insights
             missing_data = df.isnull().sum()
             if missing_data.sum() > 0:
                 insights.append(f"Missing values detected in {missing_data[missing_data > 0].to_dict()}")
@@ -406,7 +393,6 @@ class VisualizationService:
                 "numeric_summary": {}
             }
             
-            # Numeric columns summary
             numeric_cols = df.select_dtypes(include=[np.number]).columns
             for col in numeric_cols:
                 summary["numeric_summary"][col] = {
@@ -448,7 +434,6 @@ class VisualizationService:
             num_cols = len(df.select_dtypes(include=[np.number]).columns)
             cat_cols = len(df.select_dtypes(include=['object', 'category']).columns)
             
-            # Simple heuristics for chart type suggestion
             if num_cols == 1 and cat_cols == 1:
                 return ChartType.BAR
             elif num_cols >= 2:
@@ -461,8 +446,7 @@ class VisualizationService:
                 return ChartType.TABLE
                 
         except Exception:
-            return ChartType.BAR  # Safe default
+            return ChartType.BAR
 
 
-# Global instance
 visualization_service = VisualizationService()

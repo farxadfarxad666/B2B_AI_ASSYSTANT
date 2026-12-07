@@ -1,7 +1,4 @@
-"""
-Enterprise Monitoring & Observability System
-Comprehensive monitoring for query performance, AI metrics, and system health
-"""
+"""Enterprise Monitoring & Observability System"""
 
 import time
 import json
@@ -16,7 +13,6 @@ import traceback
 import psutil
 import structlog
 
-# Prometheus metrics
 try:
     from prometheus_client import (
         Counter, Histogram, Gauge, Summary, Info,
@@ -25,7 +21,6 @@ try:
     METRICS_AVAILABLE = True
 except ImportError:
     METRICS_AVAILABLE = False
-    # Dummy implementations if prometheus not available
     class Counter:
         def __init__(self, *args, **kwargs): pass
         def labels(self, **kwargs): return self
@@ -85,9 +80,8 @@ class QueryPerformanceMetric:
         if self.rows_scanned == 0:
             return 100.0
         
-        # Efficiency based on selectivity and time
         selectivity = (self.rows_returned / self.rows_scanned) * 100
-        time_penalty = min(self.execution_time_ms / 1000, 10)  # Cap at 10 seconds
+        time_penalty = min(self.execution_time_ms / 1000, 10)
         
         efficiency = selectivity * (1 - time_penalty/10)
         return max(0, min(100, efficiency))
@@ -138,35 +132,26 @@ class SystemHealthMetric:
         """Calculate overall health score (0-100)"""
         scores = []
         
-        # CPU score (lower is better)
         scores.append(100 - min(self.cpu_percent, 100))
         
-        # Memory score (lower is better)
         scores.append(100 - min(self.memory_percent, 100))
         
-        # Disk score (lower is better)
         scores.append(100 - min(self.disk_percent, 100))
         
-        # Connection pool score
         if self.db_connections_total > 0:
             conn_usage = (self.db_connections_active / self.db_connections_total) * 100
             scores.append(100 - min(conn_usage, 100))
         
-        # Latency score (lower is better, threshold at 1000ms)
         latency_score = max(0, 100 - (self.api_latency_p95_ms / 10))
         scores.append(latency_score)
         
-        # Error rate score (lower is better)
         scores.append(100 - min(self.error_rate_percent * 10, 100))
         
         return sum(scores) / len(scores) if scores else 0
 
 
 class EnterpriseMonitoring:
-    """
-    Comprehensive enterprise monitoring system
-    Tracks query performance, AI metrics, and system health
-    """
+    """Comprehensive enterprise monitoring system"""
     
     def __init__(self, registry=None):
         self.registry = registry or CollectorRegistry()
@@ -176,7 +161,6 @@ class EnterpriseMonitoring:
     def _initialize_metrics(self):
         """Initialize Prometheus metrics"""
         
-        # Query Performance Metrics
         self.query_execution_time = Histogram(
             'query_execution_time_seconds',
             'Query execution time in seconds',
@@ -206,11 +190,10 @@ class EnterpriseMonitoring:
             registry=self.registry
         )
         
-        # AI Performance Metrics
         self.llm_tokens_used = Counter(
             'llm_tokens_used_total',
             'Total LLM tokens used',
-            ['model', 'type'],  # type: prompt/completion
+            ['model', 'type'],
             registry=self.registry
         )
         
@@ -243,7 +226,6 @@ class EnterpriseMonitoring:
             registry=self.registry
         )
         
-        # System Health Metrics
         self.system_health_score = Gauge(
             'system_health_score',
             'Overall system health score (0-100)',
@@ -253,32 +235,31 @@ class EnterpriseMonitoring:
         self.db_connection_pool_size = Gauge(
             'db_connection_pool_size',
             'Database connection pool size',
-            ['database', 'state'],  # state: active/idle/total
+            ['database', 'state'],
             registry=self.registry
         )
         
         self.api_response_time_percentile = Gauge(
             'api_response_time_percentile_ms',
             'API response time percentiles in milliseconds',
-            ['percentile'],  # p50, p95, p99
+            ['percentile'],
             registry=self.registry
         )
         
         self.memory_usage_bytes = Gauge(
             'memory_usage_bytes',
             'Memory usage in bytes',
-            ['type'],  # rss, vms, shared
+            ['type'],
             registry=self.registry
         )
         
         self.active_users_count = Gauge(
             'active_users_count',
             'Number of active users',
-            ['time_window'],  # 1m, 5m, 15m
+            ['time_window'],
             registry=self.registry
         )
         
-        # Business Metrics
         self.queries_per_tenant = Counter(
             'queries_per_tenant_total',
             'Total queries per tenant',
@@ -293,7 +274,6 @@ class EnterpriseMonitoring:
             registry=self.registry
         )
         
-        # Error Tracking
         self.error_rate = Gauge(
             'error_rate_percent',
             'Error rate percentage',
@@ -303,13 +283,12 @@ class EnterpriseMonitoring:
         
     def _initialize_storage(self):
         """Initialize in-memory storage for metrics"""
-        self.query_history = deque(maxlen=10000)  # Last 10k queries
-        self.ai_history = deque(maxlen=10000)     # Last 10k AI requests
-        self.health_history = deque(maxlen=1440)  # Last 24 hours (1 per min)
-        self.slow_query_log = deque(maxlen=1000)  # Last 1k slow queries
-        self.error_log = deque(maxlen=1000)       # Last 1k errors
+        self.query_history = deque(maxlen=10000)
+        self.ai_history = deque(maxlen=10000)
+        self.health_history = deque(maxlen=1440)
+        self.slow_query_log = deque(maxlen=1000)
+        self.error_log = deque(maxlen=1000)
         
-        # Aggregated metrics
         self.hourly_stats = defaultdict(lambda: {
             'queries': 0,
             'ai_requests': 0,
@@ -318,7 +297,6 @@ class EnterpriseMonitoring:
             'errors': 0
         })
         
-        # Real-time counters
         self.realtime_counters = {
             'queries_1m': deque(maxlen=60),
             'queries_5m': deque(maxlen=300),
@@ -343,7 +321,7 @@ class EnterpriseMonitoring:
         
         metric = QueryPerformanceMetric(
             query_id=query_id,
-            query_text=query_text[:500],  # Truncate for storage
+            query_text=query_text[:500],
             database_type=database_type,
             execution_time_ms=execution_time_ms,
             rows_returned=rows_returned,
@@ -352,30 +330,28 @@ class EnterpriseMonitoring:
             optimization_used=optimization_used or [],
             query_plan=query_plan,
             resource_usage={
-                'cpu_ms': execution_time_ms * 0.7,  # Estimate
-                'memory_mb': rows_scanned * 0.001   # Estimate
+                'cpu_ms': execution_time_ms * 0.7,
+                'memory_mb': rows_scanned * 0.001
             }
         )
         
-        # Update Prometheus metrics
         status = 'success' if success else 'error'
         self.query_execution_time.labels(
             database_type=database_type,
-            operation='select',  # Could be determined from query
+            operation='select',
             status=status
         ).observe(execution_time_ms / 1000)
         
         if rows_scanned > 0:
             self.query_rows_scanned.labels(
                 database_type=database_type,
-                table='unknown'  # Could be extracted from query
+                table='unknown'
             ).observe(rows_scanned)
         
         efficiency = metric.calculate_efficiency()
         self.query_efficiency.labels(database_type=database_type).set(efficiency)
         
-        # Check for slow query
-        if execution_time_ms > 1000:  # 1 second threshold
+        if execution_time_ms > 1000:
             self.slow_queries_total.labels(
                 database_type=database_type,
                 threshold_ms='1000'
@@ -388,14 +364,11 @@ class EnterpriseMonitoring:
                 efficiency=efficiency
             )
         
-        # Store in history
         self.query_history.append(metric)
         
-        # Update hourly stats
         hour_key = datetime.utcnow().strftime('%Y-%m-%d-%H')
         self.hourly_stats[hour_key]['queries'] += 1
         
-        # Update real-time counters
         self.realtime_counters['queries_1m'].append(time.time())
         self.realtime_counters['queries_5m'].append(time.time())
         
@@ -432,7 +405,6 @@ class EnterpriseMonitoring:
             error=error
         )
         
-        # Update Prometheus metrics
         self.llm_tokens_used.labels(model=model_name, type='prompt').inc(prompt_tokens)
         self.llm_tokens_used.labels(model=model_name, type='completion').inc(completion_tokens)
         
@@ -450,19 +422,15 @@ class EnterpriseMonitoring:
                 task=operation_type
             ).set(accuracy_score)
         
-        # Store in history
         self.ai_history.append(metric)
         
-        # Update hourly stats
         hour_key = datetime.utcnow().strftime('%Y-%m-%d-%H')
         self.hourly_stats[hour_key]['ai_requests'] += 1
         self.hourly_stats[hour_key]['total_tokens'] += total_tokens
         self.hourly_stats[hour_key]['total_cost'] += cost_usd
         
-        # Update real-time counters
         self.realtime_counters['ai_requests_1m'].append(time.time())
         
-        # Calculate and update requests per minute
         current_time = time.time()
         recent_requests = [t for t in self.realtime_counters['ai_requests_1m'] 
                           if current_time - t < 60]
@@ -478,27 +446,22 @@ class EnterpriseMonitoring:
     ) -> SystemHealthMetric:
         """Record system health metrics"""
         
-        # Get system metrics
         cpu_percent = psutil.cpu_percent(interval=1)
         memory = psutil.virtual_memory()
         disk = psutil.disk_usage('/')
         network = psutil.net_io_counters()
         
-        # Calculate network IO in Mbps
         network_mbps = (network.bytes_sent + network.bytes_recv) / (1024 * 1024)
         
-        # Database connections
         db_active = sum(conn.get('active', 0) for conn in (db_connections or {}).values())
         db_idle = sum(conn.get('idle', 0) for conn in (db_connections or {}).values())
         db_total = db_active + db_idle
         
-        # API latencies
         api_latencies = api_latencies or {}
         p50 = api_latencies.get('p50', 0)
         p95 = api_latencies.get('p95', 0)
         p99 = api_latencies.get('p99', 0)
         
-        # Error rate
         current_time = time.time()
         recent_errors = len([t for t in self.realtime_counters.get('errors_1m', [])
                            if current_time - t < 60])
@@ -521,11 +484,9 @@ class EnterpriseMonitoring:
             active_users=active_users
         )
         
-        # Update Prometheus metrics
         health_score = metric.get_health_score()
         self.system_health_score.set(health_score)
         
-        # Database connections
         for db_name, conn_info in (db_connections or {}).items():
             self.db_connection_pool_size.labels(
                 database=db_name, state='active'
@@ -537,27 +498,22 @@ class EnterpriseMonitoring:
                 database=db_name, state='total'
             ).set(conn_info.get('active', 0) + conn_info.get('idle', 0))
         
-        # API latencies
         self.api_response_time_percentile.labels(percentile='p50').set(p50)
         self.api_response_time_percentile.labels(percentile='p95').set(p95)
         self.api_response_time_percentile.labels(percentile='p99').set(p99)
         
-        # Memory usage
         process = psutil.Process()
         memory_info = process.memory_info()
         self.memory_usage_bytes.labels(type='rss').set(memory_info.rss)
         self.memory_usage_bytes.labels(type='vms').set(memory_info.vms)
         
-        # Active users
         self.active_users_count.labels(time_window='current').set(active_users)
         
-        # Error rate
         self.error_rate.labels(
             error_type='all',
             severity='all'
         ).set(error_rate)
         
-        # Store in history
         self.health_history.append(metric)
         
         return metric
@@ -580,17 +536,13 @@ class EnterpriseMonitoring:
             'traceback': traceback.format_exc() if severity == 'critical' else None
         }
         
-        # Store in error log
         self.error_log.append(error_event)
         
-        # Update counters
         self.realtime_counters['errors_1m'].append(time.time())
         
-        # Update hourly stats
         hour_key = datetime.utcnow().strftime('%Y-%m-%d-%H')
         self.hourly_stats[hour_key]['errors'] += 1
         
-        # Log
         logger.error(
             "Error recorded",
             error_type=error_type,
@@ -607,7 +559,6 @@ class EnterpriseMonitoring:
     ):
         """Record custom business metrics"""
         
-        # Feature usage
         if metric_name.startswith('feature_'):
             feature = metric_name.replace('feature_', '')
             self.feature_usage.labels(
@@ -615,7 +566,6 @@ class EnterpriseMonitoring:
                 tenant_id=tenant_id
             ).inc(metric_value)
         
-        # Query counts per tenant
         elif metric_name.startswith('query_'):
             query_type = metric_name.replace('query_', '')
             self.queries_per_tenant.labels(
@@ -649,7 +599,6 @@ class EnterpriseMonitoring:
         cache_hit_rate = (cache_hits / total_queries) * 100
         slow_queries = sum(1 for q in recent_queries if q.execution_time_ms > 1000)
         
-        # Top slow queries
         slow_query_list = sorted(
             [q for q in recent_queries if q.execution_time_ms > 1000],
             key=lambda x: x.execution_time_ms,
@@ -697,7 +646,6 @@ class EnterpriseMonitoring:
         total_cost = sum(r.cost_usd for r in recent_requests)
         avg_response_time = sum(r.response_time_ms for r in recent_requests) / total_requests
         
-        # Model breakdown
         model_stats = defaultdict(lambda: {
             'requests': 0,
             'tokens': 0,
@@ -711,7 +659,6 @@ class EnterpriseMonitoring:
             model_stats[req.model_name]['cost'] += req.cost_usd
             model_stats[req.model_name]['avg_response_time'] += req.response_time_ms
         
-        # Calculate averages
         for model in model_stats:
             count = model_stats[model]['requests']
             if count > 0:
@@ -739,7 +686,6 @@ class EnterpriseMonitoring:
         latest = self.health_history[-1]
         health_score = latest.get_health_score()
         
-        # Determine status
         if health_score >= 80:
             status = 'healthy'
         elif health_score >= 60:
@@ -747,7 +693,6 @@ class EnterpriseMonitoring:
         else:
             status = 'critical'
         
-        # Generate alerts
         alerts = []
         if latest.cpu_percent > 80:
             alerts.append({
@@ -818,5 +763,4 @@ class EnterpriseMonitoring:
         }
 
 
-# Global monitoring instance
 enterprise_monitor = EnterpriseMonitoring()

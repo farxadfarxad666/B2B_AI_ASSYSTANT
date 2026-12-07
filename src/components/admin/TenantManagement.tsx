@@ -179,7 +179,6 @@ export const TenantManagement: React.FC = () => {
         ? 'bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 min-h-screen'
         : 'bg-gradient-to-br from-slate-50 to-blue-50 min-h-screen'
     }`}>
-      {/* Enhanced Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
           <div className="w-12 h-12 bg-gradient-to-r from-green-500 to-emerald-600 rounded-xl flex items-center justify-center shadow-lg">
@@ -278,7 +277,6 @@ export const TenantManagement: React.FC = () => {
         </Dialog>
       </div>
 
-      {/* Enhanced Filters */}
       <Card className="bg-white/90 backdrop-blur-sm shadow-lg border border-gray-200/50">
         <CardContent className="pt-6">
           <div className="flex items-center gap-4">
@@ -308,7 +306,6 @@ export const TenantManagement: React.FC = () => {
         </CardContent>
       </Card>
 
-      {/* Enhanced Tenants Table */}
       <Card className="bg-white/90 backdrop-blur-sm shadow-xl border border-gray-200/50">
         <CardHeader className="bg-gradient-to-r from-green-50 to-emerald-50 border-b border-gray-200/50">
           <CardTitle className="flex items-center gap-3 text-xl">
@@ -426,7 +423,6 @@ export const TenantManagement: React.FC = () => {
         </CardContent>
       </Card>
 
-      {/* Edit Tenant Dialog */}
       <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
@@ -504,7 +500,6 @@ export const TenantManagement: React.FC = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Enhanced Pagination */}
       {totalTenants > limit && (
         <Card className="bg-white/90 backdrop-blur-sm shadow-lg border border-gray-200/50">
           <CardContent className="pt-6">

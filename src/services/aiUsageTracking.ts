@@ -63,9 +63,6 @@ class AIUsageTrackingService {
     this.setupPeriodicSync();
   }
   
-  /**
-   * Track an AI usage event
-   */
   trackEvent(
     eventType: AIUsageEvent['eventType'],
     eventData: AIUsageEvent['eventData'] = {},
@@ -83,20 +80,15 @@ class AIUsageTrackingService {
     
     this.events.push(event);
     
-    // Trim events if exceeding max
     if (this.events.length > this.MAX_EVENTS) {
       this.events = this.events.slice(-this.MAX_EVENTS);
     }
     
     this.saveToStorage();
     
-    // Send to analytics in background
     this.sendToAnalytics(event);
   }
   
-  /**
-   * Track analysis start
-   */
   trackAnalysisStart(depth: 'quick' | 'standard' | 'deep', dataSize: number): string {
     const analysisId = this.generateEventId();
     
@@ -110,9 +102,6 @@ class AIUsageTrackingService {
     return analysisId;
   }
   
-  /**
-   * Track analysis completion
-   */
   trackAnalysisComplete(
     analysisId: string,
     duration: number,
@@ -130,9 +119,6 @@ class AIUsageTrackingService {
     });
   }
   
-  /**
-   * Track analysis failure
-   */
   trackAnalysisFailure(analysisId: string, error: string): void {
     this.trackEvent('analysis_failed', {
       errorMessage: error,
@@ -140,9 +126,6 @@ class AIUsageTrackingService {
     });
   }
   
-  /**
-   * Track user feedback
-   */
   trackFeedback(
     analysisId: string,
     rating: number,
@@ -163,16 +146,12 @@ class AIUsageTrackingService {
     this.feedback.push(feedbackEntry);
     this.saveFeedbackToStorage();
     
-    // Track as event
     this.trackEvent('feedback_provided', {
       resultQuality: rating,
       metadata: { feedbackId: feedbackEntry.id }
     });
   }
   
-  /**
-   * Get usage metrics
-   */
   getMetrics(timeRange?: { start: Date; end: Date }): AIUsageMetrics {
     let filteredEvents = this.events;
     
@@ -195,7 +174,6 @@ class AIUsageTrackingService {
       ? (completedAnalyses / totalAnalyses) * 100 
       : 0;
     
-    // Calculate average duration
     const durations = filteredEvents
       .filter(e => e.eventType === 'analysis_completed' && e.eventData.duration)
       .map(e => e.eventData.duration!);
@@ -204,7 +182,6 @@ class AIUsageTrackingService {
       ? durations.reduce((a, b) => a + b, 0) / durations.length
       : 0;
     
-    // Calculate most used features
     const featureUsage: Record<string, number> = {};
     filteredEvents.forEach(event => {
       if (event.eventData.feature) {
@@ -218,13 +195,11 @@ class AIUsageTrackingService {
       .sort((a, b) => b.count - a.count)
       .slice(0, 5);
     
-    // Calculate user satisfaction
     const ratings = this.feedback.map(f => f.rating);
     const userSatisfaction = ratings.length > 0
       ? ratings.reduce((a, b) => a + b, 0) / ratings.length
       : 0;
     
-    // Calculate peak usage times
     const hourlyUsage: Record<number, number> = {};
     filteredEvents.forEach(event => {
       const hour = new Date(event.timestamp).getHours();
@@ -235,22 +210,18 @@ class AIUsageTrackingService {
       .map(([hour, count]) => ({ hour: parseInt(hour), count }))
       .sort((a, b) => b.count - a.count);
     
-    // Calculate data processed
     const dataProcessed = filteredEvents
       .filter(e => e.eventData.dataSize)
       .reduce((sum, e) => sum + (e.eventData.dataSize || 0), 0);
     
-    // Calculate insights generated
     const insightsGenerated = filteredEvents
       .filter(e => e.eventType === 'analysis_completed')
       .reduce((sum, e) => sum + (e.eventData.metadata?.insightsCount || 0), 0);
     
-    // Calculate recommendations accepted
     const recommendationsAccepted = filteredEvents
       .filter(e => e.eventType === 'recommendation_applied')
       .length;
     
-    // Calculate errors
     const errorTypes: Record<string, number> = {};
     filteredEvents
       .filter(e => e.eventType === 'analysis_failed')
@@ -277,13 +248,9 @@ class AIUsageTrackingService {
     };
   }
   
-  /**
-   * Get user-specific metrics
-   */
   getUserMetrics(userId: string): AIUsageMetrics {
     const userEvents = this.events.filter(e => e.userId === userId);
     
-    // Create temporary service with user events
     const tempService = new AIUsageTrackingService();
     tempService.events = userEvents;
     tempService.feedback = this.feedback.filter(f => f.userId === userId);
@@ -291,9 +258,6 @@ class AIUsageTrackingService {
     return tempService.getMetrics();
   }
   
-  /**
-   * Export usage data
-   */
   exportData(format: 'json' | 'csv' = 'json'): string {
     if (format === 'json') {
       return JSON.stringify({
@@ -302,7 +266,6 @@ class AIUsageTrackingService {
         metrics: this.getMetrics()
       }, null, 2);
     } else {
-      // CSV export
       const headers = ['Timestamp', 'User ID', 'Event Type', 'Feature', 'Duration', 'Data Size', 'Rating'];
       const rows = this.events.map(event => [
         event.timestamp,
@@ -318,9 +281,6 @@ class AIUsageTrackingService {
     }
   }
   
-  /**
-   * Clear all tracking data
-   */
   clearData(): void {
     this.events = [];
     this.feedback = [];
@@ -328,7 +288,6 @@ class AIUsageTrackingService {
     localStorage.removeItem(this.FEEDBACK_KEY);
   }
   
-  // Private methods
   
   private generateSessionId(): string {
     return `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -339,7 +298,6 @@ class AIUsageTrackingService {
   }
   
   private getCurrentUserId(): string {
-    // Get from auth context or localStorage
     try {
       const authData = localStorage.getItem('auth');
       if (authData) {
@@ -347,7 +305,6 @@ class AIUsageTrackingService {
         return parsed.user?.user_id || 'anonymous';
       }
     } catch {
-      // Ignore errors
     }
     return 'anonymous';
   }
@@ -399,12 +356,10 @@ class AIUsageTrackingService {
       localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.events));
     } catch (error) {
       console.error('Failed to save usage events:', error);
-      // If storage is full, keep only recent events
       this.events = this.events.slice(-100);
       try {
         localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.events));
       } catch {
-        // Ignore if still failing
       }
     }
   }
@@ -434,26 +389,21 @@ class AIUsageTrackingService {
   }
   
   private setupPeriodicSync(): void {
-    // Sync data every 5 minutes
     setInterval(() => {
       this.syncToServer();
     }, 5 * 60 * 1000);
     
-    // Also sync on page unload
     window.addEventListener('beforeunload', () => {
       this.syncToServer();
     });
   }
   
   private async syncToServer(): Promise<void> {
-    // This would send data to your analytics server
-    // For now, just save to localStorage
     this.saveToStorage();
     this.saveFeedbackToStorage();
   }
   
   private async sendToAnalytics(event: AIUsageEvent): Promise<void> {
-    // Send to analytics service (Google Analytics, Mixpanel, etc.)
     if (typeof window !== 'undefined' && (window as any).gtag) {
       (window as any).gtag('event', event.eventType, {
         event_category: 'AI Usage',
@@ -464,5 +414,4 @@ class AIUsageTrackingService {
   }
 }
 
-// Export singleton instance
 export const aiUsageTracking = new AIUsageTrackingService();

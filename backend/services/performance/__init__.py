@@ -1,7 +1,4 @@
-"""
-Performance Optimization Module
-Intelligent caching and query optimization
-"""
+"""Performance Optimization Module"""
 
 from .intelligent_cache import (
     IntelligentCache,
@@ -24,7 +21,6 @@ from .query_optimization_engine import (
 )
 
 __all__ = [
-    # Intelligent Cache
     'IntelligentCache',
     'CacheLayer',
     'DataTemperature',
@@ -32,7 +28,6 @@ __all__ = [
     'CacheStatistics',
     'get_intelligent_cache',
     
-    # Query Optimization
     'QueryOptimizationEngine',
     'OptimizationType',
     'IndexType',

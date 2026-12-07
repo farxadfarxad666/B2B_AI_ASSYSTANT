@@ -4,7 +4,6 @@ from uuid import UUID
 from datetime import datetime
 from enum import Enum
 
-# Generic type for paginated responses
 T = TypeVar('T')
 
 
@@ -35,7 +34,6 @@ class AdminStatsResponse(BaseModel):
     total_queries: int
 
 
-# User schemas
 class AdminUserBase(BaseModel):
     """Base user schema for admin."""
     email: EmailStr
@@ -73,7 +71,7 @@ class AdminTenantInfo(BaseModel):
 class AdminUserResponse(AdminUserBase):
     """User response schema for admin."""
     id: UUID
-    tenant_id: Optional[UUID] = None  # Optional for super_admin
+    tenant_id: Optional[UUID] = None
     tenant: Optional[AdminTenantInfo] = None
     last_login: Optional[datetime] = None
     created_at: datetime
@@ -83,7 +81,6 @@ class AdminUserResponse(AdminUserBase):
         from_attributes = True
 
 
-# Tenant schemas
 class AdminTenantBase(BaseModel):
     """Base tenant schema for admin."""
     name: str
@@ -118,7 +115,6 @@ class AdminTenantResponse(AdminTenantBase):
         from_attributes = True
 
 
-# Connection schemas
 class AdminConnectionResponse(BaseModel):
     """Connection response schema for admin."""
     id: UUID
@@ -144,7 +140,6 @@ class AdminConnectionResponse(BaseModel):
         from_attributes = True
 
 
-# Query schemas
 class AdminUserInfo(BaseModel):
     """User info for admin responses."""
     id: UUID
@@ -163,11 +158,11 @@ class AdminQueryResponse(BaseModel):
     tenant: Optional[AdminTenantInfo] = None
     user: Optional[AdminUserInfo] = None
     connection_id: Optional[UUID] = None
-    question: str  # Maps to QueryModel.question
-    query_text: Optional[str] = None  # Maps to QueryModel.query_text (can be None)
-    generated_sql: Optional[str] = None  # Maps to QueryModel.generated_sql
+    question: str
+    query_text: Optional[str] = None
+    generated_sql: Optional[str] = None
     status: str
-    execution_time_ms: Optional[float] = None  # Maps to QueryModel.execution_time_ms
+    execution_time_ms: Optional[float] = None
     error_message: Optional[str] = None
     created_at: datetime
     updated_at: datetime
@@ -176,7 +171,6 @@ class AdminQueryResponse(BaseModel):
         from_attributes = True
 
 
-# Admin action schemas
 class AdminActionType(str, Enum):
     """Types of admin actions."""
     CREATE_USER = "create_user"
@@ -194,7 +188,7 @@ class AdminActionLog(BaseModel):
     id: UUID
     admin_user_id: UUID
     action_type: AdminActionType
-    target_type: str  # user, tenant, connection, etc.
+    target_type: str
     target_id: Optional[UUID] = None
     details: Optional[Dict[str, Any]] = None
     ip_address: Optional[str] = None
@@ -205,11 +199,10 @@ class AdminActionLog(BaseModel):
         from_attributes = True
 
 
-# Bulk operation schemas
 class BulkUserOperation(BaseModel):
     """Bulk operation on users."""
     user_ids: List[UUID]
-    action: str  # activate, deactivate, delete
+    action: str
     
     
 class BulkOperationResult(BaseModel):

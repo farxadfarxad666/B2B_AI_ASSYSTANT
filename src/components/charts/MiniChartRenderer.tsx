@@ -29,10 +29,8 @@ export const MiniChartRenderer: React.FC<MiniChartRendererProps> = ({
 }) => {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   
-  // Determine chart type from visualization or props
   const type = visualization?.primary?.type || chartType;
   
-  // Use visualization data if available, otherwise use props data
   const chartData = visualization?.primary?.data || data || [];
   
   if (!chartData || chartData.length === 0) {
@@ -45,7 +43,6 @@ export const MiniChartRenderer: React.FC<MiniChartRendererProps> = ({
     );
   }
   
-  // Get data keys
   const dataKeys = Object.keys(chartData[0]).filter(key => key !== 'name' && key !== 'label');
   const numericKey = dataKeys.find(key => typeof chartData[0][key] === 'number') || 'value';
   const categoryKey = dataKeys.find(key => typeof chartData[0][key] === 'string') || 'name';
@@ -143,7 +140,6 @@ export const MiniChartRenderer: React.FC<MiniChartRendererProps> = ({
         );
         
       default:
-        // Default to bar chart
         return (
           <ResponsiveContainer width="100%" height={height}>
             <BarChart data={chartData}>
@@ -160,7 +156,6 @@ export const MiniChartRenderer: React.FC<MiniChartRendererProps> = ({
   return (
     <Card className={`${className} overflow-hidden`}>
       <CardContent className="p-4">
-        {/* Header */}
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-muted-foreground" />
@@ -184,12 +179,10 @@ export const MiniChartRenderer: React.FC<MiniChartRendererProps> = ({
           )}
         </div>
         
-        {/* Chart */}
         <div className="relative">
           {renderMiniChart()}
         </div>
         
-        {/* Insights Preview */}
         {visualization?.insights && visualization.insights.length > 0 && (
           <div className="mt-3 pt-3 border-t">
             <div className="flex items-start gap-2">
@@ -201,7 +194,6 @@ export const MiniChartRenderer: React.FC<MiniChartRendererProps> = ({
           </div>
         )}
         
-        {/* Alternative Charts Count */}
         {visualization?.alternatives && visualization.alternatives.length > 0 && (
           <div className="mt-2 flex items-center text-xs text-muted-foreground">
             <ChevronRight className="w-3 h-3 mr-1" />

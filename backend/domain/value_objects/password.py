@@ -24,7 +24,6 @@ class Password:
     def verify(self, plain_password: str, secret_word: str) -> bool:
         """Verify a plain password against the stored hash."""
         if "$" in self._hashed_password:
-            # New format: hash$salt
             hashed_password, salt = self._hashed_password.split("$", 1)
             combined = plain_password + secret_word + salt
             hashed = hashlib.sha512(combined.encode()).hexdigest()
@@ -38,7 +37,6 @@ class Password:
                        result=result)
             return result
         else:
-            # Legacy format: just hash, no salt
             combined = plain_password + secret_word + self._salt
             hashed = hashlib.sha512(combined.encode()).hexdigest()
             result = hashed == self._hashed_password
@@ -51,10 +49,9 @@ class Password:
     @classmethod
     def create_from_plain(cls, plain_password: str, secret_word: str) -> 'Password':
         """Create a Password object from a plain password."""
-        salt = secrets.token_hex(32)  # 64 character hex string
+        salt = secrets.token_hex(32)
         combined = plain_password + secret_word + salt
         hashed_password = hashlib.sha512(combined.encode()).hexdigest()
-        # Store as hash$salt format
         stored_hash = f"{hashed_password}${salt}"
         return cls(stored_hash, salt)
     
@@ -62,11 +59,9 @@ class Password:
     def create_from_hash(cls, stored_hash: str, _salt: str = "") -> 'Password':
         """Create a Password object from stored hash (can include salt)."""
         if "$" in stored_hash:
-            # New format: hash$salt
             hashed_password, salt = stored_hash.split("$", 1)
             return cls(stored_hash, salt)
         else:
-            # Legacy format: just hash, use empty salt
             return cls(stored_hash, "")
     
     def __eq__(self, other):

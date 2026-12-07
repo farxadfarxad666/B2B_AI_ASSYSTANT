@@ -1,6 +1,4 @@
-"""
-Tenant/Organization Management Controller
-"""
+"""Tenant/Organization Management Controller"""
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,17 +26,13 @@ async def create_tenant_admin(
     request: TenantCreateRequest,
     db: AsyncSession = Depends(get_internal_db)
 ):
-    """
-    Create a new organization (admin endpoint - no auth required for now).
-    Use this to manually create organizations for companies.
-    """
+    """Create a new organization (admin endpoint - no auth required for now)."""
     try:
         logger.info("Creating new organization via admin endpoint", 
                    org_name=request.name)
         
         tenant_repo = TenantRepository(db)
         
-        # Check if organization with this name already exists
         existing = await tenant_repo.get_by_name(request.name)
         if existing:
             raise HTTPException(
@@ -46,13 +40,11 @@ async def create_tenant_admin(
                 detail="Organization with this name already exists"
             )
         
-        # Create organization entity
         organization = Tenant.create(
             name=request.name,
             description=request.description
         )
         
-        # Save to database
         created_org = await tenant_repo.create(organization)
         
         logger.info("Organization created successfully", 
@@ -84,9 +76,7 @@ async def create_tenant(
     db: AsyncSession = Depends(get_internal_db),
     current_user: UserResponse = Depends(get_current_user)
 ):
-    """
-    Create a new tenant/organization.
-    """
+    """Create a new tenant/organization."""
     try:
         logger.info("Creating new tenant", 
                    tenant_name=request.name,
@@ -94,7 +84,6 @@ async def create_tenant(
         
         tenant_repo = TenantRepository(db)
         
-        # Check if tenant with this name already exists
         existing = await tenant_repo.get_by_name(request.name)
         if existing:
             raise HTTPException(
@@ -102,14 +91,12 @@ async def create_tenant(
                 detail="Organization with this name already exists"
             )
         
-        # Create tenant entity
         tenant = Tenant.create(
             name=request.name,
             description=request.description,
             created_by=current_user.id
         )
         
-        # Save to database
         created_tenant = await tenant_repo.create(tenant)
         
         logger.info("Tenant created successfully", 
@@ -138,9 +125,7 @@ async def get_user_tenants(
     db: AsyncSession = Depends(get_internal_db),
     current_user: UserResponse = Depends(get_current_user)
 ):
-    """
-    Get all tenants/organizations for the current user.
-    """
+    """Get all tenants/organizations for the current user."""
     try:
         logger.info("Fetching user tenants", user_id=current_user.id)
         
@@ -173,9 +158,7 @@ async def get_tenant(
     db: AsyncSession = Depends(get_internal_db),
     current_user: UserResponse = Depends(get_current_user)
 ):
-    """
-    Get a specific tenant/organization by ID.
-    """
+    """Get a specific tenant/organization by ID."""
     try:
         tenant_repo = TenantRepository(db)
         tenant = await tenant_repo.get_by_id(tenant_id)
@@ -186,7 +169,6 @@ async def get_tenant(
                 detail="Organization not found"
             )
         
-        # Check if user has access to this tenant
         if tenant.created_by != current_user.id and not current_user.is_admin:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -219,9 +201,7 @@ async def update_tenant(
     db: AsyncSession = Depends(get_internal_db),
     current_user: UserResponse = Depends(get_current_user)
 ):
-    """
-    Update a tenant/organization.
-    """
+    """Update a tenant/organization."""
     try:
         tenant_repo = TenantRepository(db)
         tenant = await tenant_repo.get_by_id(tenant_id)
@@ -232,14 +212,12 @@ async def update_tenant(
                 detail="Organization not found"
             )
         
-        # Check if user has access to modify this tenant
         if tenant.created_by != current_user.id and not current_user.is_admin:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Access denied to modify this organization"
             )
         
-        # Update tenant
         if request.name:
             tenant.name = request.name
         if request.description is not None:
@@ -278,9 +256,7 @@ async def delete_tenant(
     db: AsyncSession = Depends(get_internal_db),
     current_user: UserResponse = Depends(get_current_user)
 ):
-    """
-    Delete a tenant/organization.
-    """
+    """Delete a tenant/organization."""
     try:
         tenant_repo = TenantRepository(db)
         tenant = await tenant_repo.get_by_id(tenant_id)
@@ -291,7 +267,6 @@ async def delete_tenant(
                 detail="Organization not found"
             )
         
-        # Check if user has access to delete this tenant
         if tenant.created_by != current_user.id and not current_user.is_admin:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -320,10 +295,7 @@ async def delete_tenant(
 async def get_public_tenants(
     db: AsyncSession = Depends(get_internal_db)
 ):
-    """
-    Get public organizations available for registration.
-    Returns basic info only (id, name) for privacy.
-    """
+    """Get public organizations available for registration."""
     try:
         tenant_repo = TenantRepository(db)
         tenants = await tenant_repo.get_active_tenants()
@@ -334,7 +306,7 @@ async def get_public_tenants(
                 "name": tenant.name,
                 "description": tenant.description if len(tenant.description or "") < 100 else None
             }
-            for tenant in tenants[:50]  # Limit to 50 for performance
+            for tenant in tenants[:50]
         ]
         
     except Exception as e:

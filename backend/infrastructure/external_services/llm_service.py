@@ -21,15 +21,14 @@ class LLMService:
                     openai_key_preview=settings.openai_api_key[:20] if settings.openai_api_key else None,
                     anthropic_key_exists=bool(settings.anthropic_api_key))
         
-        # Initialize OpenAI client with error handling
         self.openai_client = None
         if settings.openai_api_key:
             try:
                 logger.debug(" Creating OpenAI client")
                 self.openai_client = AsyncOpenAI(
                     api_key=settings.openai_api_key,
-                    timeout=60.0,  # 60 second timeout for complex queries
-                    max_retries=3   # Retry up to 3 times for better reliability
+                    timeout=60.0,
+                    max_retries=3
                 )
                 logger.debug(" OpenAI client created successfully", 
                            client_type=type(self.openai_client).__name__)
@@ -40,7 +39,6 @@ class LLMService:
         else:
             logger.debug(" No OpenAI API key found in settings")
         
-        # Initialize Anthropic client with error handling  
         self.anthropic_client = None
         if settings.anthropic_api_key:
             try:
@@ -59,9 +57,9 @@ class LLMService:
     async def generate_sql(
         self, 
         question: str, 
-        schema_context: Any,  # Can be List or Dict with full schema
+        schema_context: Any,
         connection_id: UUID,
-        cached_schema: Any = None  # Optional cached schema object
+        cached_schema: Any = None
     ) -> Dict[str, Any]:
         """Generate SQL from natural language question."""
         
@@ -74,22 +72,17 @@ class LLMService:
                    tables_count=len(schema_context.get('tables', [])) if isinstance(schema_context, dict) else 0,
                    sample_table=schema_context.get('tables', [{}])[0].get('full_name', 'N/A') if isinstance(schema_context, dict) and schema_context.get('tables') else 'N/A')
         
-        # Check for multi-database context
         multi_db_context = schema_context.get('multi_database_context') if isinstance(schema_context, dict) else None
         
-        # Build schema context for prompt
         if cached_schema:
             logger.info("→ LLM: Using enhanced schema prompt from cached_schema")
-            # Use enhanced schema context from cache
             schema_prompt = self._build_enhanced_schema_prompt(cached_schema, question)
         else:
             logger.info("→ LLM: Using basic schema prompt from schema_context")
-            # Fallback to basic schema context
             schema_prompt = self._build_schema_prompt(
                 schema_context.get('tables', schema_context) if isinstance(schema_context, dict) else schema_context
             )
         
-        # Add multi-database context if available
         if multi_db_context:
             logger.info("🔗 Adding multi-database context",
                        total_dbs=multi_db_context.get('total_databases'),
@@ -117,7 +110,6 @@ class LLMService:
             multi_db_info.append("\nNOTE: The current query is for the primary database shown in the schema above.")
             multi_db_info.append("If the user asks about data from other databases, explain what's available.")
             
-            # Append to schema prompt
             schema_prompt = schema_prompt + "\n" + "\n".join(multi_db_info)
         
         logger.info("→ LLM: Schema prompt built",
@@ -174,17 +166,14 @@ Respond with valid JSON containing:
                    system_prompt_length=len(system_prompt),
                    user_prompt_length=len(user_prompt))
         
-        # Check if prompt is complete
         if "Respond with valid JSON containing:" in system_prompt:
             logger.debug("System prompt appears complete")
         else:
             logger.warning("System prompt may be truncated!")
             
         try:
-            # Try OpenAI first (GPT-4o-mini is cost-effective and fast)
             if self.openai_client:
-                # Use gpt-4o-mini for cost-effective SQL generation
-                model = "gpt-4o-mini"  # Using cost-effective model
+                model = "gpt-4o-mini"
                 logger.info(f"→ LLM: Calling OpenAI API ({model})")
                 result = await self._generate_with_openai(system_prompt, user_prompt, model)
                 logger.info("✓ LLM: OpenAI response received",
@@ -200,7 +189,6 @@ Respond with valid JSON containing:
                 logger.error("❌ LLM: No LLM service configured!",
                             has_openai=bool(self.openai_client),
                             has_anthropic=bool(self.anthropic_client))
-                # Return a debug response to see what's happening
                 return {
                     "sql": "SELECT 'No LLM configured - this is a debug message' as debug FROM database_type",
                     "explanation": "No LLM service is configured",
@@ -220,7 +208,6 @@ Respond with valid JSON containing:
     async def _generate_with_claude(self, system_prompt: str, user_prompt: str) -> Dict[str, Any]:
         """Generate SQL using Claude."""
         
-        # Combine system and user prompts for older anthropic version
         combined_prompt = f"{system_prompt}\n\nUser: {user_prompt}\n\nAssistant:"
         
         response = await self.anthropic_client.completions.create(
@@ -233,31 +220,27 @@ Respond with valid JSON containing:
         content = response.completion
         
         try:
-            # Clean up content to extract JSON
             cleaned_content = self._extract_json_from_text(content)
             result = json.loads(cleaned_content)
-            # For older anthropic API, we don't have detailed token usage
-            result["tokens_used"] = len(content.split()) * 1.3  # Rough estimate
-            result["cost"] = self._calculate_claude_cost(100, len(content.split()))  # Rough estimate
+            result["tokens_used"] = len(content.split()) * 1.3
+            result["cost"] = self._calculate_claude_cost(100, len(content.split()))
             return result
         except json.JSONDecodeError as e:
             logger.warning("JSON parsing failed, trying SQL extraction", 
                          content_preview=content[:200], error=str(e))
-            # Fallback: extract SQL from text response
             sql = self._extract_sql_from_text(content)
             return {
                 "sql": sql,
                 "explanation": "Generated by Claude",
                 "confidence": 0.8,
-                "tokens_used": len(content.split()) * 1.3,  # Rough estimate
-                "cost": self._calculate_claude_cost(100, len(content.split()))  # Rough estimate
+                "tokens_used": len(content.split()) * 1.3,
+                "cost": self._calculate_claude_cost(100, len(content.split()))
             }
     
     async def _generate_with_openai(self, system_prompt: str, user_prompt: str, model: str = "gpt-4o") -> Dict[str, Any]:
         """Generate SQL using OpenAI with timeout and retry."""
         
         try:
-            # Create request WITHOUT asyncio.wait_for - rely on client timeout
             response = await self.openai_client.chat.completions.create(
                 model=model,
                 messages=[
@@ -269,7 +252,6 @@ Respond with valid JSON containing:
             )
         except asyncio.TimeoutError:
             logger.error("OpenAI API timeout after 30 seconds")
-            # Return a fallback that indicates timeout
             return {
                 "sql": None,
                 "explanation": "OpenAI API timeout - please try again",
@@ -289,7 +271,6 @@ Respond with valid JSON containing:
                 "error": str(e)
             }
         
-        # Check if response has content
         if not response.choices or not response.choices[0].message:
             logger.error("OpenAI returned empty response")
             return {
@@ -301,7 +282,6 @@ Respond with valid JSON containing:
                 "error": "empty_response"
             }
         
-        # Debug logging to see what we got
         logger.debug(f"OpenAI response type: {type(response)}")
         logger.debug(f"Response choices: {response.choices}")
         if response.choices:
@@ -310,7 +290,6 @@ Respond with valid JSON containing:
             
         content = response.choices[0].message.content
         
-        # Check if content is None or empty
         if not content:
             logger.error(f"OpenAI returned None content. Full response: {response}")
             return {
@@ -323,7 +302,6 @@ Respond with valid JSON containing:
             }
         
         try:
-            # Clean up content to extract JSON
             cleaned_content = self._extract_json_from_text(content)
             result = json.loads(cleaned_content)
             result["tokens_used"] = response.usage.total_tokens
@@ -380,50 +358,40 @@ Respond with valid JSON containing:
             logger.warning("❌ No cached schema provided!")
             return "No schema information available."
         
-        # Handle both DatabaseSchema objects and serialized dicts
         if hasattr(cached_schema, 'database_name'):
             logger.info("→ Schema is a DatabaseSchema object")
-            # It's a DatabaseSchema object
             pass
         elif isinstance(cached_schema, dict):
             logger.info("→ Schema is a dict (serialized)")
-            # It's already serialized, use it as-is
             pass
         else:
             logger.warning("❌ Unknown schema type!", type=type(cached_schema).__name__)
             return "No schema information available."
         
-        # DYNAMIC APPROACH: Extract meaningful terms from question without hardcoding
         question_lower = question.lower()
         
-        # Extract question terms by removing common SQL/query words
         stop_words = {'show', 'me', 'the', 'all', 'get', 'find', 'list', 'what', 'which',
                      'how', 'many', 'count', 'sum', 'average', 'by', 'per', 'in', 'from',
                      'where', 'group', 'order', 'with', 'total', 'number', 'of', 'for',
                      'distribution', 'top', 'bottom', 'best', 'worst', 'highest', 'lowest', 'is', 'are'}
         
-        # Get meaningful words from question
         words = [w.strip() for w in question_lower.replace(',', ' ').replace('.', ' ').split()]
         question_terms = []
         for word in words:
             if word not in stop_words and len(word) > 2:
                 question_terms.append(word)
-                # Add variations for better matching
                 if word.endswith('s') and len(word) > 3:
-                    question_terms.append(word[:-1])  # Remove 's' for singular
+                    question_terms.append(word[:-1])
                 elif word.endswith('ies'):
-                    question_terms.append(word[:-3] + 'y')  # cities -> city
+                    question_terms.append(word[:-3] + 'y')
                 elif not word.endswith('s'):
-                    question_terms.append(word + 's')  # Add 's' for plural
+                    question_terms.append(word + 's')
         
-        # Remove duplicates
         question_terms = list(set(question_terms))
         logger.info(f"Dynamically extracted terms: {question_terms}")
         
-        # Build comprehensive schema description
         schema_text = []
         
-        # Handle both object and dict forms
         if isinstance(cached_schema, dict):
             db_name = cached_schema.get('database_name', 'Unknown')
             db_type = cached_schema.get('database_type', 'Unknown')
@@ -446,13 +414,11 @@ Respond with valid JSON containing:
         schema_text.append(f"Total Relationships: {statistics.get('total_relationships', 0)}")
         schema_text.append("\n=== RELEVANT TABLES ===")
         
-        # First, add highly relevant tables
         relevant_tables_added = set()
         tables_checked = 0
         for schema_name, tables in schemas.items():
             logger.info(f"→ Checking schema '{schema_name}' with {len(tables)} tables")
             for table in tables:
-                # Handle both object and dict forms for tables
                 if isinstance(table, dict):
                     table_name = table.get('table_name', '')
                     full_name = table.get('full_name', '')
@@ -467,31 +433,26 @@ Respond with valid JSON containing:
                 table_lower = table_name.lower()
                 schema_lower = schema_name.lower()
                 
-                # DYNAMIC RELEVANCE SCORING instead of hardcoded keywords
                 relevance_score = 0.0
                 
-                # Check if question terms match table or schema name
                 for term in question_terms:
                     if term in table_lower:
-                        relevance_score += 2.0  # High weight for table name match
+                        relevance_score += 2.0
                     if term in schema_lower:
-                        relevance_score += 1.0  # Medium weight for schema match
+                        relevance_score += 1.0
                 
-                # Check column matches
                 for col in columns:
                     col_name = col.get('name', '') if isinstance(col, dict) else col.name
                     col_lower = col_name.lower()
                     for term in question_terms:
                         if term in col_lower:
-                            relevance_score += 0.5  # Column match
+                            relevance_score += 0.5
                 
-                # Auto-detect bridge tables (multiple foreign keys)
                 fk_count = sum(1 for col in columns 
                               if (col.get('is_foreign_key', False) if isinstance(col, dict) 
                                  else getattr(col, 'is_foreign_key', False)))
                 if fk_count >= 2:
-                    relevance_score += 1.5  # Bridge tables important for joins
-                    # Extra bonus if any question term appears in a bridge table
+                    relevance_score += 1.5
                     for term in question_terms:
                         if term in table_lower:
                             relevance_score += 1.0
@@ -503,10 +464,8 @@ Respond with valid JSON containing:
                     if row_count:
                         schema_text.append(f"  Rows: {row_count:,}")
                     
-                    # Add all columns with detailed info
                     schema_text.append("  Columns:")
                     for col in columns:
-                        # Handle both object and dict forms for columns
                         if isinstance(col, dict):
                             col_name = col.get('name', '')
                             col_type = col.get('data_type', '') or col.get('type', '')
@@ -529,7 +488,6 @@ Respond with valid JSON containing:
                             col_desc += f" [FK -> {fk_table}.{fk_column}]"
                         schema_text.append(col_desc)
                     
-                    # Add sample data if available
                     sample_data = table.get('sample_data', []) if isinstance(table, dict) else (table.sample_data if hasattr(table, 'sample_data') else [])
                     if sample_data and len(sample_data) > 0:
                         schema_text.append("  Sample Values:")
@@ -539,8 +497,6 @@ Respond with valid JSON containing:
                     
                     relevant_tables_added.add(full_name)
         
-        # SECOND PASS: Find and add bridge tables that connect relevant tables
-        # This is crucial for proper JOINs
         logger.info(f"Looking for bridge tables to connect {len(relevant_tables_added)} relevant tables")
         for schema_name, tables in schemas.items():
             for table in tables:
@@ -553,11 +509,9 @@ Respond with valid JSON containing:
                     full_name = table.full_name
                     columns = table.columns
                 
-                # Skip if already added
                 if full_name in relevant_tables_added:
                     continue
                 
-                # Count foreign keys
                 fk_tables = []
                 for col in columns:
                     if isinstance(col, dict):
@@ -571,19 +525,12 @@ Respond with valid JSON containing:
                             if fk_table:
                                 fk_tables.append(fk_table)
                 
-                # If this table has foreign keys to multiple relevant tables, it's a bridge table
                 relevant_fk_count = sum(1 for fk_table in fk_tables 
                                        if any(fk_table in added_table for added_table in relevant_tables_added))
                 
-                # Also check if table name contains multiple question terms (likely a bridge table)
                 terms_in_table_name = sum(1 for term in question_terms if term in table_name.lower())
                 is_likely_bridge = any(pattern in table_name.lower() for pattern in ['history', 'map', 'junction', 'relationship', 'detail'])
                 
-                # Include bridge table if:
-                # 1. It connects 2+ relevant tables, OR
-                # 2. It has 2+ foreign keys AND connects at least 1 relevant table, OR  
-                # 3. It has 2+ foreign keys AND its name suggests it's a bridge table, OR
-                # 4. It has 2+ foreign keys AND contains multiple question terms
                 if (relevant_fk_count >= 2 or 
                     (len(fk_tables) >= 2 and relevant_fk_count >= 1) or
                     (len(fk_tables) >= 2 and is_likely_bridge) or
@@ -615,26 +562,20 @@ Respond with valid JSON containing:
                         schema_text.append(col_desc)
                     relevant_tables_added.add(full_name)
         
-        # Add related tables through foreign keys
         schema_text.append("\n=== RELATED TABLES (via Foreign Keys) ===")
         relationships = cached_schema.get('relationships', []) if isinstance(cached_schema, dict) else (cached_schema.relationships if hasattr(cached_schema, 'relationships') else [])
         
-        # Use already identified bridge tables from our dynamic analysis
         bridge_tables_found = set()
         for table_full_name in relevant_tables_added:
-            # Check if this was marked as a bridge table
             if '[BRIDGE TABLE]' in ''.join(schema_text):
-                # Extract bridge tables from our schema text
                 for line in schema_text:
                     if '[BRIDGE TABLE]' in line and 'Table:' in line:
-                        # Extract the table name
                         table_part = line.split('Table:')[1].split('[BRIDGE TABLE]')[0].strip()
                         bridge_tables_found.add(table_part)
         
-        # Add relationships with special notation for bridge tables
         relationships_shown = 0
         for rel in relationships:
-            if relationships_shown >= 15:  # Limit total relationships shown
+            if relationships_shown >= 15:
                 break
             from_table = rel.get('from_table', '')
             to_table = rel.get('to_table', '')
@@ -646,11 +587,9 @@ Respond with valid JSON containing:
                     schema_text.append(f"  {from_table}.{rel['from_column']} -> {to_table}.{rel['to_column']}")
                 relationships_shown += 1
         
-        # Add explicit bridge table note if found
         if bridge_tables_found:
             schema_text.append("\n  NOTE: Tables marked [BRIDGE] are junction/bridge tables for many-to-many relationships")
         
-        # Add other important tables summary
         schema_text.append("\n=== OTHER AVAILABLE SCHEMAS ===")
         for schema_name in schemas.keys():
             table_count = len(schemas[schema_name])
@@ -662,7 +601,6 @@ Respond with valid JSON containing:
         """Extract JSON from text response that may contain markdown or other formatting."""
         text = text.strip()
         
-        # Remove common prefixes that LLM might add
         if text.startswith("json"):
             text = text[4:].strip()
         if text.startswith("```json"):
@@ -670,12 +608,10 @@ Respond with valid JSON containing:
         if text.startswith("```"):
             text = text[3:].strip()
         
-        # Find JSON object boundaries
         start = text.find('{')
         if start == -1:
             raise json.JSONDecodeError("No JSON object found", text, 0)
         
-        # Find matching closing brace
         brace_count = 0
         end = start
         for i, char in enumerate(text[start:], start):
@@ -691,7 +627,6 @@ Respond with valid JSON containing:
     
     def _extract_sql_from_text(self, text: str) -> str:
         """Extract SQL from text response."""
-        # Look for SQL code blocks
         if "```sql" in text:
             start = text.find("```sql") + 6
             end = text.find("```", start)
@@ -701,24 +636,19 @@ Respond with valid JSON containing:
             end = text.find("```", start)
             return text[start:end].strip()
         else:
-            # Return the whole text if no code blocks found
             return text.strip()
     
     def _calculate_claude_cost(self, input_tokens: int, output_tokens: int) -> float:
         """Calculate cost for Claude API usage."""
-        # Claude 3.5 Sonnet pricing (example rates)
-        input_cost = input_tokens * 0.003 / 1000  # $3 per 1M tokens
-        output_cost = output_tokens * 0.015 / 1000  # $15 per 1M tokens
+        input_cost = input_tokens * 0.003 / 1000
+        output_cost = output_tokens * 0.015 / 1000
         return input_cost + output_cost
     
     def _calculate_openai_cost(self, total_tokens: int, model: str = "gpt-4o-mini") -> float:
         """Calculate cost for OpenAI API usage."""
         if model == "gpt-4o-mini":
-            # GPT-4o-mini pricing: $0.15 per 1M input tokens, $0.60 per 1M output tokens
-            # Using average since we don't separate input/output tokens here
-            return total_tokens * 0.375 / 1000  # Average of $0.15 and $0.60
+            return total_tokens * 0.375 / 1000
         else:
-            # GPT-4 pricing (fallback)
             return total_tokens * 0.03 / 1000
     
     async def generate_multi_sql(
@@ -731,12 +661,10 @@ Respond with valid JSON containing:
         """Generate multiple SQL queries for comprehensive data analysis."""
         
         if not cached_schema:
-            # Fallback to single query if no schema available
             return await self.generate_sql(question, {}, connection_id)
         
         from services.schema_cache_service import DatabaseSchema
         
-        # Build enhanced schema context
         schema_summary = self._build_enhanced_schema_prompt(cached_schema, question)
         
         system_prompt = f"""
@@ -776,7 +704,6 @@ Focus on different aspects like:
             elif self.anthropic_client:
                 result = await self._generate_multi_with_claude(system_prompt, user_prompt)
             else:
-                # Fallback to single query
                 single_result = await self.generate_sql(question, {}, connection_id, cached_schema)
                 result = {
                     "queries": [{
@@ -794,7 +721,6 @@ Focus on different aspects like:
             
         except Exception as e:
             logger.error("Multi-SQL generation failed", error=str(e), question=question)
-            # Fallback to single query
             return await self.generate_sql(question, {}, connection_id, cached_schema)
     
     async def _generate_multi_with_openai(self, system_prompt: str, user_prompt: str) -> Dict[str, Any]:
@@ -820,7 +746,6 @@ Focus on different aspects like:
             return result
         except json.JSONDecodeError as e:
             logger.warning("JSON parsing failed for multi-query", error=str(e))
-            # Return single query as fallback
             return {
                 "queries": [{
                     "sql": self._extract_sql_from_text(content),
@@ -854,7 +779,6 @@ Focus on different aspects like:
             result["cost"] = self._calculate_claude_cost(100, len(content.split()))
             return result
         except json.JSONDecodeError:
-            # Return single query as fallback
             return {
                 "queries": [{
                     "sql": self._extract_sql_from_text(content),
@@ -899,7 +823,6 @@ Focus on different aspects like:
     ) -> Dict[str, Any]:
         """Generate SQL and visualization specification from natural language question."""
         
-        # Build schema context for prompt
         schema_prompt = self._build_schema_prompt(schema_context)
         
         system_prompt = f"""
@@ -953,7 +876,6 @@ Choose visualization types based on data:
         user_prompt = f"Generate SQL and visualization for: {question}"
         
         try:
-            # Try OpenAI first
             if self.openai_client:
                 result = await self._generate_with_openai_viz(system_prompt, user_prompt, "gpt-4o-mini")
             elif self.anthropic_client:
@@ -988,7 +910,6 @@ Choose visualization types based on data:
             result["cost"] = self._calculate_openai_cost(response.usage.total_tokens, model)
             return result
         except json.JSONDecodeError:
-            # Fallback: create basic result
             sql = self._extract_sql_from_text(content)
             return {
                 "sql": sql,
@@ -1011,7 +932,6 @@ Choose visualization types based on data:
     async def _generate_with_claude_viz(self, system_prompt: str, user_prompt: str) -> Dict[str, Any]:
         """Generate SQL and viz spec using Claude."""
         
-        # Combine system and user prompts
         combined_prompt = f"{system_prompt}\n\nUser: {user_prompt}\n\nAssistant:"
         
         response = await self.anthropic_client.completions.create(
@@ -1025,11 +945,10 @@ Choose visualization types based on data:
         
         try:
             result = json.loads(content)
-            result["tokens_used"] = len(content.split()) * 1.3  # Rough estimate
+            result["tokens_used"] = len(content.split()) * 1.3
             result["cost"] = self._calculate_claude_cost(100, len(content.split()))
             return result
         except json.JSONDecodeError:
-            # Fallback
             sql = self._extract_sql_from_text(content)
             return {
                 "sql": sql,

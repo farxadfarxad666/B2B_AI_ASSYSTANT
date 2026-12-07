@@ -1,7 +1,4 @@
-"""
-Natural Language Enhancer Service - Safe version with optional dependencies
-This version works even if some packages are missing
-"""
+"""Natural Language Enhancer Service - Safe version with optional dependencies"""
 
 import asyncio
 import json
@@ -17,7 +14,6 @@ import numpy as np
 
 logger = structlog.get_logger()
 
-# Check for optional dependencies
 FEATURES_AVAILABLE = {
     'translation': False,
     'language_detection': False,
@@ -27,7 +23,6 @@ FEATURES_AVAILABLE = {
     'transformers': False
 }
 
-# Try importing optional packages
 try:
     import openai
     OPENAI_AVAILABLE = True
@@ -136,21 +131,16 @@ class TranslationResult:
 
 
 class NaturalLanguageEnhancer:
-    """
-    Natural Language Processing service with graceful degradation.
-    Works even if optional dependencies are missing.
-    """
+    """Natural Language Processing service with graceful degradation."""
     
     def __init__(self, redis_client=None):
         self.redis_client = redis_client
         
-        # Initialize only available components
         self.translator = None
         if FEATURES_AVAILABLE['translation']:
             from googletrans import Translator
             self.translator = Translator()
         
-        # NLP models
         self.nlp_models = {}
         if FEATURES_AVAILABLE['spacy_nlp']:
             try:
@@ -159,7 +149,6 @@ class NaturalLanguageEnhancer:
             except:
                 logger.warning("spaCy English model not available")
         
-        # Query templates (always available)
         self.query_templates = {
             "sales": [
                 "Show me sales for {period}",
@@ -182,10 +171,8 @@ class NaturalLanguageEnhancer:
             ]
         }
         
-        # Context storage
         self.contexts: Dict[str, QueryContext] = {}
         
-        # Configuration
         self.language_confidence_threshold = 0.7
         self.suggestion_cache = {}
         self.cache_ttl = 3600
@@ -195,7 +182,6 @@ class NaturalLanguageEnhancer:
     async def detect_language(self, text: str) -> Tuple[Language, float]:
         """Detect the language of input text with confidence score."""
         if not FEATURES_AVAILABLE['language_detection']:
-            # Fallback: assume English
             return Language.ENGLISH, 1.0
         
         try:
@@ -237,7 +223,6 @@ class NaturalLanguageEnhancer:
         source_language: Optional[Language] = None
     ) -> TranslationResult:
         """Translate query to target language."""
-        # If translation not available, return original
         if not FEATURES_AVAILABLE['translation'] or not self.translator:
             return TranslationResult(
                 original_text=text,
@@ -294,13 +279,12 @@ class NaturalLanguageEnhancer:
         """Generate query suggestions based on partial input."""
         suggestions = []
         
-        # Use templates (always available)
         for category, templates in self.query_templates.items():
             for template in templates:
                 if partial_query.lower() in template.lower():
                     suggestion = QuerySuggestion(
                         query=template,
-                        score=0.5,  # Base score
+                        score=0.5,
                         category=category,
                         usage_count=0,
                         last_used=None,
@@ -308,14 +292,13 @@ class NaturalLanguageEnhancer:
                     )
                     suggestions.append(suggestion)
         
-        # Use fuzzy matching if available
         if FEATURES_AVAILABLE['fuzzy_matching']:
             from fuzzywuzzy import process
             all_templates = [t for templates in self.query_templates.values() for t in templates]
             matches = process.extract(partial_query, all_templates, limit=limit)
             
             for match, score in matches:
-                if score > 50:  # Threshold
+                if score > 50:
                     category = self._categorize_query(match)
                     suggestion = QuerySuggestion(
                         query=match,
@@ -328,7 +311,6 @@ class NaturalLanguageEnhancer:
                     if suggestion not in suggestions:
                         suggestions.append(suggestion)
         
-        # Sort and limit
         suggestions.sort(key=lambda x: x.score, reverse=True)
         return suggestions[:limit]
     
@@ -358,7 +340,6 @@ class NaturalLanguageEnhancer:
             'language': context.language.value
         })
         
-        # Extract entities if spaCy available
         if FEATURES_AVAILABLE['spacy_nlp'] and Language.ENGLISH in self.nlp_models:
             try:
                 doc = self.nlp_models[Language.ENGLISH](query)
@@ -369,7 +350,6 @@ class NaturalLanguageEnhancer:
             except:
                 pass
         
-        # Clean old contexts
         current_time = datetime.now()
         expired = [sid for sid, ctx in self.contexts.items() 
                   if (current_time - ctx.last_activity).seconds > 3600]
@@ -386,17 +366,14 @@ class NaturalLanguageEnhancer:
         """Resolve follow-up questions with context."""
         resolved_query = query
         
-        # Simple pronoun resolution
         if context.previous_queries:
             last_query = context.previous_queries[-1]['query']
             
-            # Check for follow-up indicators
             follow_up_words = ['it', 'they', 'this', 'that', 'those', 'these']
             query_lower = query.lower()
             
             for word in follow_up_words:
                 if word in query_lower:
-                    # Add context from previous query
                     if 'what about' in query_lower or 'how about' in query_lower:
                         resolved_query = f"{query} (context: {last_query})"
                         break
@@ -434,7 +411,6 @@ class NaturalLanguageEnhancer:
         
         query_lower = query.lower()
         
-        # Detect action
         action_keywords = {
             "show": ["show", "display", "get", "list"],
             "compare": ["compare", "versus", "vs"],
@@ -448,10 +424,8 @@ class NaturalLanguageEnhancer:
                 intent["action"] = action
                 break
         
-        # Detect subject
         intent["subject"] = self._categorize_query(query)
         
-        # Detect timeframe using regex
         timeframe_patterns = [
             r'(last|this|next)\s+(day|week|month|quarter|year)',
             r'\d{4}-\d{2}-\d{2}',
@@ -467,5 +441,4 @@ class NaturalLanguageEnhancer:
         return intent
 
 
-# Create a safe global instance
 natural_language_enhancer = NaturalLanguageEnhancer()

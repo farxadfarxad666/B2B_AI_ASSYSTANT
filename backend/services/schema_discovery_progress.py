@@ -1,6 +1,4 @@
-"""
-Schema Discovery Progress Tracker - Provides real-time updates during schema discovery
-"""
+"""Schema Discovery Progress Tracker - Provides real-time updates during schema discovery"""
 from typing import Dict, Any, Optional
 from datetime import datetime
 import asyncio
@@ -13,7 +11,6 @@ logger = structlog.get_logger()
 class SchemaDiscoveryProgress:
     """Tracks and reports schema discovery progress"""
     
-    # Singleton instance for progress tracking
     _instance = None
     _progress_data: Dict[str, Dict[str, Any]] = {}
     
@@ -74,13 +71,11 @@ class SchemaDiscoveryProgress:
         if progress_percentage is not None:
             progress["progress_percentage"] = progress_percentage
         else:
-            # Auto-calculate based on steps
             progress["current_step"] += 1
             progress["progress_percentage"] = int(
                 (progress["current_step"] / progress["total_steps"]) * 100
             )
         
-        # Update metadata if provided
         if metadata:
             if "tables_discovered" in metadata:
                 progress["tables_discovered"] = metadata["tables_discovered"]
@@ -127,7 +122,6 @@ class SchemaDiscoveryProgress:
                    success=success,
                    duration=self._calculate_duration(progress))
         
-        # Clean up after 5 minutes
         asyncio.create_task(self._cleanup_progress(discovery_id, delay=300))
     
     def _calculate_duration(self, progress: Dict[str, Any]) -> float:
@@ -146,5 +140,4 @@ class SchemaDiscoveryProgress:
             logger.debug("Cleaned up discovery progress", discovery_id=discovery_id)
 
 
-# Global instance
 discovery_progress = SchemaDiscoveryProgress()

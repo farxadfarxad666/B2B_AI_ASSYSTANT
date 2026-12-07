@@ -84,7 +84,6 @@ const MainLayout: React.FC = () => {
     },
   ];
 
-  // Add admin navigation item if user is admin or super_admin
   const adminItems = (user?.role === 'admin' || user?.role === 'super_admin') ? [
     { 
       id: 'admin', 
@@ -139,7 +138,6 @@ const MainLayout: React.FC = () => {
           ? 'bg-background'
           : 'bg-background'
       }`}>
-        {/* Sidebar */}
         <div className={`w-72 backdrop-blur-xl border-r shadow-xl ${
           resolvedTheme === 'cosmic'
             ? 'bg-black/30 border-cyan-500/30 cosmic-glow'
@@ -148,7 +146,6 @@ const MainLayout: React.FC = () => {
             : 'bg-background/80 border-border'
         }`}>
           <div className="flex flex-col h-full">
-            {/* Logo & Title */}
             <div className={`p-6 border-b ${
               resolvedTheme === 'cosmic'
                 ? 'border-cyan-500/30'
@@ -183,7 +180,6 @@ const MainLayout: React.FC = () => {
               </div>
             </div>
             
-            {/* Navigation */}
             <div className="flex-1 p-6">
               <nav className="space-y-2">
                 {allNavigationItems.map((item) => {
@@ -218,14 +214,12 @@ const MainLayout: React.FC = () => {
               </nav>
             </div>
 
-            {/* User Profile & Logout */}
             <div className={`p-6 border-t ${
               resolvedTheme === 'cosmic'
                 ? 'border-cyan-500/30 bg-black/20'
                 : 'border-border bg-muted/50'
             }`}>
               <div className="flex items-center space-x-3 mb-4">
-                {/* Clickable Avatar */}
                 <button
                   onClick={() => setIsProfileModalOpen(true)}
                   className="w-10 h-10 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-full flex items-center justify-center hover:scale-105 transition-transform cursor-pointer"
@@ -234,7 +228,6 @@ const MainLayout: React.FC = () => {
                   <UserCircleIcon className="w-6 h-6 text-white" />
                 </button>
                 
-                {/* User Info */}
                 <div className="min-w-0 flex-1">
                   <p className={`text-sm font-medium truncate ${
                     resolvedTheme === 'cosmic'
@@ -252,7 +245,6 @@ const MainLayout: React.FC = () => {
                       ? 'text-gray-300'
                       : 'text-gray-500'
                   }`}>{user?.email}</p>
-                  {/* Role Badge - Better aligned under username */}
                   <div className="mt-1">
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
                       user?.role === 'admin' || user?.role === 'super_admin'
@@ -279,7 +271,6 @@ const MainLayout: React.FC = () => {
                 </div>
               </div>
               
-              {/* Theme Toggle Button */}
               <div className="mb-4">
                 <button
                   onClick={() => {
@@ -306,7 +297,6 @@ const MainLayout: React.FC = () => {
                 </button>
               </div>
               
-              {/* Logout Button */}
               <button
                 onClick={handleLogout}
                 disabled={isLoggingOut}
@@ -331,12 +321,10 @@ const MainLayout: React.FC = () => {
           </div>
         </div>
 
-        {/* Main Content */}
         <div className="flex-1 flex flex-col min-w-0">
           {renderContent()}
         </div>
 
-        {/* User Profile Modal */}
         <UserProfileModal
           isOpen={isProfileModalOpen}
           onClose={() => setIsProfileModalOpen(false)}
@@ -344,7 +332,6 @@ const MainLayout: React.FC = () => {
         />
       </div>
       
-      {/* Toast Notifications */}
       <Toaster 
         position="top-right"
         richColors

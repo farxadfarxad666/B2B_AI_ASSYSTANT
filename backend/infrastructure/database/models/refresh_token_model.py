@@ -21,10 +21,8 @@ class RefreshTokenModel(Base):
     created_at = Column(DateTime, default=datetime.now, nullable=False)
     updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now, nullable=False)
     
-    # Relationship
     user = relationship("UserModel", back_populates="refresh_tokens")
     
-    # Indexes for performance
     __table_args__ = (
         Index('ix_refresh_tokens_user_active', 'user_id', 'is_revoked', 'expires_at'),
         Index('ix_refresh_tokens_cleanup', 'expires_at', 'is_revoked'),

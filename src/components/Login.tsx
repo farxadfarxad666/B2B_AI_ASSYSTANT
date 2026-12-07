@@ -32,7 +32,6 @@ const Login: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-indigo-900 via-purple-900 to-pink-800 flex items-center justify-center p-4">
-      {/* Background Effects */}
       <div className="absolute inset-0 overflow-hidden">
         <div className="absolute -top-40 -right-32 w-80 h-80 bg-purple-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse"></div>
         <div className="absolute -bottom-40 -left-32 w-80 h-80 bg-pink-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse"></div>
@@ -40,9 +39,7 @@ const Login: React.FC = () => {
       </div>
 
       <div className="relative max-w-md w-full">
-        {/* Main Login Card */}
         <div className="bg-white/10 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/20 p-8">
-          {/* Logo & Title */}
           <div className="text-center mb-8">
             <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-2xl mb-4 shadow-lg">
               <ChartBarIcon className="w-8 h-8 text-white" />
@@ -51,16 +48,13 @@ const Login: React.FC = () => {
             <p className="text-gray-300">{t('login.subtitle')}</p>
           </div>
 
-          {/* Error Message */}
           {error && (
             <div className="bg-red-500/20 border border-red-500/30 rounded-xl p-4 mb-6">
               <p className="text-red-200 text-sm">{error}</p>
             </div>
           )}
 
-          {/* Login Form */}
           <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Email Input */}
             <div>
               <label className="block text-sm font-medium text-gray-200 mb-2">{t('login.emailLabel')}</label>
               <div className="relative">
@@ -78,7 +72,6 @@ const Login: React.FC = () => {
               </div>
             </div>
 
-            {/* Password Input */}
             <div>
               <label className="block text-sm font-medium text-gray-200 mb-2">{t('login.passwordLabel')}</label>
               <div className="relative">
@@ -107,7 +100,6 @@ const Login: React.FC = () => {
               </div>
             </div>
 
-            {/* Login Button */}
             <button
               type="submit"
               disabled={loading}
@@ -124,7 +116,6 @@ const Login: React.FC = () => {
             </button>
           </form>
 
-          {/* Register Link */}
           <div className="mt-6 text-center">
             <p className="text-gray-300">
               {t('login.noAccount')}{' '}
@@ -138,7 +129,6 @@ const Login: React.FC = () => {
           </div>
         </div>
 
-        {/* Features Preview */}
         <div className="mt-8 grid grid-cols-1 gap-4 text-center">
           <div className="flex items-center justify-center space-x-2 text-gray-300">
             <SparklesIcon className="w-5 h-5 text-indigo-400" />

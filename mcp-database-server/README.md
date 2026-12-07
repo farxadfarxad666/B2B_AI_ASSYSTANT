@@ -4,25 +4,25 @@ A Model Context Protocol (MCP) server that gives LLM clients direct database acc
 
 ## Features
 
-🔍 **Schema Inspection**
+**Schema Inspection**
 - Complete database structure analysis
 - Table relationships mapping  
 - Column metadata and constraints
 - Data type analysis and validation
 
-🧠 **Intelligent Query Generation**
+**Intelligent Query Generation**
 - Natural language to SQL conversion
 - Context-aware query suggestions
 - Business domain understanding
 - Multiple complexity levels
 
-📊 **Data Analysis**
+**Data Analysis**
 - Sample data analysis and insights
 - Column statistics and patterns
 - Missing data detection
 - Value distribution analysis
 
-🚀 **Multi-Database Support**
+**Multi-Database Support**
 - PostgreSQL
 - MySQL  
 - SQLite

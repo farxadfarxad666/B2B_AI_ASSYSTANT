@@ -1,6 +1,5 @@
 export const translations = {
   en: {
-    // Common
     'common.loading': 'Loading...',
     'common.error': 'Error',
     'common.success': 'Success',
@@ -126,7 +125,6 @@ export const translations = {
     'common.modified': 'Modified',
     'common.unchanged': 'Unchanged',
 
-    // Navigation
     'nav.dashboard': 'Dashboard',
     'nav.aiAssistant': 'AI Assistant',
     'nav.queryHistory': 'Query History',
@@ -144,7 +142,6 @@ export const translations = {
     'settings.title': 'Settings',
     'admin.panel': 'Admin Panel',
 
-    // Login Page
     'login.title': 'Welcome Back',
     'login.subtitle': 'Welcome back to your intelligent data companion',
     'login.emailLabel': 'Email Address',
@@ -163,7 +160,6 @@ export const translations = {
     'login.errorServerError': 'Server error. Please try again later.',
     'login.successMessage': 'Successfully logged in!',
 
-    // Register Page
     'register.title': 'Create Account',
     'register.subtitle': 'Join the intelligent analytics platform',
     'register.nameLabel': 'Full Name',
@@ -188,7 +184,6 @@ export const translations = {
     'register.errorWeakPassword': 'Password is too weak',
     'register.successMessage': 'Account created successfully!',
 
-    // Dashboard
     'dashboard.welcome': 'Welcome back',
     'dashboard.overview': 'Overview',
     'dashboard.recentActivity': 'Recent Activity',
@@ -220,7 +215,6 @@ export const translations = {
     'dashboard.createFirstMessage': 'Create your first dashboard to start organizing your AI-generated charts and insights.',
     'dashboard.namePlaceholder': 'Dashboard name',
     
-    // Business Dashboard
     'dashboard.biDashboardTitle': 'Business Intelligence Dashboard',
     'dashboard.biDashboardSubtitle': 'AI-powered insights and analytics',
     'dashboard.aiPoweredInsights': 'AI-Powered Business Insights',
@@ -295,7 +289,6 @@ export const translations = {
     'months.nov': 'Nov',
     'months.dec': 'Dec',
 
-    // AI Assistant
     'ai.title': 'AI Assistant',
     'ai.subtitle': 'Your intelligent data companion',
     'ai.inputPlaceholder': 'Ask me anything about your data...',
@@ -337,22 +330,22 @@ export const translations = {
     'ai.continuePreviousQuery': 'I see you want to continue working with your previous query. Let me help you with that.',
     'ai.previousAttemptFailed': 'The previous attempt failed with error: "{{error}}"\n\nLet me try a different approach. You can also provide more context or modify your question to help me better understand your needs.',
     'ai.queryCompletedSuccessfully': 'Your previous query was completed successfully. Would you like to:\n• Modify the query\n• Add filters or conditions\n• Create visualizations\n• Export the results\n\nJust let me know how you\'d like to proceed!',
-    'ai.analyzingSales': "Great question about sales! 📊 I'm diving into your sales data right now to uncover some valuable insights about revenue trends, top-performing products, and customer behavior. This will help you make better business decisions!",
-    'ai.analyzingCustomers': "Excellent! Let me analyze your customer data 👥 I'm looking at customer patterns, satisfaction levels, and engagement metrics to give you a comprehensive view of your customer base and opportunities for growth.",
-    'ai.analyzingProducts': "Perfect! I'm analyzing your product performance 📦 Looking at sales trends, inventory levels, and which products are driving the most value for your business. This will help optimize your product strategy.",
-    'ai.analyzingTeam': "Great question about your team! 👨‍💼 I'm analyzing department performance, employee metrics, and operational efficiency to give you insights that can help improve productivity and team management.",
-    'ai.analyzingPerformance': "Fantastic! I'm conducting a comprehensive performance analysis 📈 Looking at trends, growth patterns, and key performance indicators to provide you with actionable business insights.",
-    'ai.analyzingGeneral': "Interesting question! 🤔 I'm analyzing your data from multiple angles to provide you with comprehensive business insights and actionable recommendations. Let me crunch the numbers for you!",
-    'ai.analysisComplete': "✅ Analysis complete! Here's what I found in your data:",
+    'ai.analyzingSales': "Great question about sales! I'm diving into your sales data right now to uncover some valuable insights about revenue trends, top-performing products, and customer behavior. This will help you make better business decisions!",
+    'ai.analyzingCustomers': "Excellent! Let me analyze your customer data I'm looking at customer patterns, satisfaction levels, and engagement metrics to give you a comprehensive view of your customer base and opportunities for growth.",
+    'ai.analyzingProducts': "Perfect! I'm analyzing your product performance Looking at sales trends, inventory levels, and which products are driving the most value for your business. This will help optimize your product strategy.",
+    'ai.analyzingTeam': "Great question about your team! I'm analyzing department performance, employee metrics, and operational efficiency to give you insights that can help improve productivity and team management.",
+    'ai.analyzingPerformance': "Fantastic! I'm conducting a comprehensive performance analysis Looking at trends, growth patterns, and key performance indicators to provide you with actionable business insights.",
+    'ai.analyzingGeneral': "Interesting question! I'm analyzing your data from multiple angles to provide you with comprehensive business insights and actionable recommendations. Let me crunch the numbers for you!",
+    'ai.analysisComplete': "Analysis complete! Here's what I found in your data:",
     'ai.assistantLabel': 'AI Assistant',
-    'ai.suggestionsLabel': '💡 You might also want to know:',
+    'ai.suggestionsLabel': 'You might also want to know:',
     'ai.systemIntelligenceEnhancement': 'System Intelligence Enhancement',
     'ai.optimizingQuery': 'Optimizing query with AI learning... (15-30 seconds)',
     'ai.analyzingYourData': 'Analyzing your data...',
-    'ai.analysisCompleteStatus': '✅ Analysis Complete!',
+    'ai.analysisCompleteStatus': 'Analysis Complete!',
     'ai.dashboardTitle': 'Business Intelligence Dashboard',
     'ai.dashboardDescription': 'Interactive charts, metrics, and AI-powered insights',
-    'ai.viewInsights': 'View Insights 🚀',
+    'ai.viewInsights': 'View Insights ',
     'ai.analysisFailed': 'Analysis failed - please try again',
     'ai.analyzingRequest': 'Analyzing your request...',
     'ai.tryAsking': 'Try asking:',
@@ -363,7 +356,6 @@ export const translations = {
     'ai.voiceInput': 'Voice input',
     'ai.attachFile': 'Attach file',
 
-    // Data Connections
     'connections.subtitle': 'Manage your data sources',
     'connections.addNew': 'Add New Connection',
     'connections.testConnection': 'Test Connection',
@@ -501,7 +493,6 @@ export const translations = {
     'connections.allFieldsRequired': 'All database connection fields are required',
     'connections.failedToCreateConnection': 'Failed to create connection',
 
-    // Query History Component
     'queryHistory.title': 'Query Analytics',
     'queryHistory.subtitle': 'Monitor SQL queries executed across all organizations',
     'queryHistory.queryHistory': 'Query History',
@@ -542,7 +533,6 @@ export const translations = {
     'queryHistory.last': 'Last',
     'queryHistory.goToPage': 'Go to page',
 
-    // Query History
     'history.title': 'Query History',
     'history.subtitle': 'View your past queries and results',
     'history.searchPlaceholder': 'Search queries...',
@@ -572,7 +562,6 @@ export const translations = {
     'history.clearHistory': 'Clear History',
     'history.exportHistory': 'Export History',
 
-    // Settings - General
     'settings.general': 'General',
     'settings.generalTitle': 'General Settings',
     'settings.generalDescription': 'Configure basic application settings and preferences',
@@ -613,7 +602,6 @@ export const translations = {
     'settings.unsavedChanges': 'Unsaved Changes',
     'settings.confirmReset': 'Are you sure you want to reset to default settings?',
     
-    // Timezone options
     'settings.timezone.utc': 'UTC',
     'settings.timezone.eastern': 'Eastern Time (New York)',
     'settings.timezone.central': 'Central Time (Chicago)',
@@ -630,11 +618,9 @@ export const translations = {
     'settings.timezone.singapore': 'Singapore',
     'settings.timezone.sydney': 'Sydney',
     
-    // Time format options
     'settings.timeFormat.24h': '24-hour',
     'settings.timeFormat.12h': '12-hour (AM/PM)',
     
-    // Language options
     'settings.language.english': 'English',
     'settings.language.russian': 'Русский (Russian)',
     'settings.language.azerbaijani': 'Azərbaycan (Azerbaijan)',
@@ -644,11 +630,9 @@ export const translations = {
     'settings.errorSaving': 'Failed to save settings',
     'settings.errorLoading': 'Failed to load settings',
 
-    // Additional Settings Keys
     'settings.reset': 'Reset to Defaults',
     'settings.save': 'Save Changes',
 
-    // Settings - Security
     'settings.security': 'Security',
     'settings.securityTitle': 'Security Settings',
     'settings.securityDescription': 'Manage security policies and authentication requirements',
@@ -686,7 +670,6 @@ export const translations = {
     'settings.sessionInactivityTimeout': 'Session Inactivity Timeout',
     'settings.rememberMeDuration': 'Remember Me Duration (days)',
 
-    // Settings - Performance
     'settings.performance': 'Performance',
     'settings.performanceTitle': 'Performance Settings',
     'settings.performanceDescription': 'Optimize system performance and resource usage',
@@ -734,7 +717,6 @@ export const translations = {
     'settings.memoryLimit': 'Memory Limit (MB)',
     'settings.compressionEnabled': 'Enable Compression',
 
-    // Settings - AI Models
     'settings.ai_models': 'AI Models',
     'settings.aiModels': 'AI Models',
     'settings.aiModelsTitle': 'AI Models Configuration',
@@ -769,7 +751,6 @@ export const translations = {
     'settings.chunkSize': 'Chunk Size',
     'settings.overlapSize': 'Overlap Size',
 
-    // Settings - Appearance
     'settings.appearance': 'Appearance',
     'settings.appearanceTitle': 'Appearance Settings',
     'settings.appearanceDescription': 'Customize the look and feel of the application',
@@ -794,7 +775,6 @@ export const translations = {
     'settings.showFooter': 'Show Footer',
     'settings.stickyHeader': 'Sticky Header',
 
-    // Settings - Notifications
     'settings.notifications': 'Notifications',
     'settings.notificationsTitle': 'Notifications Settings',
     'settings.notificationsDescription': 'Configure how you receive alerts and updates',
@@ -835,7 +815,6 @@ export const translations = {
     'settings.categories': 'Categories',
     'settings.enterOrganizationName': 'Enter organization name',
 
-    // Settings - Data Governance
     'settings.dataGovernance': 'Data Governance',
     'settings.dataRetention': 'Data Retention',
     'settings.retentionPeriod': 'Retention Period (days)',
@@ -858,7 +837,6 @@ export const translations = {
     'settings.confidentialData': 'Confidential Data',
     'settings.restrictedData': 'Restricted Data',
 
-    // Settings - Integrations
     'settings.integrations': 'Integrations',
     'settings.integrationsTitle': 'Integrations Settings',
     'settings.integrationsDescription': 'Manage third-party integrations and APIs',
@@ -890,7 +868,6 @@ export const translations = {
     'settings.webhookSecret': 'Webhook Secret',
     'settings.testWebhook': 'Test Webhook',
 
-    // Admin Panel
     'admin.title': 'Admin Panel',
     'admin.dashboard': 'Admin Dashboard',
     'admin.users': 'User Management',
@@ -930,7 +907,6 @@ export const translations = {
     'admin.responseTime': 'Response Time',
     'admin.uptime': 'Uptime',
 
-    // User Profile
     'profile.title': 'User Profile',
     'profile.personalInfo': 'Personal Information',
     'profile.accountSettings': 'Account Settings',
@@ -961,7 +937,6 @@ export const translations = {
     'profile.updateProfile': 'Update Profile',
     'profile.deleteAccount': 'Delete Account',
 
-    // Error Messages
     'error.required': 'This field is required',
     'error.invalidEmail': 'Invalid email address',
     'error.invalidPassword': 'Invalid password',
@@ -983,7 +958,6 @@ export const translations = {
     'error.tryAgain': 'Please try again',
     'error.contactSupport': 'Please contact support',
 
-    // Success Messages
     'success.saved': 'Successfully saved',
     'success.updated': 'Successfully updated',
     'success.deleted': 'Successfully deleted',
@@ -1000,7 +974,6 @@ export const translations = {
     'success.profileUpdated': 'Profile updated successfully',
     'success.settingsSaved': 'Settings saved successfully',
 
-    // Confirmation Messages
     'confirm.delete': 'Are you sure you want to delete this?',
     'confirm.save': 'Do you want to save changes?',
     'confirm.discard': 'Discard unsaved changes?',
@@ -1012,7 +985,6 @@ export const translations = {
     'confirm.disconnect': 'Are you sure you want to disconnect?',
     'confirm.leave': 'Are you sure you want to leave?',
 
-    // Tooltips
     'tooltip.refresh': 'Refresh data',
     'tooltip.settings': 'Open settings',
     'tooltip.help': 'Get help',
@@ -1034,7 +1006,6 @@ export const translations = {
     'tooltip.pin': 'Pin item',
     'tooltip.archive': 'Archive',
 
-    // Placeholders
     'placeholder.search': 'Search...',
     'placeholder.email': 'Enter email address',
     'placeholder.password': 'Enter password',
@@ -1051,7 +1022,6 @@ export const translations = {
     'placeholder.address': 'Enter address',
     'placeholder.query': 'Enter your query...',
 
-    // Activities Page
     'activities.title': 'Activity History',
     'activities.searchPlaceholder': 'Search activities...',
     'activities.filterByType': 'Filter by type',
@@ -1078,7 +1048,6 @@ export const translations = {
     'activities.of': 'of',
     'activities.activities': 'activities',
 
-    // Users Management
     'users.title': 'User Management',
     'users.subtitle': 'Manage system users and their permissions',
     'users.users': 'Users',
@@ -1111,14 +1080,12 @@ export const translations = {
     'users.noOrganization': 'No organization',
     'users.leaveBlankToKeepCurrent': 'Leave blank to keep current',
 
-    // Roles
     'roles.user': 'User',
     'roles.viewer': 'Viewer',
     'roles.analyst': 'Analyst',
     'roles.admin': 'Admin',
     'roles.superAdmin': 'Super Admin',
 
-    // User Profile Modal
     'profile.modalTitle': 'User Profile',
     'profile.contactInfo': 'Contact Information',
     'profile.accountDetails': 'Account Details',
@@ -1131,13 +1098,11 @@ export const translations = {
     'profile.superadmin': 'Super Admin',
     'profile.analyst': 'Analyst',
 
-    // Features
     'features.aiPoweredAnalysis': 'AI-Powered Data Analysis',
     'features.multiDatabase': 'Multi-Database Connectivity',
     'features.realTimeInsights': 'Real-Time Insights',
     'features.advancedReporting': 'Advanced Reporting',
 
-    // Chat Interface
     'chat.title': 'AI Data Analyst',
     'chat.greeting': "Hello! I'm your AI Data Analyst",
     'chat.askAnything': 'Ask me anything about your business data...',
@@ -1156,7 +1121,6 @@ export const translations = {
     'chat.copyCode': 'Copy Code',
     'chat.copiedToClipboard': 'Copied to clipboard!',
 
-    // Dashboard
     'dashboard.businessHub': 'Business Intelligence Hub',
     'dashboard.dataInsights': 'Data Insights',
     'dashboard.exportReport': 'Export Report',
@@ -1169,7 +1133,6 @@ export const translations = {
     'dashboard.welcomeBack': 'Welcome back',
     'dashboard.viewDetails': 'View Details',
 
-    // Admin Dashboard
     'admin.systemOverview': 'System Overview',
     'admin.totalUsers': 'Total Users',
     'admin.organizations': 'Organizations',
@@ -1212,7 +1175,6 @@ export const translations = {
     'admin.createdConnectionDesc': 'Created new database connection',
     'admin.deletedConnectionDesc': 'Deleted database connection',
     
-    // Additional activity types
     'admin.userDeleted': 'User deleted',
     'admin.roleChanged': 'Role changed',
     'admin.connectionAdded': 'Connection added',
@@ -1229,7 +1191,6 @@ export const translations = {
     'admin.systemError': 'System error',
     'admin.systemMaintenance': 'System maintenance',
     
-    // Additional activity descriptions
     'admin.updatedConnectionDesc': 'Updated database connection',
     'admin.testedConnectionDesc': 'Tested database connection',
     'admin.updatedUserDesc': 'Updated user information',
@@ -1268,7 +1229,6 @@ export const translations = {
     'admin.activeOrganizations': 'active organizations',
     'admin.activeConnections': 'active connections',
 
-    // User Management - Additional
     'users.deleteUser': 'Delete User',
     'users.userDetails': 'User Details',
     'users.createdAt': 'Created At',
@@ -1287,7 +1247,6 @@ export const translations = {
     'users.unlockAccount': 'Unlock Account',
     'users.permissions': 'Permissions',
 
-    // Tenant/Organization Management
     'tenants.title': 'Organization Management',
     'tenants.addOrganization': 'Add Organization',
     'tenants.createOrganization': 'Create New Organization',
@@ -1319,7 +1278,6 @@ export const translations = {
     'tenants.manageUsers': 'Manage Users',
     'tenants.billing': 'Billing',
 
-    // Connection Management
     'connectionMgmt.title': 'Connection Management',
     'connectionMgmt.allConnections': 'All Connections',
     'connectionMgmt.activeConnections': 'Active Connections',
@@ -1343,7 +1301,6 @@ export const translations = {
     'connectionMgmt.filterByStatus': 'Filter by status',
     'connectionMgmt.filterByType': 'Filter by type',
 
-    // Query History Admin
     'queryAdmin.title': 'Query History',
     'queryAdmin.allQueries': 'All Queries',
     'queryAdmin.recentQueries': 'Recent Queries',
@@ -1367,7 +1324,6 @@ export const translations = {
     'queryAdmin.filterByStatus': 'Filter by status',
     'queryAdmin.exportResults': 'Export Results',
 
-    // Connection Test Modal
     'connectionTest.title': 'Connection Test Results',
     'connectionTest.testing': 'Testing connection...',
     'connectionTest.success': 'Connection successful',
@@ -1381,7 +1337,6 @@ export const translations = {
     'connectionTest.retry': 'Retry Test',
     'connectionTest.close': 'Close',
     
-    // Connection Test Modal - Additional
     'connection.testing': 'Testing Connection',
     'connection.establishingConnection': 'Establishing secure connection...',
     'connection.successful': 'Connection Successful!',
@@ -1401,7 +1356,6 @@ export const translations = {
     'connection.awesome': 'Awesome!',
     'connection.failed': 'Connection Failed',
 
-    // Database Schema Viewer
     'schema.title': 'Database Schema',
     'schema.databaseSchema': 'Database Schema',
     'schema.selectTableDescription': 'Select a table from the sidebar to view its structure and sample data',
@@ -1432,7 +1386,6 @@ export const translations = {
     'schema.name': 'Name',
     'schema.sampleData': 'Sample Data',
 
-    // Save to Dashboard Modal
     'saveToDashboard.title': 'Save to Dashboard',
     'saveToDashboard.selectDashboard': 'Select Dashboard',
     'saveToDashboard.createNew': 'Create New Dashboard',
@@ -1473,7 +1426,6 @@ export const translations = {
     'saveToDashboard.productAnalysis': 'Product Analysis',
     'saveToDashboard.businessIntelligenceInsights': 'Business Intelligence Insights',
 
-    // Connection Status Badge
     'connectionStatus.connected': 'Connected',
     'connectionStatus.disconnected': 'Disconnected',
     'connectionStatus.connecting': 'Connecting',
@@ -1481,7 +1433,6 @@ export const translations = {
     'connectionStatus.testing': 'Testing',
     'connectionStatus.idle': 'Idle',
 
-    // Business Dashboard
     'business.salesPerformance': 'Sales Performance',
     'business.customerAnalytics': 'Customer Analytics',
     'business.operationsDashboard': 'Operations Dashboard',
@@ -1503,7 +1454,6 @@ export const translations = {
     'business.shareReport': 'Share Report',
     'business.scheduleReport': 'Schedule Report',
 
-    // Analytics
     'analytics.overview': 'Analytics Overview',
     'analytics.customReports': 'Custom Reports',
     'analytics.realTimeData': 'Real-Time Data',
@@ -1521,7 +1471,6 @@ export const translations = {
     'analytics.previousYear': 'Previous Year',
     'analytics.custom': 'Custom',
 
-    // Message History
     'messageHistory.title': 'Message History',
     'messageHistory.subtitle': 'Review your previous queries and insights',
     'messageHistory.searchPlaceholder': 'Search queries and insights...',
@@ -1566,7 +1515,6 @@ export const translations = {
     'messageHistory.exportResults': 'Export Results',
     'messageHistory.share': 'Share',
 
-    // Query Detail
     'queryDetail.backToQueries': 'Back to Queries',
     'queryDetail.defaultDatabase': 'Default Database',
     'queryDetail.export': 'Export',
@@ -1607,7 +1555,6 @@ export const translations = {
     'queryDetail.notFound': 'Query not found',
     'queryDetail.notFoundDescription': 'The requested query could not be found.',
 
-    // Time
     'time.justNow': 'just now',
     'time.secondsAgo': 'seconds ago',
     'time.minutesAgo': 'minutes ago',
@@ -1617,7 +1564,6 @@ export const translations = {
     'time.monthsAgo': 'months ago',
     'time.yearsAgo': 'years ago',
 
-    // Data Connections Extended
     'dataConnections.addDataSource': 'Add Data Source',
     'dataConnections.noConnections': 'No Data Sources Connected',
     'dataConnections.getStarted': 'Get started by connecting your first data source',
@@ -1651,7 +1597,6 @@ export const translations = {
     'dataConnections.connectionSuccess': 'Connection successful',
     'dataConnections.connectionError': 'Connection failed',
 
-    // Dashboard Grid
     'dashboardGrid.loading': 'Loading dashboard...',
     'dashboardGrid.errorLoading': 'Failed to load dashboard tiles',
     'dashboardGrid.tiles': 'tiles',
@@ -1668,7 +1613,6 @@ export const translations = {
     'dashboardGrid.failedToLoadTile': 'Failed to load tile',
     'common.retry': 'Retry',
     
-    // Dashboard Tile
     'dashboardTile.records': 'records',
     'dashboardTile.recordsAnalyzed': 'records analyzed',
     'dashboardTile.unique': 'unique',
@@ -1683,7 +1627,6 @@ export const translations = {
     'dashboardTile.average': 'Average',
     'dashboardTile.dataAnalysis': 'Data Analysis',
     
-    // Dynamic Insights Modal
     'dynamicInsights.comprehensiveBusinessAnalysis': 'Comprehensive Business Analysis',
     'dynamicInsights.recordsAnalyzed': 'Records Analyzed',
     'dynamicInsights.dataDimensions': 'Data Dimensions',
@@ -1744,13 +1687,11 @@ export const translations = {
     'dynamicInsights.aiRecommendations': 'AI Recommendations',
     'dynamicInsights.exportAnalysis': 'Export Analysis',
     
-    // Charts
     'charts.dataVisualization': 'Data Visualization',
     'charts.bestFor': 'Best for',
     'charts.whyChart': 'Why {{chartName}}?',
     'charts.generalDataVisualization': 'general data visualization',
     
-    // Chart Types
     'charts.barChart': 'Bar Chart',
     'charts.barChartDesc': 'Compare values across categories',
     'charts.barChartSuitable': 'categorical comparisons',
@@ -1802,7 +1743,6 @@ export const translations = {
     'charts.exportAsSVG': 'Export as SVG',
     'charts.exportAsCSV': 'Export as CSV',
     
-    // Additional common translations
     'common.uniqueValues': 'unique values',
     'common.min': 'Min',
     'common.max': 'Max',
@@ -1812,7 +1752,6 @@ export const translations = {
     'common.recordsAnalyzed': 'records analyzed',
   },
   ru: {
-    // Common
     'common.loading': 'Загрузка...',
     'common.error': 'Ошибка',
     'common.success': 'Успешно',
@@ -1938,7 +1877,6 @@ export const translations = {
     'common.modified': 'Изменено',
     'common.unchanged': 'Без изменений',
 
-    // Navigation
     'nav.dashboard': 'Панель управления',
     'nav.aiAssistant': 'ИИ Помощник',
     'nav.queryHistory': 'История запросов',
@@ -1957,7 +1895,6 @@ export const translations = {
     'settings.title': 'Настройки',
     'admin.panel': 'Панель администратора',
     
-    // Admin Dashboard Russian
     'admin.dashboard': 'Панель администратора',
     'admin.systemOverview': 'Обзор системы',
     'admin.totalUsers': 'Всего пользователей',
@@ -2004,7 +1941,6 @@ export const translations = {
     'admin.createdConnectionDesc': 'Создано новое подключение к базе данных',
     'admin.deletedConnectionDesc': 'Удалено подключение к базе данных',
     
-    // Additional activity types Russian
     'admin.userDeleted': 'Пользователь удален',
     'admin.roleChanged': 'Роль изменена',
     'admin.connectionAdded': 'Подключение добавлено',
@@ -2021,7 +1957,6 @@ export const translations = {
     'admin.systemError': 'Системная ошибка',
     'admin.systemMaintenance': 'Техническое обслуживание',
     
-    // Additional activity descriptions Russian
     'admin.updatedConnectionDesc': 'Обновлено подключение к базе данных',
     'admin.testedConnectionDesc': 'Протестировано подключение к базе данных',
     'admin.updatedUserDesc': 'Обновлена информация пользователя',
@@ -2064,7 +1999,6 @@ export const translations = {
     'admin.activeOrganizations': 'активных организаций',
     'admin.activeConnections': 'активных подключений',
 
-    // Activities Page Russian
     'activities.title': 'История активности',
     'activities.searchPlaceholder': 'Поиск активностей...',
     'activities.filterByType': 'Фильтр по типу',
@@ -2091,7 +2025,6 @@ export const translations = {
     'activities.of': 'из',
     'activities.activities': 'активностей',
 
-    // Users Management Russian
     'users.title': 'Управление пользователями',
     'users.subtitle': 'Управление пользователями системы и их правами',
     'users.users': 'Пользователи',
@@ -2124,14 +2057,12 @@ export const translations = {
     'users.noOrganization': 'Нет организации',
     'users.leaveBlankToKeepCurrent': 'Оставьте пустым, чтобы сохранить текущий',
 
-    // Roles Russian
     'roles.user': 'Пользователь',
     'roles.viewer': 'Просмотр',
     'roles.analyst': 'Аналитик',
     'roles.admin': 'Администратор',
     'roles.superAdmin': 'Супер администратор',
 
-    // Connections Management Russian
     'connections.subtitle': 'Управление источниками данных',
     'connections.allOrganizations': 'Все организации',
     'connections.active': 'Активные',
@@ -2231,7 +2162,6 @@ export const translations = {
     'connections.allFieldsRequired': 'Все поля подключения к базе данных обязательны',
     'connections.failedToCreateConnection': 'Не удалось создать подключение',
 
-    // Query History Component Russian
     'queryHistory.title': 'Аналитика запросов',
     'queryHistory.subtitle': 'Мониторинг SQL запросов, выполненных во всех организациях',
     'queryHistory.queryHistory': 'История запросов',
@@ -2272,7 +2202,6 @@ export const translations = {
     'queryHistory.last': 'Последняя',
     'queryHistory.goToPage': 'Перейти на страницу',
 
-    // User Profile Modal Russian
     'profile.modalTitle': 'Профиль пользователя',
     'profile.contactInfo': 'Контактная информация',
     'profile.accountDetails': 'Детали аккаунта',
@@ -2285,7 +2214,6 @@ export const translations = {
     'profile.superadmin': 'Супер администратор',
     'profile.analyst': 'Аналитик',
 
-    // Message History - Russian
     'messageHistory.title': 'История сообщений',
     'messageHistory.subtitle': 'Просмотрите ваши предыдущие запросы и инсайты',
     'messageHistory.searchPlaceholder': 'Поиск запросов и инсайтов...',
@@ -2330,7 +2258,6 @@ export const translations = {
     'messageHistory.exportResults': 'Экспортировать результаты',
     'messageHistory.share': 'Поделиться',
 
-    // Query Detail Russian
     'queryDetail.backToQueries': 'Назад к запросам',
     'queryDetail.defaultDatabase': 'База данных по умолчанию',
     'queryDetail.export': 'Экспорт',
@@ -2371,7 +2298,6 @@ export const translations = {
     'queryDetail.notFound': 'Запрос не найден',
     'queryDetail.notFoundDescription': 'Запрошенный запрос не найден.',
 
-    // Time Russian
     'time.justNow': 'только что',
     'time.secondsAgo': 'секунд назад',
     'time.minutesAgo': 'минут назад',
@@ -2381,7 +2307,6 @@ export const translations = {
     'time.monthsAgo': 'месяцев назад',
     'time.yearsAgo': 'лет назад',
 
-    // Login Page
     'login.title': 'Добро пожаловать',
     'login.subtitle': 'Добро пожаловать в вашего интеллектуального помощника по данным',
     'login.emailLabel': 'Адрес электронной почты',
@@ -2400,7 +2325,6 @@ export const translations = {
     'login.errorServerError': 'Ошибка сервера. Попробуйте позже.',
     'login.successMessage': 'Успешный вход!',
 
-    // Register Page
     'register.title': 'Создать аккаунт',
     'register.subtitle': 'Присоединяйтесь к интеллектуальной платформе аналитики',
     'register.nameLabel': 'Полное имя',
@@ -2437,7 +2361,6 @@ export const translations = {
     'dashboard.refreshData': 'Обновить данные',
     'dashboard.lastUpdated': 'Последнее обновление',
 
-    // AI Assistant
     'ai.title': 'ИИ Ассистент',
     'ai.subtitle': 'Ваш интеллектуальный помощник по данным',
     'ai.inputPlaceholder': 'Спросите меня что-нибудь о ваших данных...',
@@ -2448,22 +2371,22 @@ export const translations = {
     'ai.continuePreviousQuery': 'Я вижу, вы хотите продолжить работу с предыдущим запросом. Позвольте мне помочь вам с этим.',
     'ai.previousAttemptFailed': 'Предыдущая попытка завершилась с ошибкой: "{{error}}"\n\nПозвольте мне попробовать другой подход. Вы также можете предоставить больше контекста или изменить свой вопрос, чтобы помочь мне лучше понять ваши потребности.',
     'ai.queryCompletedSuccessfully': 'Ваш предыдущий запрос выполнен успешно. Хотели бы вы:\n• Изменить запрос\n• Добавить фильтры или условия\n• Создать визуализации\n• Экспортировать результаты\n\nПросто дайте мне знать, как вы хотели бы продолжить!',
-    'ai.analyzingSales': 'Отличный вопрос о продажах! 📊 Я анализирую ваши данные о продажах прямо сейчас, чтобы найти ценные инсайты о трендах выручки, топовых продуктах и поведении клиентов. Это поможет вам принимать лучшие бизнес-решения!',
-    'ai.analyzingCustomers': 'Превосходно! Позвольте мне проанализировать ваши данные о клиентах 👥 Я изучаю паттерны клиентов, уровни удовлетворенности и метрики вовлеченности, чтобы дать вам полное представление о вашей клиентской базе и возможностях для роста.',
-    'ai.analyzingProducts': 'Отлично! Я анализирую эффективность ваших продуктов 📦 Изучаю тренды продаж, уровни запасов и какие продукты приносят наибольшую ценность вашему бизнесу. Это поможет оптимизировать вашу продуктовую стратегию.',
-    'ai.analyzingTeam': 'Отличный вопрос о вашей команде! 👨‍💼 Я анализирую производительность отделов, метрики сотрудников и операционную эффективность, чтобы дать вам инсайты, которые помогут улучшить продуктивность и управление командой.',
-    'ai.analyzingPerformance': 'Фантастически! Я провожу комплексный анализ производительности 📈 Изучаю тренды, паттерны роста и ключевые показатели эффективности, чтобы предоставить вам практические бизнес-инсайты.',
-    'ai.analyzingGeneral': 'Интересный вопрос! 🤔 Я анализирую ваши данные с разных сторон, чтобы предоставить вам комплексные бизнес-инсайты и практические рекомендации. Позвольте мне обработать цифры для вас!',
-    'ai.analysisComplete': '✅ Анализ завершен! Вот что я нашел в ваших данных:',
+    'ai.analyzingSales': 'Отличный вопрос о продажах! Я анализирую ваши данные о продажах прямо сейчас, чтобы найти ценные инсайты о трендах выручки, топовых продуктах и поведении клиентов. Это поможет вам принимать лучшие бизнес-решения!',
+    'ai.analyzingCustomers': 'Превосходно! Позвольте мне проанализировать ваши данные о клиентах Я изучаю паттерны клиентов, уровни удовлетворенности и метрики вовлеченности, чтобы дать вам полное представление о вашей клиентской базе и возможностях для роста.',
+    'ai.analyzingProducts': 'Отлично! Я анализирую эффективность ваших продуктов Изучаю тренды продаж, уровни запасов и какие продукты приносят наибольшую ценность вашему бизнесу. Это поможет оптимизировать вашу продуктовую стратегию.',
+    'ai.analyzingTeam': 'Отличный вопрос о вашей команде! Я анализирую производительность отделов, метрики сотрудников и операционную эффективность, чтобы дать вам инсайты, которые помогут улучшить продуктивность и управление командой.',
+    'ai.analyzingPerformance': 'Фантастически! Я провожу комплексный анализ производительности Изучаю тренды, паттерны роста и ключевые показатели эффективности, чтобы предоставить вам практические бизнес-инсайты.',
+    'ai.analyzingGeneral': 'Интересный вопрос! Я анализирую ваши данные с разных сторон, чтобы предоставить вам комплексные бизнес-инсайты и практические рекомендации. Позвольте мне обработать цифры для вас!',
+    'ai.analysisComplete': 'Анализ завершен! Вот что я нашел в ваших данных:',
     'ai.assistantLabel': 'ИИ Помощник',
-    'ai.suggestionsLabel': '💡 Возможно, вы также хотели бы знать:',
+    'ai.suggestionsLabel': 'Возможно, вы также хотели бы знать:',
     'ai.systemIntelligenceEnhancement': 'Улучшение системного интеллекта',
     'ai.optimizingQuery': 'Оптимизация запроса с помощью ИИ обучения... (15-30 секунд)',
     'ai.analyzingYourData': 'Анализирую ваши данные...',
-    'ai.analysisCompleteStatus': '✅ Анализ завершен!',
+    'ai.analysisCompleteStatus': 'Анализ завершен!',
     'ai.dashboardTitle': 'Панель бизнес-аналитики',
     'ai.dashboardDescription': 'Интерактивные графики, метрики и инсайты на основе ИИ',
-    'ai.viewInsights': 'Посмотреть инсайты 🚀',
+    'ai.viewInsights': 'Посмотреть инсайты ',
     'ai.analysisFailed': 'Анализ не удался - попробуйте еще раз',
     'ai.analyzingRequest': 'Анализирую ваш запрос...',
     'ai.tryAsking': 'Попробуйте спросить:',
@@ -2474,7 +2397,6 @@ export const translations = {
     'ai.voiceInput': 'Голосовой ввод',
     'ai.attachFile': 'Прикрепить файл',
     
-    // Business Dashboard - Russian
     'dashboard.biDashboardTitle': 'Панель бизнес-аналитики',
     'dashboard.biDashboardSubtitle': 'Инсайты и аналитика на основе ИИ',
     'dashboard.aiPoweredInsights': 'Бизнес-инсайты на основе ИИ',
@@ -2549,7 +2471,6 @@ export const translations = {
     'months.nov': 'Ноя',
     'months.dec': 'Дек',
 
-    // Connection Test Modal - Russian
     'connection.testing': 'Тестирование подключения',
     'connection.establishingConnection': 'Установка защищенного соединения...',
     'connection.successful': 'Подключение успешно!',
@@ -2569,7 +2490,6 @@ export const translations = {
     'connection.awesome': 'Отлично!',
     'connection.failed': 'Подключение не удалось',
 
-    // Database Schema Viewer - Russian
     'schema.databaseSchema': 'Схема базы данных',
     'schema.selectTableDescription': 'Выберите таблицу из боковой панели для просмотра ее структуры и примеров данных',
     'schema.searchPlaceholder': 'Поиск таблиц и схем...',
@@ -2584,7 +2504,6 @@ export const translations = {
     'schema.name': 'Имя',
     'schema.sampleData': 'Примеры данных',
 
-    // Settings additions
     'settings.featureToggles': 'Переключатели функций',
     'settings.enableTelemetry': 'Включить телеметрию',
     'settings.telemetryDescription': 'Собирать анонимную статистику использования для улучшения приложения',
@@ -2609,7 +2528,6 @@ export const translations = {
     'settings.hallucinationDetection': 'Обнаружение галлюцинаций',
     'settings.hallucinationDetectionDescription': 'Обнаруживать и предотвращать галлюцинации ИИ',
     
-    // Missing underscore keys for Russian
     'settings.organization_name': 'Название организации',
     'settings.organizationName': 'Название организации',
     'settings.date_format': 'Формат даты',
@@ -2706,7 +2624,6 @@ export const translations = {
     'settings.failedToLoad': 'Не удалось загрузить настройки',
     'settings.confirmReset': 'Вы уверены, что хотите сбросить настройки к значениям по умолчанию?',
     
-    // Timezone options
     'settings.timezone.utc': 'UTC',
     'settings.timezone.eastern': 'Восточное время (Нью-Йорк)',
     'settings.timezone.central': 'Центральное время (Чикаго)',
@@ -2723,11 +2640,9 @@ export const translations = {
     'settings.timezone.singapore': 'Сингапур',
     'settings.timezone.sydney': 'Сидней',
     
-    // Time format options
     'settings.timeFormat.24h': '24-часовой',
     'settings.timeFormat.12h': '12-часовой (AM/PM)',
     
-    // Language options
     'settings.language.english': 'English (Английский)',
     'settings.language.russian': 'Русский',
     'settings.language.azerbaijani': 'Azərbaycan (Азербайджанский)',
@@ -2741,10 +2656,7 @@ export const translations = {
     'settings.categories': 'Категории',
     'settings.enterOrganizationName': 'Введите название организации',
 
-    // Continue with all other sections...
-    // (The Russian translations continue for all keys)
 
-    // Save to Dashboard Modal
     'saveToDashboard.title': 'Сохранить на панель',
     'saveToDashboard.selectDashboard': 'Выбрать панель',
     'saveToDashboard.createNew': 'Создать новую панель',
@@ -2785,7 +2697,6 @@ export const translations = {
     'saveToDashboard.productAnalysis': 'Анализ продуктов',
     'saveToDashboard.businessIntelligenceInsights': 'Бизнес-аналитические инсайты',
 
-    // Dashboard Grid
     'dashboardGrid.loading': 'Загрузка панели...',
     'dashboardGrid.errorLoading': 'Не удалось загрузить плитки панели',
     'dashboardGrid.tiles': 'плиток',
@@ -2802,7 +2713,6 @@ export const translations = {
     'dashboardGrid.failedToLoadTile': 'Не удалось загрузить плитку',
     'common.retry': 'Повторить',
     
-    // Dashboard Tile
     'dashboardTile.records': 'записей',
     'dashboardTile.recordsAnalyzed': 'записей проанализировано',
     'dashboardTile.unique': 'уникальных',
@@ -2817,7 +2727,6 @@ export const translations = {
     'dashboardTile.average': 'Среднее',
     'dashboardTile.dataAnalysis': 'Анализ данных',
     
-    // Dynamic Insights Modal
     'dynamicInsights.comprehensiveBusinessAnalysis': 'Комплексный бизнес-анализ',
     'dynamicInsights.recordsAnalyzed': 'Записей проанализировано',
     'dynamicInsights.dataDimensions': 'Измерений данных',
@@ -2861,13 +2770,11 @@ export const translations = {
     'dynamicInsights.comprehensiveAnalysisTitle': 'Комплексный анализ бизнес-аналитики',
     'dynamicInsights.analysisOverview': 'Проанализировано {{records}} записей по {{dimensions}} измерениям с {{metrics}} количественными метриками.',
     
-    // Charts
     'charts.dataVisualization': 'Визуализация данных',
     'charts.bestFor': 'Лучше всего для',
     'charts.whyChart': 'Почему {{chartName}}?',
     'charts.generalDataVisualization': 'общая визуализация данных',
     
-    // Chart Types
     'charts.barChart': 'Столбчатая диаграмма',
     'charts.barChartDesc': 'Сравнение значений по категориям',
     'charts.barChartSuitable': 'категориальные сравнения',
@@ -2919,7 +2826,6 @@ export const translations = {
     'charts.exportAsSVG': 'Экспортировать как SVG',
     'charts.exportAsCSV': 'Экспортировать как CSV',
     
-    // Additional common translations
     'common.uniqueValues': 'уникальных значений',
     'common.min': 'Мин',
     'common.max': 'Макс',
@@ -2929,7 +2835,6 @@ export const translations = {
     'common.recordsAnalyzed': 'записей проанализировано',
   },
   az: {
-    // Common
     'common.loading': 'Yüklənir...',
     'common.error': 'Xəta',
     'common.success': 'Uğurlu',
@@ -3055,7 +2960,6 @@ export const translations = {
     'common.modified': 'Dəyişdirilib',
     'common.unchanged': 'Dəyişdirilməyib',
 
-    // Navigation
     'nav.dashboard': 'İdarə paneli',
     'nav.aiAssistant': 'AI Köməkçi',
     'nav.queryHistory': 'Sorğu tarixi',
@@ -3074,7 +2978,6 @@ export const translations = {
     'settings.title': 'Parametrlər',
     'admin.panel': 'Admin paneli',
     
-    // Admin Dashboard Azerbaijani
     'admin.dashboard': 'Admin paneli',
     'admin.systemOverview': 'Sistem icmalı',
     'admin.totalUsers': 'Ümumi istifadəçilər',
@@ -3147,7 +3050,6 @@ export const translations = {
     'admin.activeOrganizations': 'aktiv təşkilat',
     'admin.activeConnections': 'aktiv bağlantı',
 
-    // Activities Page Azerbaijani
     'activities.title': 'Fəaliyyət tarixi',
     'activities.searchPlaceholder': 'Fəaliyyətləri axtar...',
     'activities.filterByType': 'Növə görə süzgəc',
@@ -3174,7 +3076,6 @@ export const translations = {
     'activities.of': 'cəmi',
     'activities.activities': 'fəaliyyət',
 
-    // Users Management Azerbaijani
     'users.title': 'İstifadəçi idarəetməsi',
     'users.subtitle': 'Sistem istifadəçilərini və onların icazələrini idarə edin',
     'users.users': 'İstifadəçilər',
@@ -3207,14 +3108,12 @@ export const translations = {
     'users.noOrganization': 'Təşkilat yoxdur',
     'users.leaveBlankToKeepCurrent': 'Cari saxlamaq üçün boş buraxın',
 
-    // Roles Azerbaijani
     'roles.user': 'İstifadəçi',
     'roles.viewer': 'Baxıcı',
     'roles.analyst': 'Analitik',
     'roles.admin': 'Administrator',
     'roles.superAdmin': 'Super administrator',
 
-    // Connections Management Azerbaijani
     'connections.subtitle': 'Məlumat mənbələrini idarə edin',
     'connections.allOrganizations': 'Bütün təşkilatlar',
     'connections.active': 'Aktiv',
@@ -3314,7 +3213,6 @@ export const translations = {
     'connections.allFieldsRequired': 'Bütün verilənlər bazası əlaqə sahələri məcburidir',
     'connections.failedToCreateConnection': 'Əlaqə yaratmaq alınmadı',
 
-    // Query History Component Azerbaijani
     'queryHistory.title': 'Sorğu analitikası',
     'queryHistory.subtitle': 'Bütün təşkilatlarda icra edilən SQL sorğularını izləyin',
     'queryHistory.queryHistory': 'Sorğu tarixçəsi',
@@ -3355,7 +3253,6 @@ export const translations = {
     'queryHistory.last': 'Son',
     'queryHistory.goToPage': 'Səhifəyə get',
 
-    // User Profile Modal Azerbaijani
     'profile.modalTitle': 'İstifadəçi profili',
     'profile.contactInfo': 'Əlaqə məlumatları',
     'profile.accountDetails': 'Hesab təfərrüatları',
@@ -3368,7 +3265,6 @@ export const translations = {
     'profile.superadmin': 'Super administrator',
     'profile.analyst': 'Analitik',
 
-    // Message History - Azerbaijani
     'messageHistory.title': 'Mesaj Tarixçəsi',
     'messageHistory.subtitle': 'Əvvəlki sorğularınızı və insaytlarınızı nəzərdən keçirin',
     'messageHistory.searchPlaceholder': 'Sorğuları və insaytları axtar...',
@@ -3413,7 +3309,6 @@ export const translations = {
     'messageHistory.exportResults': 'Nəticələri İxrac Et',
     'messageHistory.share': 'Paylaş',
 
-    // Query Detail Azerbaijani
     'queryDetail.backToQueries': 'Sorğulara Qayıt',
     'queryDetail.defaultDatabase': 'Standart Verilənlər Bazası',
     'queryDetail.export': 'İxrac',
@@ -3454,7 +3349,6 @@ export const translations = {
     'queryDetail.notFound': 'Sorğu tapılmadı',
     'queryDetail.notFoundDescription': 'İstənilən sorğu tapılmadı.',
 
-    // Time Azerbaijani
     'time.justNow': 'indicə',
     'time.secondsAgo': 'saniyə əvvəl',
     'time.minutesAgo': 'dəqiqə əvvəl',
@@ -3464,7 +3358,6 @@ export const translations = {
     'time.monthsAgo': 'ay əvvəl',
     'time.yearsAgo': 'il əvvəl',
 
-    // Login Page
     'login.title': 'Xoş gəlmisiniz',
     'login.subtitle': 'Zəkalı məlumat köməkçinizə xoş gəlmisiniz',
     'login.emailLabel': 'E-poçt ünvanı',
@@ -3483,7 +3376,6 @@ export const translations = {
     'login.errorServerError': 'Server xətası. Daha sonra yenidən cəhd edin.',
     'login.successMessage': 'Uğurla daxil oldunuz!',
 
-    // Dashboard additions
     'dashboard.errorCreating': 'Panel yaratmaq alınmadı. Yenidən cəhd edin.',
     'dashboard.noDashboards': 'Hələ panel yoxdur',
     'dashboard.createFirstMessage': 'AI tərəfindən yaradılmış qrafik və insaytları təşkil etmək üçün ilk panelinizi yaradın.',
@@ -3497,7 +3389,6 @@ export const translations = {
     'dashboard.refreshData': 'Məlumatları yenilə',
     'dashboard.lastUpdated': 'Son yenilənmə',
 
-    // AI Assistant
     'ai.title': 'AI Köməkçi',
     'ai.subtitle': 'Sizin zəkalı məlumat yoldaşınız',
     'ai.inputPlaceholder': 'Məlumatlarınız haqqında hər hansı bir sual verin...',
@@ -3508,22 +3399,22 @@ export const translations = {
     'ai.continuePreviousQuery': 'Görürəm ki, əvvəlki sorğunuzla işi davam etdirmək istəyirsiniz. İcazə verin sizə bu işdə kömək edim.',
     'ai.previousAttemptFailed': 'Əvvəlki cəhd xəta ilə başa çatdı: "{{error}}"\n\nİcazə verin başqa yanaşma sınayım. Həmçinin ehtiyaclarınızı daha yaxşı başa düşməyim üçün daha çox kontekst verə və ya sualınızı dəyişə bilərsiniz.',
     'ai.queryCompletedSuccessfully': 'Əvvəlki sorğunuz uğurla tamamlandı. İstərdiniz:\n• Sorğunu dəyişdirin\n• Filtrlər və ya şərtlər əlavə edin\n• Vizuallaşdırmalar yaradın\n• Nəticələri ixrac edin\n\nNecə davam etmək istədiyinizi mənə bildirin!',
-    'ai.analyzingSales': 'Satış haqqında əla sual! 📊 Gəlir trendləri, ən yaxşı məhsullar və müştəri davranışı haqqında dəyərli insaytları tapmaq üçün satış məlumatlarınızı təhlil edirəm. Bu sizə daha yaxşı biznes qərarları qəbul etməyə kömək edəcək!',
-    'ai.analyzingCustomers': 'Əla! Müştəri məlumatlarınızı təhlil edim 👥 Müştəri bazanız və inkişaf imkanları haqqında tam təsəvvür vermək üçün müştəri nümunələrini, məmnuniyyət səviyyələrini və cəlb metrikalarını öyrənirəm.',
-    'ai.analyzingProducts': 'Mükəmməl! Məhsul performansınızı təhlil edirəm 📦 Satış trendlərinə, inventar səviyyələrinə və hansı məhsulların biznesinizə ən çox dəyər gətirdiyinə baxıram. Bu məhsul strategiyanızı optimallaşdırmağa kömək edəcək.',
-    'ai.analyzingTeam': 'Komandanız haqqında əla sual! 👨‍💼 Məhsuldarlıq və komanda idarəetməsini yaxşılaşdırmağa kömək edəcək insaytlar vermək üçün şöbə performansını, işçi metrikalarını və əməliyyat səmərəliliyini təhlil edirəm.',
-    'ai.analyzingPerformance': 'Fantastik! Hərtərəfli performans təhlili aparıram 📈 Sizə praktiki biznes insaytları təqdim etmək üçün trendlərə, artım nümunələrinə və əsas performans göstəricilərinə baxıram.',
-    'ai.analyzingGeneral': 'Maraqlı sual! 🤔 Sizə hərtərəfli biznes insaytları və praktiki tövsiyələr təqdim etmək üçün məlumatlarınızı müxtəlif bucaqlardan təhlil edirəm. İcazə verin rəqəmləri sizin üçün emal edim!',
-    'ai.analysisComplete': '✅ Təhlil tamamlandı! Məlumatlarınızda tapdıqlarım bunlardır:',
+    'ai.analyzingSales': 'Satış haqqında əla sual! Gəlir trendləri, ən yaxşı məhsullar və müştəri davranışı haqqında dəyərli insaytları tapmaq üçün satış məlumatlarınızı təhlil edirəm. Bu sizə daha yaxşı biznes qərarları qəbul etməyə kömək edəcək!',
+    'ai.analyzingCustomers': 'Əla! Müştəri məlumatlarınızı təhlil edim Müştəri bazanız və inkişaf imkanları haqqında tam təsəvvür vermək üçün müştəri nümunələrini, məmnuniyyət səviyyələrini və cəlb metrikalarını öyrənirəm.',
+    'ai.analyzingProducts': 'Mükəmməl! Məhsul performansınızı təhlil edirəm Satış trendlərinə, inventar səviyyələrinə və hansı məhsulların biznesinizə ən çox dəyər gətirdiyinə baxıram. Bu məhsul strategiyanızı optimallaşdırmağa kömək edəcək.',
+    'ai.analyzingTeam': 'Komandanız haqqında əla sual! Məhsuldarlıq və komanda idarəetməsini yaxşılaşdırmağa kömək edəcək insaytlar vermək üçün şöbə performansını, işçi metrikalarını və əməliyyat səmərəliliyini təhlil edirəm.',
+    'ai.analyzingPerformance': 'Fantastik! Hərtərəfli performans təhlili aparıram Sizə praktiki biznes insaytları təqdim etmək üçün trendlərə, artım nümunələrinə və əsas performans göstəricilərinə baxıram.',
+    'ai.analyzingGeneral': 'Maraqlı sual! Sizə hərtərəfli biznes insaytları və praktiki tövsiyələr təqdim etmək üçün məlumatlarınızı müxtəlif bucaqlardan təhlil edirəm. İcazə verin rəqəmləri sizin üçün emal edim!',
+    'ai.analysisComplete': 'Təhlil tamamlandı! Məlumatlarınızda tapdıqlarım bunlardır:',
     'ai.assistantLabel': 'AI Köməkçi',
-    'ai.suggestionsLabel': '💡 Bəlkə də bilmək istərdiniz:',
+    'ai.suggestionsLabel': 'Bəlkə də bilmək istərdiniz:',
     'ai.systemIntelligenceEnhancement': 'Sistem Zəkasının Təkmilləşdirilməsi',
     'ai.optimizingQuery': 'AI öyrənmə ilə sorğu optimallaşdırılır... (15-30 saniyə)',
     'ai.analyzingYourData': 'Məlumatlarınız təhlil edilir...',
-    'ai.analysisCompleteStatus': '✅ Təhlil Tamamlandı!',
+    'ai.analysisCompleteStatus': 'Təhlil Tamamlandı!',
     'ai.dashboardTitle': 'Biznes Zəkası Paneli',
     'ai.dashboardDescription': 'İnteraktiv qrafiklər, metriklər və AI əsaslı insaytlar',
-    'ai.viewInsights': 'İnsaytlara Bax 🚀',
+    'ai.viewInsights': 'İnsaytlara Bax ',
     'ai.analysisFailed': 'Təhlil uğursuz oldu - yenidən cəhd edin',
     'ai.analyzingRequest': 'Sorğunuz təhlil edilir...',
     'ai.tryAsking': 'Soruşmağa çalışın:',
@@ -3534,7 +3425,6 @@ export const translations = {
     'ai.voiceInput': 'Səsli giriş',
     'ai.attachFile': 'Fayl əlavə et',
     
-    // Business Dashboard - Azerbaijani
     'dashboard.biDashboardTitle': 'Biznes Zəkası Paneli',
     'dashboard.biDashboardSubtitle': 'AI əsaslı insaytlar və analitika',
     'dashboard.aiPoweredInsights': 'AI Əsaslı Biznes İnsaytları',
@@ -3609,7 +3499,6 @@ export const translations = {
     'months.nov': 'Noy',
     'months.dec': 'Dek',
 
-    // Connection Test Modal - Azerbaijani
     'connection.testing': 'Bağlantı test edilir',
     'connection.establishingConnection': 'Təhlükəsiz bağlantı qurulur...',
     'connection.successful': 'Bağlantı uğurludur!',
@@ -3629,7 +3518,6 @@ export const translations = {
     'connection.awesome': 'Əla!',
     'connection.failed': 'Bağlantı uğursuz oldu',
 
-    // Database Schema Viewer - Azerbaijani
     'schema.databaseSchema': 'Verilənlər bazası sxemi',
     'schema.selectTableDescription': 'Strukturunu və nümunə məlumatlarını görmək üçün yan paneldən cədvəl seçin',
     'schema.searchPlaceholder': 'Cədvəl və sxemləri axtar...',
@@ -3644,7 +3532,6 @@ export const translations = {
     'schema.name': 'Ad',
     'schema.sampleData': 'Nümunə məlumatlar',
 
-    // Settings additions
     'settings.featureToggles': 'Funksiya açarları',
     'settings.enableTelemetry': 'Telemetriyanı aktivləşdir',
     'settings.telemetryDescription': 'Tətbiqi təkmilləşdirmək üçün anonim istifadə statistikası topla',
@@ -3669,7 +3556,6 @@ export const translations = {
     'settings.hallucinationDetection': 'Hallyusinasiya Aşkarlanması',
     'settings.hallucinationDetectionDescription': 'AI hallyusinasiyalarını aşkarla və qarşısını al',
     
-    // Missing underscore keys for Azerbaijani
     'settings.organization_name': 'Təşkilatın adı',
     'settings.organizationName': 'Təşkilatın adı',
     'settings.date_format': 'Tarix formatı',
@@ -3766,7 +3652,6 @@ export const translations = {
     'settings.failedToLoad': 'Parametrləri yükləmək alınmadı',
     'settings.confirmReset': 'Parametrləri standart dəyərlərə sıfırlamaq istədiyinizə əminsiniz?',
     
-    // Timezone options
     'settings.timezone.utc': 'UTC',
     'settings.timezone.eastern': 'Şərq vaxtı (Nyu-York)',
     'settings.timezone.central': 'Mərkəzi vaxt (Çikaqo)',
@@ -3783,11 +3668,9 @@ export const translations = {
     'settings.timezone.singapore': 'Sinqapur',
     'settings.timezone.sydney': 'Sidney',
     
-    // Time format options
     'settings.timeFormat.24h': '24-saatlıq',
     'settings.timeFormat.12h': '12-saatlıq (AM/PM)',
     
-    // Language options
     'settings.language.english': 'English (İngilis)',
     'settings.language.russian': 'Русский (Rus)',
     'settings.language.azerbaijani': 'Azərbaycan',
@@ -3801,7 +3684,6 @@ export const translations = {
     'settings.categories': 'Kateqoriyalar',
     'settings.enterOrganizationName': 'Təşkilat adını daxil edin',
 
-    // Additional activity types - Azerbaijani
     'admin.userDeleted': 'İstifadəçi silindi',
     'admin.roleChanged': 'Rol dəyişdirildi',
     'admin.connectionAdded': 'Bağlantı əlavə edildi',
@@ -3818,7 +3700,6 @@ export const translations = {
     'admin.systemError': 'Sistem xətası',
     'admin.systemMaintenance': 'Sistem baxımı',
 
-    // Additional activity descriptions - Azerbaijani
     'admin.updatedProfile': 'Profil yeniləndi',
     'admin.changedRole': 'İstifadəçi rolu dəyişdirildi',
     'admin.addedConnection': 'Yeni verilənlər bazası bağlantısı əlavə edildi',
@@ -3836,7 +3717,6 @@ export const translations = {
     'admin.errorOccurred': 'Sistem xətası baş verdi',
     'admin.maintenanceStarted': 'Sistem baxımı başladı',
 
-    // Save to Dashboard Modal
     'saveToDashboard.title': 'Panelə Saxla',
     'saveToDashboard.selectDashboard': 'Panel Seçin',
     'saveToDashboard.createNew': 'Yeni Panel Yarat',
@@ -3877,7 +3757,6 @@ export const translations = {
     'saveToDashboard.productAnalysis': 'Məhsul Analizi',
     'saveToDashboard.businessIntelligenceInsights': 'Biznes Zəkası İnsaytları',
 
-    // Dashboard Grid
     'dashboardGrid.loading': 'Panel yüklənir...',
     'dashboardGrid.errorLoading': 'Panel plitələri yüklənə bilmədi',
     'dashboardGrid.tiles': 'plitə',
@@ -3894,7 +3773,6 @@ export const translations = {
     'dashboardGrid.failedToLoadTile': 'Plitə yüklənə bilmədi',
     'common.retry': 'Yenidən cəhd et',
     
-    // Dashboard Tile
     'dashboardTile.records': 'qeyd',
     'dashboardTile.recordsAnalyzed': 'qeyd təhlil edildi',
     'dashboardTile.unique': 'unikal',
@@ -3909,7 +3787,6 @@ export const translations = {
     'dashboardTile.average': 'Orta',
     'dashboardTile.dataAnalysis': 'Məlumat Təhlili',
     
-    // Dynamic Insights Modal
     'dynamicInsights.comprehensiveBusinessAnalysis': 'Hərtərəfli Biznes Təhlili',
     'dynamicInsights.recordsAnalyzed': 'Qeyd Təhlil Edildi',
     'dynamicInsights.dataDimensions': 'Məlumat Ölçüləri',
@@ -3970,13 +3847,11 @@ export const translations = {
     'dynamicInsights.comprehensiveAnalysisTitle': 'Hərtərəfli Biznes Təhlili',
     'dynamicInsights.analysisOverview': '{{records}} qeyd {{dimensions}} ölçü üzrə {{metrics}} kəmiyyət metrikası ilə təhlil edildi.',
     
-    // Charts
     'charts.dataVisualization': 'Məlumat Vizuallaşdırması',
     'charts.bestFor': 'Ən yaxşı',
     'charts.whyChart': 'Niyə {{chartName}}?',
     'charts.generalDataVisualization': 'ümumi məlumat vizuallaşdırması',
     
-    // Chart Types
     'charts.barChart': 'Sütun Diaqramı',
     'charts.barChartDesc': 'Kateqoriyalar üzrə dəyərləri müqayisə edin',
     'charts.barChartSuitable': 'kateqorial müqayisələr',
@@ -4028,7 +3903,6 @@ export const translations = {
     'charts.exportAsSVG': 'SVG olaraq ixrac et',
     'charts.exportAsCSV': 'CSV olaraq ixrac et',
     
-    // Additional common translations
     'common.uniqueValues': 'unikal dəyərlər',
     'common.min': 'Min',
     'common.max': 'Maks',

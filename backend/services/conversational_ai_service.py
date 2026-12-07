@@ -1,12 +1,4 @@
-"""
-Conversational AI Service
-
-This service handles non-SQL conversational interactions, including:
-- Greetings and social interactions
-- Clarification questions
-- Guidance on data queries
-- General help and information
-"""
+"""Conversational AI Service"""
 
 import re
 from typing import Dict, Any, Optional, List, Tuple
@@ -31,34 +23,27 @@ class QueryIntent(Enum):
     
 
 class ConversationalAIService:
-    """
-    Handles conversational interactions and determines query intent.
-    Provides human-like responses for non-data queries.
-    """
+    """Handles conversational interactions and determines query intent."""
     
     def __init__(self, llm_service=None):
         self.llm_service = llm_service
         
-        # Greeting patterns
         self.greeting_patterns = [
             r'\bhello\b', r'\bhi\b', r'\bhey\b', r'\bgood morning\b', 
             r'\bgood afternoon\b', r'\bgood evening\b', r'\bhow are you\b',
             r'\bwhat\'s up\b', r'\bwhats up\b', r'\bhowdy\b'
         ]
         
-        # Farewell patterns
         self.farewell_patterns = [
             r'\bgoodbye\b', r'\bbye\b', r'\bsee you\b', r'\btake care\b',
             r'\bgood night\b', r'\bthanks\b', r'\bthank you\b'
         ]
         
-        # Help request patterns
         self.help_patterns = [
             r'\bhelp\b', r'\bhow to\b', r'\bcan you\b', r'\bwhat can\b',
             r'\bshow me how\b', r'\bexplain\b', r'\btell me about\b'
         ]
         
-        # Data query indicators
         self.data_query_keywords = [
             'select', 'show', 'display', 'get', 'find', 'list', 'count',
             'average', 'sum', 'total', 'maximum', 'minimum', 'group',
@@ -68,68 +53,50 @@ class ConversationalAIService:
             'top', 'bottom', 'best', 'worst', 'highest', 'lowest',
             'spent', 'money', 'amount', 'price', 'cost', 'value',
             'most', 'least', 'more', 'less', 'greater', 'fewer',
-            # Add employee and department related keywords
             'employee', 'employees', 'staff', 'workers', 'personnel',
             'department', 'departments', 'team', 'teams', 'division',
             'distribution', 'breakdown', 'spread', 'allocation',
-            # Add schema-related keywords
             'humanresources', 'production', 'purchasing', 'person',
-            # Add visualization keywords
             'chart', 'graph', 'visualization', 'plot', 'diagram',
             'bar', 'pie', 'line', 'trend', 'pattern'
         ]
         
-        # Clarification indicators (be careful with 'which' - it's often used in data queries)
         self.clarification_keywords = [
             'what do you mean', 'what kind', 'can you clarify',
             'i don\'t understand', 'confused', 'not sure'
         ]
         
     async def determine_intent(self, query: str) -> Tuple[QueryIntent, float]:
-        """
-        Determine the intent of a user query.
-        Returns (intent, confidence_score)
-        """
+        """Determine the intent of a user query."""
         query_lower = query.lower().strip()
         
-        # Check for greetings
         if self._matches_pattern(query_lower, self.greeting_patterns):
             return QueryIntent.GREETING, 0.95
             
-        # Check for farewells
         if self._matches_pattern(query_lower, self.farewell_patterns):
             return QueryIntent.FAREWELL, 0.95
             
-        # Check specifically for database availability questions
         if any(phrase in query_lower for phrase in ['what database', 'which database', 'database available', 'database i have', 'database are available',
                                                      'what databases', 'which databases', 'databases available', 'databases i have', 'databases are available']):
             return QueryIntent.HELP_REQUEST, 0.95
             
-        # Check for help requests
         if self._matches_pattern(query_lower, self.help_patterns) and len(query_lower.split()) < 10:
             return QueryIntent.HELP_REQUEST, 0.85
             
-        # Check for clarification (but not if it's a data query)
-        # First check if it's likely a data query
         data_query_score = self._calculate_data_query_score(query_lower)
         
-        # Only classify as clarification if it's not clearly a data query
         if any(keyword in query_lower for keyword in self.clarification_keywords) and data_query_score < 0.4:
             return QueryIntent.CLARIFICATION, 0.80
             
-        # Check for data queries (already calculated above)
         if data_query_score > 0.5:
             return QueryIntent.DATA_QUERY, data_query_score
             
-        # Check if it's a question
         if query_lower.endswith('?') or query_lower.startswith(('what', 'how', 'why', 'when', 'where', 'who')):
-            # Could be a general question or data query
             if data_query_score > 0.3:
                 return QueryIntent.DATA_QUERY, data_query_score
             else:
                 return QueryIntent.GENERAL_QUESTION, 0.6
                 
-        # Default to general question
         return QueryIntent.GENERAL_QUESTION, 0.4
         
     def _matches_pattern(self, text: str, patterns: List[str]) -> bool:
@@ -144,46 +111,38 @@ class ConversationalAIService:
         score = 0.0
         word_count = len(query.split())
         
-        # Check for data keywords - more matches = higher confidence
         keyword_matches = sum(1 for keyword in self.data_query_keywords if keyword in query)
         if keyword_matches >= 3:
-            score += 0.7  # Strong indicator with 3+ keywords
+            score += 0.7
         elif keyword_matches >= 2:
-            score += 0.5  # Good indicator with 2 keywords
+            score += 0.5
         else:
             score += min(keyword_matches * 0.25, 0.4)
         
-        # Boost score for specific patterns
         if re.search(r'\b(show|get|find|list|display)\s+\w+\s+(data|records|from|in|by|distribution|breakdown)\b', query):
             score += 0.3
             
-        # Pattern for "show me X by Y" (common analytical query)
         if re.search(r'\b(show|display|get)\s+(me\s+)?\w+\s+(by|per|for|in)\s+\w+', query):
             score += 0.3
             
-        # Pattern for "show me the top/bottom X"
         if re.search(r'\b(show|get|find|list)\s+(me\s+)?(the\s+)?(top|bottom|best|worst|highest|lowest)\s+\d+', query):
             score += 0.4
             
         if re.search(r'\b(how many|how much|what is the|what are the)\b', query):
             score += 0.2
             
-        # Check for schema/table references (strong indicator)
         if re.search(r'\b(humanresources|production|sales|purchasing|person)\b', query):
             score += 0.4
             
         if re.search(r'\b(employee|department|product|customer|sales|order)\b', query):
             score += 0.2
             
-        # Check for visualization requests
         if re.search(r'\b(chart|graph|visualization|plot|visual|diagram)\b', query):
             score += 0.3
             
-        # Pattern for aggregation queries
         if re.search(r'\b(who|which|what)\s+\w+\s+(most|least|highest|lowest|best|worst)', query):
             score += 0.3
             
-        # Penalize very short queries
         if word_count < 3:
             score *= 0.5
             
@@ -195,9 +154,7 @@ class ConversationalAIService:
         intent: QueryIntent,
         context: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Any]:
-        """
-        Generate appropriate conversational response based on intent.
-        """
+        """Generate appropriate conversational response based on intent."""
         
         try:
             if intent == QueryIntent.GREETING:
@@ -211,7 +168,6 @@ class ConversationalAIService:
             elif intent == QueryIntent.GENERAL_QUESTION:
                 return await self._handle_general_question(query, context)
             else:
-                # Should not reach here for conversational intents
                 return {
                     'response': "I understand you're looking for data. Let me help you with that query.",
                     'suggestions': self._get_query_suggestions(context),
@@ -245,7 +201,6 @@ class ConversationalAIService:
             f"Hi {user_name}! Ready to dive into your data? I can help you with analysis, reports, and insights from your connected databases."
         ]
         
-        # Get database context if available
         suggestions = []
         if context and context.get('databases'):
             db_count = len(context['databases'])
@@ -256,7 +211,7 @@ class ConversationalAIService:
                 "Create a dashboard for KPIs",
                 "Analyze customer behavior trends"
             ]
-            suggestions = [s for s in suggestions if s]  # Remove None values
+            suggestions = [s for s in suggestions if s]
         else:
             suggestions = self._get_default_suggestions()
             
@@ -287,7 +242,6 @@ class ConversationalAIService:
     async def _handle_help_request(self, query: str, context: Optional[Dict]) -> Dict[str, Any]:
         """Handle help requests."""
         
-        # Check if asking about available databases
         query_lower = query.lower()
         if any(word in query_lower for word in ['database', 'available', 'connected', 'what data']):
             if context and 'databases' in context:
@@ -320,7 +274,7 @@ class ConversationalAIService:
                 
                 return {
                     'response': response,
-                    'suggestions': [s for s in suggestions if s],  # Filter empty strings
+                    'suggestions': [s for s in suggestions if s],
                     'requires_sql': False,
                     'intent': 'help'
                 }
@@ -391,7 +345,6 @@ For example:
     async def _handle_general_question(self, query: str, context: Optional[Dict]) -> Dict[str, Any]:
         """Handle general questions that aren't clearly data queries."""
         
-        # Use LLM to generate a contextual response if available
         if self.llm_service:
             try:
                 llm_response = await self._get_llm_conversational_response(query, context)
@@ -400,7 +353,6 @@ For example:
             except Exception as e:
                 logger.warning("LLM conversational response failed", error=str(e))
         
-        # Fallback response
         response = """I understand you have a question. Let me help you get the information you need.
 
 If you're looking for data from your databases, try being more specific about:
@@ -442,8 +394,6 @@ Or I can help you explore what's available in your connected databases."""
             if context and context.get('databases'):
                 user_prompt += f"\n\nContext: User has {len(context['databases'])} databases connected."
                 
-            # This would need to be implemented in your LLM service
-            # For now, return None to use fallback
             return None
             
         except Exception as e:
@@ -456,14 +406,12 @@ Or I can help you explore what's available in your connected databases."""
         suggestions = []
         
         if context and context.get('databases'):
-            # Add database-specific suggestions
             for db in context['databases'][:2]:
                 if 'sales' in db['name'].lower() or db['type'] == 'postgresql':
                     suggestions.append("Show me sales data for this month")
                 if 'customer' in db['name'].lower():
                     suggestions.append("List my top customers")
                     
-        # Add general suggestions
         suggestions.extend([
             "What are my top performing products?",
             "Create a revenue dashboard",

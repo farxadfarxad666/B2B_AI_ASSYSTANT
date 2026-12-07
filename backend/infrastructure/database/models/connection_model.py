@@ -32,17 +32,14 @@ class ConnectionModel(Base):
     created_at = Column(DateTime, default=datetime.now)
     updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
     
-    # MongoDB specific fields
     mongodb_connection_string = Column(Text, nullable=True)
     mongodb_auth_database = Column(String(255), nullable=True)
     
-    # Supabase specific fields
     supabase_url = Column(Text, nullable=True)
     supabase_key = Column(Text, nullable=True)
     
-    # Excel specific fields
     excel_file_path = Column(Text, nullable=True)
-    excel_file_data = Column(Text, nullable=True)  # Will store as base64 encoded text
+    excel_file_data = Column(Text, nullable=True)
     excel_file_name = Column(String(255), nullable=True)
     excel_file_size = Column(Integer, nullable=True)
     

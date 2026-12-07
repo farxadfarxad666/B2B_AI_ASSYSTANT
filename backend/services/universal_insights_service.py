@@ -1,8 +1,4 @@
-"""
-Universal Dynamic Insights Service
-Works with ANY database schema - no hardcoding
-Automatically detects entities, relationships, and generates appropriate visualizations
-"""
+"""Universal Dynamic Insights Service"""
 
 from typing import Dict, Any, List, Optional, Tuple
 import logging
@@ -21,34 +17,25 @@ from infrastructure.database.connection_manager import ConnectionManager
 logger = logging.getLogger(__name__)
 
 class UniversalInsightsService:
-    """
-    Completely dynamic insights service that works with ANY database schema.
-    No hardcoded table names, column names, or business logic.
-    """
+    """Completely dynamic insights service that works with ANY database schema."""
     
     def __init__(self, llm_service: LLMService, connection_manager: ConnectionManager):
         self.llm_service = llm_service
         self.connection_manager = connection_manager
         
     async def analyze_database_schema(self, connection_id: str) -> Dict[str, Any]:
-        """
-        Dynamically analyze the database schema to understand:
-        - Table structures and relationships
-        - Data types and patterns
-        - Business entities
-        """
+        """Dynamically analyze the database schema to understand:"""
         try:
             async with self.connection_manager.get_connection(connection_id) as conn:
                 engine = conn.engine
                 inspector = inspect(engine)
                 
-                # Get all schemas and tables
                 schemas = inspector.get_schema_names()
                 schema_info = {}
                 
                 for schema in schemas:
                     if schema in ['information_schema', 'pg_catalog', 'sys']:
-                        continue  # Skip system schemas
+                        continue
                         
                     tables = inspector.get_table_names(schema=schema)
                     schema_info[schema] = {}
@@ -58,14 +45,13 @@ class UniversalInsightsService:
                         pk = inspector.get_pk_constraint(table, schema=schema)
                         fks = inspector.get_foreign_keys(table, schema=schema)
                         
-                        # Analyze table characteristics
                         table_info = {
                             'columns': columns,
                             'primary_key': pk,
                             'foreign_keys': fks,
                             'row_count': await self._get_table_row_count(engine, schema, table),
                             'entity_type': self._detect_entity_type(table, columns),
-                            'data_patterns': await self._analyze_data_patterns(engine, schema, table, columns[:5])  # Sample first 5 columns
+                            'data_patterns': await self._analyze_data_patterns(engine, schema, table, columns[:5])
                         }
                         schema_info[schema][table] = table_info
                 
@@ -76,14 +62,10 @@ class UniversalInsightsService:
             raise
             
     def _detect_entity_type(self, table_name: str, columns: List[Dict]) -> str:
-        """
-        Intelligently detect what type of entity this table represents
-        based on naming patterns and column structures.
-        """
+        """Intelligently detect what type of entity this table represents"""
         table_lower = table_name.lower()
         column_names = [col['name'].lower() for col in columns]
         
-        # Entity detection patterns (works for any database)
         entity_patterns = {
             'user': ['user', 'customer', 'client', 'member', 'subscriber', 'account', 'person', 'contact', 'employee', 'staff'],
             'product': ['product', 'item', 'article', 'sku', 'merchandise', 'goods', 'inventory', 'catalog'],
@@ -97,13 +79,11 @@ class UniversalInsightsService:
             'metric': ['metric', 'measure', 'kpi', 'stat', 'count', 'sum', 'average', 'total']
         }
         
-        # Check table name against patterns
         for entity_type, patterns in entity_patterns.items():
             for pattern in patterns:
                 if pattern in table_lower:
                     return entity_type
                     
-        # Check column names for hints
         if any('email' in col or 'phone' in col for col in column_names):
             return 'user'
         if any('price' in col or 'cost' in col for col in column_names):
@@ -113,12 +93,11 @@ class UniversalInsightsService:
         if any('amount' in col or 'total' in col or 'quantity' in col for col in column_names):
             return 'transaction'
             
-        # Check for junction table patterns (usually have multiple foreign keys)
         fk_count = sum(1 for col in columns if 'id' in col['name'].lower() and col['name'].lower() != 'id')
         if fk_count >= 2:
             return 'relationship'
             
-        return 'general'  # Default entity type
+        return 'general'
         
     async def _get_table_row_count(self, engine: Engine, schema: str, table: str) -> int:
         """Get row count for a table."""
@@ -130,9 +109,7 @@ class UniversalInsightsService:
             return 0
             
     async def _analyze_data_patterns(self, engine: Engine, schema: str, table: str, columns: List[Dict]) -> Dict:
-        """
-        Analyze data patterns in table columns to understand the data better.
-        """
+        """Analyze data patterns in table columns to understand the data better."""
         patterns = {}
         
         for col in columns:
@@ -140,9 +117,7 @@ class UniversalInsightsService:
             col_type = str(col['type']).lower()
             
             try:
-                # Analyze based on data type
                 if 'int' in col_type or 'numeric' in col_type or 'decimal' in col_type or 'float' in col_type:
-                    # Numeric analysis
                     query = f"""
                     SELECT 
                         MIN({col_name}) as min_val,
@@ -163,7 +138,6 @@ class UniversalInsightsService:
                     }
                     
                 elif 'date' in col_type or 'time' in col_type:
-                    # Temporal analysis
                     query = f"""
                     SELECT 
                         MIN({col_name}) as earliest,
@@ -182,7 +156,6 @@ class UniversalInsightsService:
                     }
                     
                 elif 'char' in col_type or 'text' in col_type or 'varchar' in col_type:
-                    # Text analysis
                     query = f"""
                     SELECT 
                         COUNT(DISTINCT {col_name}) as unique_count,
@@ -204,19 +177,13 @@ class UniversalInsightsService:
         return patterns
         
     async def generate_dynamic_insights(self, connection_id: str, query_result: Optional[List[Dict]] = None) -> Dict[str, Any]:
-        """
-        Generate insights dynamically based on the actual database structure and data.
-        Works with ANY database schema.
-        """
+        """Generate insights dynamically based on the actual database structure and data."""
         try:
-            # First, analyze the schema if not provided with query result
             if not query_result:
                 schema_info = await self.analyze_database_schema(connection_id)
             else:
-                # Analyze the query result structure
                 schema_info = self._analyze_query_result_structure(query_result)
                 
-            # Generate insights based on discovered patterns
             insights = {
                 'entities': [],
                 'metrics': [],
@@ -228,12 +195,10 @@ class UniversalInsightsService:
             async with self.connection_manager.get_connection(connection_id) as conn:
                 engine = conn.engine
                 
-                # Process each discovered entity type
                 for schema_name, tables in schema_info.items():
                     for table_name, table_info in tables.items():
                         entity_type = table_info.get('entity_type', 'general')
                         
-                        # Generate appropriate insights based on entity type
                         if entity_type == 'user':
                             insights['entities'].append(await self._generate_user_insights(engine, schema_name, table_name, table_info))
                         elif entity_type == 'product':
@@ -245,7 +210,6 @@ class UniversalInsightsService:
                         elif entity_type == 'time':
                             insights['trends'].append(await self._generate_time_trends(engine, schema_name, table_name, table_info))
                         else:
-                            # Generic insights for unknown entities
                             insights['entities'].append(await self._generate_generic_insights(engine, schema_name, table_name, table_info))
                 
             return self._format_insights_response(insights)
@@ -255,18 +219,15 @@ class UniversalInsightsService:
             return self._generate_fallback_insights(query_result)
             
     def _analyze_query_result_structure(self, query_result: List[Dict]) -> Dict:
-        """
-        Analyze the structure of a query result to understand the data.
-        """
+        """Analyze the structure of a query result to understand the data."""
         if not query_result:
             return {}
             
-        # Get column names and types from first row
         first_row = query_result[0]
         columns = []
         
         for col_name, value in first_row.items():
-            col_type = 'text'  # Default
+            col_type = 'text'
             
             if isinstance(value, (int, float)):
                 col_type = 'numeric'
@@ -285,7 +246,6 @@ class UniversalInsightsService:
                 'sample_values': list(set([row.get(col_name) for row in query_result[:10]]))
             })
             
-        # Create a pseudo table info structure
         return {
             'query_result': {
                 'dynamic_table': {
@@ -298,12 +258,9 @@ class UniversalInsightsService:
         }
         
     def _detect_entity_type_from_columns(self, columns: List[Dict]) -> str:
-        """
-        Detect entity type from column names when table name is not available.
-        """
+        """Detect entity type from column names when table name is not available."""
         column_names = [col['name'].lower() for col in columns]
         
-        # Check for common patterns
         if any('customer' in col or 'user' in col or 'email' in col for col in column_names):
             return 'user'
         if any('product' in col or 'item' in col or 'sku' in col for col in column_names):
@@ -324,17 +281,14 @@ class UniversalInsightsService:
         }
         
         try:
-            # Find relevant columns dynamically
             columns = table_info['columns']
             date_cols = [c['name'] for c in columns if 'date' in c['name'].lower() or 'time' in c['name'].lower()]
             status_cols = [c['name'] for c in columns if 'status' in c['name'].lower() or 'type' in c['name'].lower()]
             
-            # Total users
             total_query = f"SELECT COUNT(*) FROM {schema}.{table}"
             total = engine.execute(text(total_query)).scalar()
             insights['metrics'].append({'label': 'Total Records', 'value': total})
             
-            # New users (if date column exists)
             if date_cols:
                 date_col = date_cols[0]
                 new_query = f"""
@@ -344,7 +298,6 @@ class UniversalInsightsService:
                 new_count = engine.execute(text(new_query)).scalar()
                 insights['metrics'].append({'label': 'Recent (30 days)', 'value': new_count})
                 
-            # User distribution (if status/type column exists)
             if status_cols:
                 status_col = status_cols[0]
                 dist_query = f"""
@@ -376,12 +329,10 @@ class UniversalInsightsService:
             price_cols = [c['name'] for c in columns if 'price' in c['name'].lower() or 'cost' in c['name'].lower()]
             category_cols = [c['name'] for c in columns if 'category' in c['name'].lower() or 'type' in c['name'].lower()]
             
-            # Total products
             total_query = f"SELECT COUNT(*) FROM {schema}.{table}"
             total = engine.execute(text(total_query)).scalar()
             insights['metrics'].append({'label': 'Total Products', 'value': total})
             
-            # Price analysis (if price column exists)
             if price_cols:
                 price_col = price_cols[0]
                 price_query = f"""
@@ -417,7 +368,6 @@ class UniversalInsightsService:
             amount_cols = [c['name'] for c in columns if 'amount' in c['name'].lower() or 'total' in c['name'].lower()]
             date_cols = [c['name'] for c in columns if 'date' in c['name'].lower()]
             
-            # Transaction totals
             if amount_cols:
                 amount_col = amount_cols[0]
                 date_filter = ""
@@ -456,14 +406,12 @@ class UniversalInsightsService:
         }
         
         try:
-            # Get the name column (usually first text column)
             columns = table_info['columns']
             name_cols = [c['name'] for c in columns if 'name' in c['name'].lower() or 'title' in c['name'].lower()]
             
             if name_cols:
                 name_col = name_cols[0]
                 
-                # Get distribution with counts
                 dist_query = f"""
                 SELECT {name_col}, COUNT(*) as cnt
                 FROM {schema}.{table}
@@ -491,8 +439,6 @@ class UniversalInsightsService:
             'data': []
         }
         
-        # Implementation for time-based trends
-        # Would analyze date columns and create time series data
         
         return trends
         
@@ -505,16 +451,13 @@ class UniversalInsightsService:
         }
         
         try:
-            # Row count
             count_query = f"SELECT COUNT(*) FROM {schema}.{table}"
             count = engine.execute(text(count_query)).scalar()
             insights['metrics'].append({'label': 'Total Records', 'value': count})
             
-            # Column count
             insights['metrics'].append({'label': 'Total Fields', 'value': len(table_info['columns'])})
             
-            # Find unique counts for interesting columns
-            for col in table_info['columns'][:5]:  # First 5 columns
+            for col in table_info['columns'][:5]:
                 col_name = col['name']
                 try:
                     unique_query = f"SELECT COUNT(DISTINCT {col_name}) FROM {schema}.{table}"
@@ -532,10 +475,7 @@ class UniversalInsightsService:
         return insights
         
     def _format_insights_response(self, insights: Dict) -> Dict:
-        """
-        Format insights into a response structure that frontend can handle.
-        This is completely dynamic and works with any data structure.
-        """
+        """Format insights into a response structure that frontend can handle."""
         response = {
             'tabs': [],
             'summary': {
@@ -545,7 +485,6 @@ class UniversalInsightsService:
             }
         }
         
-        # Create tabs dynamically based on discovered entities
         for entity in insights['entities']:
             tab = {
                 'id': entity['type'],
@@ -557,7 +496,6 @@ class UniversalInsightsService:
             }
             response['tabs'].append(tab)
             
-        # Add metrics tab if any metrics exist
         if insights['metrics']:
             metrics_tab = {
                 'id': 'metrics',
@@ -570,7 +508,6 @@ class UniversalInsightsService:
                 metrics_tab['kpis'].extend(metric.get('values', []))
             response['tabs'].append(metrics_tab)
             
-        # Add distributions tab
         if insights['distributions']:
             dist_tab = {
                 'id': 'distributions',
@@ -584,9 +521,7 @@ class UniversalInsightsService:
         return response
         
     def _generate_fallback_insights(self, query_result: Optional[List[Dict]]) -> Dict:
-        """
-        Generate basic fallback insights when advanced analysis fails.
-        """
+        """Generate basic fallback insights when advanced analysis fails."""
         if not query_result:
             return {
                 'tabs': [{
@@ -598,7 +533,6 @@ class UniversalInsightsService:
                 }]
             }
             
-        # Basic analysis of query result
         total_records = len(query_result)
         columns = list(query_result[0].keys()) if query_result else []
         

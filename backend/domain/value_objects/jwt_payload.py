@@ -10,7 +10,7 @@ class JWTPayload:
     def __init__(
         self,
         user_id: UUID,
-        tenant_id: Optional[UUID],  # Optional for super_admin
+        tenant_id: Optional[UUID],
         email: str,
         role: str,
         jti: Optional[str] = None,
@@ -19,7 +19,7 @@ class JWTPayload:
         token_type: str = "access"
     ):
         self.user_id = user_id
-        self.tenant_id = tenant_id  # Can be None for super_admin
+        self.tenant_id = tenant_id
         self.email = email
         self.role = role
         self.jti = jti or str(uuid.uuid4())

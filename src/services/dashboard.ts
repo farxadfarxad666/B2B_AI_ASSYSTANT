@@ -72,17 +72,13 @@ class DashboardService {
     return response.data.data;
   }
   
-  // New methods for SaveToDashboardModal
   async getDashboards(): Promise<{ data: Dashboard[] }> {
     try {
-      // First ensure we have a personal collection
       const collectionResponse = await api.post('/collections/ensure-personal');
       const collectionId = collectionResponse.data.collection_id;
       
-      // Then get dashboards for that collection - collection_id must be in URL params
       const response = await api.get(`/dashboards?collection_id=${collectionId}`);
       
-      // Transform the response to match our expected format
       const dashboards = (response.data || []).map((d: any) => ({
         id: d.id,
         name: d.name,
@@ -94,7 +90,6 @@ class DashboardService {
       return { data: dashboards };
     } catch (error: any) {
       console.error('Failed to get dashboards:', error);
-      // Log the actual error response for debugging
       if (error.response?.data) {
         console.error('Error details:', error.response.data);
       }
@@ -104,11 +99,9 @@ class DashboardService {
   
   async createDashboard(data: { name: string; description: string; is_public: boolean }): Promise<Dashboard> {
     try {
-      // First ensure we have a personal collection
       const collectionResponse = await api.post('/collections/ensure-personal');
       const collectionId = collectionResponse.data.collection_id;
       
-      // Create dashboard with collection_id
       const response = await api.post('/dashboards', {
         name: data.name,
         collection_id: collectionId
@@ -132,11 +125,9 @@ class DashboardService {
   
   async addTile(dashboardId: string, tileData: DashboardTile): Promise<any> {
     try {
-      // First ensure we have a personal collection
       const collectionResponse = await api.post('/collections/ensure-personal');
       const collectionId = collectionResponse.data.collection_id;
       
-      // Create a card with the insights data
       const cardResponse = await api.post('/cards', {
         name: tileData.title,
         collection_id: collectionId,
@@ -149,7 +140,6 @@ class DashboardService {
       
       const cardId = cardResponse.data.id;
       
-      // Then add the card to the dashboard as a tile
       const response = await api.post(`/dashboards/${dashboardId}/tiles`, {
         card_id: cardId,
         layout: {

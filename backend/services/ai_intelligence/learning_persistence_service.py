@@ -1,7 +1,4 @@
-"""
-Enhanced Learning Persistence Service with Versioning and Backup/Restore
-Manages persistent storage of AI learning data with full version control
-"""
+"""Enhanced Learning Persistence Service with Versioning and Backup/Restore"""
 
 import os
 import json
@@ -47,16 +44,13 @@ class LearningBackup:
 
 
 class LearningPersistenceService:
-    """
-    Enhanced persistence service for AI learning data
-    Features: versioning, backup/restore, migration, compression
-    """
+    """Enhanced persistence service for AI learning data"""
     
     def __init__(self, db_url: Optional[str] = None):
         self.db_url = db_url or os.getenv('AI_LEARNING_DB_URL')
         self.pool = None
         self.backup_dir = os.getenv('AI_BACKUP_DIR', '/app/ai_learning/backups')
-        self.max_versions = 10  # Keep last 10 versions per tenant
+        self.max_versions = 10
         self.compression_enabled = True
         
     async def initialize(self):
@@ -73,10 +67,8 @@ class LearningPersistenceService:
                 command_timeout=60
             )
             
-            # Ensure versioning tables exist
             await self._ensure_versioning_tables()
             
-            # Ensure backup directory exists
             os.makedirs(self.backup_dir, exist_ok=True)
             
             logger.info("✅ Learning Persistence Service initialized")
@@ -92,7 +84,6 @@ class LearningPersistenceService:
             return
             
         async with self.pool.acquire() as conn:
-            # Learning data versions table
             await conn.execute("""
                 CREATE TABLE IF NOT EXISTS learning_versions (
                     version_id VARCHAR(64) PRIMARY KEY,
@@ -116,7 +107,6 @@ class LearningPersistenceService:
                 )
             """)
             
-            # Backup registry table
             await conn.execute("""
                 CREATE TABLE IF NOT EXISTS learning_backups (
                     backup_id VARCHAR(64) PRIMARY KEY,
@@ -135,7 +125,6 @@ class LearningPersistenceService:
                 )
             """)
             
-            # Version migration history
             await conn.execute("""
                 CREATE TABLE IF NOT EXISTS learning_migrations (
                     migration_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -154,7 +143,6 @@ class LearningPersistenceService:
                 )
             """)
             
-            # Create indexes
             await conn.execute("""
                 CREATE INDEX IF NOT EXISTS idx_versions_tenant 
                 ON learning_versions(tenant_id, version_number DESC);
@@ -182,13 +170,11 @@ class LearningPersistenceService:
             raise Exception("Persistence service not initialized")
         
         async with self.pool.acquire() as conn:
-            # Get current learning data
             patterns = await self._get_current_patterns(conn, tenant_id)
             rules = await self._get_current_rules(conn, tenant_id)
             feedback = await self._get_recent_feedback(conn, tenant_id)
             metrics = await self._get_performance_metrics(conn, tenant_id)
             
-            # Calculate data hash
             data_hash = self._calculate_data_hash({
                 'patterns': patterns,
                 'rules': rules,
@@ -196,24 +182,20 @@ class LearningPersistenceService:
                 'metrics': metrics
             })
             
-            # Get next version number
             next_version = await conn.fetchval("""
                 SELECT COALESCE(MAX(version_number), 0) + 1
                 FROM learning_versions
                 WHERE tenant_id = $1
             """, tenant_id)
             
-            # Generate version ID
             version_id = self._generate_version_id(tenant_id, next_version)
             
-            # Deactivate previous versions
             await conn.execute("""
                 UPDATE learning_versions
                 SET is_active = FALSE
                 WHERE tenant_id = $1 AND is_active = TRUE
             """, tenant_id)
             
-            # Create new version
             await conn.execute("""
                 INSERT INTO learning_versions
                 (version_id, tenant_id, version_number, description, 
@@ -225,7 +207,6 @@ class LearningPersistenceService:
                 json.dumps(patterns), json.dumps(rules),
                 json.dumps(feedback), json.dumps(metrics))
             
-            # Clean up old versions
             await self._cleanup_old_versions(conn, tenant_id)
             
             logger.info(f"✅ Created version {next_version} for tenant {tenant_id}")
@@ -252,7 +233,6 @@ class LearningPersistenceService:
             raise Exception("Persistence service not initialized")
         
         async with self.pool.acquire() as conn:
-            # Get version to backup (latest if not specified)
             if not version_id:
                 version_id = await conn.fetchval("""
                     SELECT version_id FROM learning_versions
@@ -263,13 +243,11 @@ class LearningPersistenceService:
             if not version_id:
                 raise Exception(f"No active version found for tenant {tenant_id}")
             
-            # Get version data
             version_data = await conn.fetchrow("""
                 SELECT * FROM learning_versions
                 WHERE version_id = $1
             """, version_id)
             
-            # Get all related data
             backup_data = {
                 'version': dict(version_data),
                 'patterns': await self._get_all_patterns(conn, tenant_id),
@@ -281,7 +259,6 @@ class LearningPersistenceService:
                 'timestamp': datetime.now().isoformat()
             }
             
-            # Serialize and compress
             backup_json = json.dumps(backup_data, default=str)
             
             if self.compression_enabled:
@@ -291,7 +268,6 @@ class LearningPersistenceService:
                 backup_bytes = backup_json.encode()
                 compressed = False
             
-            # Generate backup ID and path
             backup_id = self._generate_backup_id(tenant_id)
             backup_path = os.path.join(
                 self.backup_dir,
@@ -299,14 +275,11 @@ class LearningPersistenceService:
                 f"{backup_id}.{'gz' if compressed else 'json'}"
             )
             
-            # Ensure directory exists
             os.makedirs(os.path.dirname(backup_path), exist_ok=True)
             
-            # Write backup file
             with open(backup_path, 'wb') as f:
                 f.write(backup_bytes)
             
-            # Record backup in database
             expires_at = datetime.now() + timedelta(days=retention_days)
             
             await conn.execute("""
@@ -341,7 +314,6 @@ class LearningPersistenceService:
             raise Exception("Persistence service not initialized")
         
         async with self.pool.acquire() as conn:
-            # Get backup info
             backup = await conn.fetchrow("""
                 SELECT * FROM learning_backups
                 WHERE backup_id = $1 AND tenant_id = $2
@@ -350,14 +322,12 @@ class LearningPersistenceService:
             if not backup:
                 raise Exception(f"Backup {backup_id} not found")
             
-            # Read backup file
             if not os.path.exists(backup['storage_path']):
                 raise Exception(f"Backup file not found: {backup['storage_path']}")
             
             with open(backup['storage_path'], 'rb') as f:
                 backup_bytes = f.read()
             
-            # Decompress if needed
             if backup['compressed']:
                 backup_json = gzip.decompress(backup_bytes).decode()
             else:
@@ -365,25 +335,20 @@ class LearningPersistenceService:
             
             backup_data = json.loads(backup_json)
             
-            # Start transaction
             async with conn.transaction():
-                # Create migration record
                 await conn.execute("""
                     INSERT INTO learning_migrations
                     (tenant_id, to_version, migration_type, status)
                     VALUES ($1, $2, 'restore', 'in_progress')
                 """, tenant_id, backup['version_id'])
                 
-                # Clear current data (optional - based on requirements)
                 if create_new_version:
-                    # Create a new version from restored data
                     await self.create_version(
                         tenant_id,
                         f"Restored from backup {backup_id}",
                         parent_version=backup['version_id']
                     )
                 
-                # Restore patterns
                 for pattern in backup_data.get('patterns', []):
                     await conn.execute("""
                         INSERT INTO query_patterns
@@ -400,7 +365,6 @@ class LearningPersistenceService:
                         pattern['usage_count'], pattern.get('last_used'),
                         json.dumps(pattern.get('metadata')))
                 
-                # Restore rules
                 for rule in backup_data.get('rules', []):
                     await conn.execute("""
                         INSERT INTO optimization_rules
@@ -416,7 +380,6 @@ class LearningPersistenceService:
                         rule['action'], rule['confidence'],
                         rule.get('success_count', 0), rule.get('failure_count', 0))
                 
-                # Update migration status
                 await conn.execute("""
                     UPDATE learning_migrations
                     SET status = 'completed', completed_at = CURRENT_TIMESTAMP
@@ -458,7 +421,6 @@ class LearningPersistenceService:
             raise Exception("Persistence service not initialized")
         
         async with self.pool.acquire() as conn:
-            # Get target version
             target_version = await conn.fetchrow("""
                 SELECT * FROM learning_versions
                 WHERE version_id = $1 AND tenant_id = $2
@@ -468,7 +430,6 @@ class LearningPersistenceService:
                 raise Exception(f"Version {version_id} not found")
             
             async with conn.transaction():
-                # Create migration record
                 current_version = await conn.fetchval("""
                     SELECT version_id FROM learning_versions
                     WHERE tenant_id = $1 AND is_active = TRUE
@@ -481,11 +442,9 @@ class LearningPersistenceService:
                     VALUES ($1, $2, $3, 'rollback', 'in_progress')
                 """, tenant_id, current_version, version_id)
                 
-                # Restore data from version snapshots
                 patterns = json.loads(target_version['patterns_snapshot'])
                 rules = json.loads(target_version['rules_snapshot'])
                 
-                # Clear current data and restore
                 await conn.execute(
                     "DELETE FROM query_patterns WHERE tenant_id = $1",
                     tenant_id
@@ -495,7 +454,6 @@ class LearningPersistenceService:
                     tenant_id
                 )
                 
-                # Restore patterns
                 for pattern in patterns:
                     await conn.execute("""
                         INSERT INTO query_patterns
@@ -506,7 +464,6 @@ class LearningPersistenceService:
                         pattern['pattern_text'], pattern['success_rate'],
                         pattern['usage_count'], pattern.get('last_used'))
                 
-                # Restore rules
                 for rule in rules:
                     await conn.execute("""
                         INSERT INTO optimization_rules
@@ -515,7 +472,6 @@ class LearningPersistenceService:
                     """, tenant_id, rule['rule_id'], rule['condition'],
                         rule['action'], rule['confidence'])
                 
-                # Update active version
                 await conn.execute("""
                     UPDATE learning_versions
                     SET is_active = FALSE
@@ -528,7 +484,6 @@ class LearningPersistenceService:
                     WHERE version_id = $1
                 """, version_id)
                 
-                # Complete migration
                 await conn.execute("""
                     UPDATE learning_migrations
                     SET status = 'completed', completed_at = CURRENT_TIMESTAMP
@@ -554,11 +509,9 @@ class LearningPersistenceService:
             
             for backup in expired:
                 try:
-                    # Delete file
                     if os.path.exists(backup['storage_path']):
                         os.remove(backup['storage_path'])
                     
-                    # Delete record
                     await conn.execute("""
                         DELETE FROM learning_backups
                         WHERE backup_id = $1
@@ -597,7 +550,6 @@ class LearningPersistenceService:
             if format == 'json':
                 return json.dumps(export_data, indent=2, default=str).encode()
             else:
-                # Could add other formats like CSV, Parquet, etc.
                 raise ValueError(f"Unsupported export format: {format}")
     
     async def import_learning_data(
@@ -616,7 +568,6 @@ class LearningPersistenceService:
             async with self.pool.acquire() as conn:
                 async with conn.transaction():
                     if not merge:
-                        # Clear existing data
                         await conn.execute(
                             "DELETE FROM query_patterns WHERE tenant_id = $1",
                             tenant_id
@@ -626,7 +577,6 @@ class LearningPersistenceService:
                             tenant_id
                         )
                     
-                    # Import patterns
                     for pattern in import_data.get('patterns', []):
                         await conn.execute("""
                             INSERT INTO query_patterns
@@ -641,7 +591,6 @@ class LearningPersistenceService:
                             pattern['pattern_text'], pattern['success_rate'],
                             pattern['usage_count'])
                     
-                    # Import rules
                     for rule in import_data.get('rules', []):
                         await conn.execute("""
                             INSERT INTO optimization_rules
@@ -653,7 +602,6 @@ class LearningPersistenceService:
                         """, tenant_id, rule['rule_id'], rule['condition'],
                             rule['action'], rule['confidence'])
                     
-                    # Create a version for imported data
                     await self.create_version(
                         tenant_id,
                         "Imported learning data"
@@ -666,7 +614,6 @@ class LearningPersistenceService:
             logger.error(f"Failed to import learning data: {e}")
             return False
     
-    # Helper methods
     
     async def _get_current_patterns(self, conn, tenant_id: UUID) -> List[Dict]:
         """Get current patterns for a tenant"""
@@ -813,7 +760,6 @@ class LearningPersistenceService:
     
     async def _cleanup_old_versions(self, conn, tenant_id: UUID):
         """Clean up old versions beyond retention limit"""
-        # Keep only the last N versions
         await conn.execute("""
             DELETE FROM learning_versions
             WHERE tenant_id = $1

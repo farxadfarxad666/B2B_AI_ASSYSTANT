@@ -86,7 +86,6 @@ const EnhancedDashboardGrid: React.FC<EnhancedDashboardGridProps> = ({
       const response = await api.get(`/dashboards/${dashboardId}/tiles`);
       const tilesData = response.data;
       
-      // Fetch detailed card data for each tile
       const tilesWithDetails = await Promise.all(
         tilesData.map(async (tile: any) => {
           try {
@@ -187,7 +186,6 @@ const EnhancedDashboardGrid: React.FC<EnhancedDashboardGridProps> = ({
 
   return (
     <div className="flex-1 flex flex-col bg-gradient-to-br from-gray-50 via-purple-50/20 to-blue-50/20">
-      {/* Enhanced Header */}
       <div className="bg-white border-b border-gray-200 px-6 py-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-4">
@@ -204,7 +202,6 @@ const EnhancedDashboardGrid: React.FC<EnhancedDashboardGridProps> = ({
           </div>
           
           <div className="flex items-center space-x-2">
-            {/* View Mode Selector */}
             <div className="flex items-center bg-gray-100 rounded-lg p-1">
               <Button
                 variant={viewMode === 'grid' ? 'default' : 'ghost'}
@@ -262,7 +259,6 @@ const EnhancedDashboardGrid: React.FC<EnhancedDashboardGridProps> = ({
           </div>
         </div>
 
-        {/* Quick Stats Bar */}
         <div className="flex items-center space-x-6 mt-4">
           <div className="flex items-center space-x-2">
             <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
@@ -279,7 +275,6 @@ const EnhancedDashboardGrid: React.FC<EnhancedDashboardGridProps> = ({
         </div>
       </div>
 
-      {/* Dashboard Content */}
       <ScrollArea className="flex-1 p-6">
         {tiles.length === 0 ? (
           <Card className="border-dashed border-2 border-gray-300 bg-gray-50/50">
@@ -319,7 +314,6 @@ const EnhancedDashboardGrid: React.FC<EnhancedDashboardGridProps> = ({
         )}
       </ScrollArea>
 
-      {/* Insights Modal */}
       {showInsightsModal && selectedTile && (
         <InsightsSummary
           insights={selectedTile.card.result_data}

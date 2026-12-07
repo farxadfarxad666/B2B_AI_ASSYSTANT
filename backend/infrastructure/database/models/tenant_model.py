@@ -21,5 +21,4 @@ class TenantModel(Base):
     created_at = Column(DateTime, default=datetime.now)
     updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
     
-    # Relationships
     activity_logs = relationship("ActivityLogModel", back_populates="tenant", cascade="all, delete-orphan")

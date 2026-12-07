@@ -1,7 +1,4 @@
-"""
-Enhanced AI Intelligence Coordinator
-Integrates all advanced AI components for superior query processing
-"""
+"""Enhanced AI Intelligence Coordinator"""
 
 import asyncio
 from typing import Dict, List, Any, Optional, Tuple
@@ -11,7 +8,6 @@ import json
 import structlog
 import os
 
-# Import existing components
 from .ai_coordinator import AIIntelligenceCoordinator
 from .query_intent_classifier import QueryIntentClassifier, QueryIntent
 from .contextual_memory import ContextualMemory
@@ -23,30 +19,19 @@ logger = structlog.get_logger()
 
 
 class EnhancedAICoordinator(AIIntelligenceCoordinator):
-    """
-    Enhanced AI Coordinator with advanced intelligence capabilities:
-    - Intent classification
-    - Contextual memory
-    - Multi-model orchestration
-    - Reinforcement learning
-    - Success scoring
-    """
+    """Enhanced AI Coordinator with advanced intelligence capabilities:"""
     
     def __init__(self, llm_service=None, pool=None, redis_client=None):
-        # Initialize parent coordinator
         super().__init__(llm_service)
         
-        # Initialize new advanced components
         self.intent_classifier = QueryIntentClassifier()
         self.contextual_memory = ContextualMemory(pool=pool, redis_client=redis_client)
         self.model_orchestrator = AIModelOrchestrator()
         self.reinforcement_learning = QueryReinforcementLearning(pool=pool)
         self.success_scorer = QuerySuccessScorer()
         
-        # Session management
         self.active_sessions = {}
         
-        # Enhanced configuration
         self.enhanced_config = {
             'enable_intent_classification': True,
             'enable_contextual_memory': True,
@@ -55,10 +40,9 @@ class EnhancedAICoordinator(AIIntelligenceCoordinator):
             'enable_success_scoring': True,
             'session_timeout_minutes': 30,
             'learning_batch_size': 10,
-            'model_selection_strategy': 'adaptive'  # adaptive, cost_optimized, quality_first
+            'model_selection_strategy': 'adaptive'
         }
         
-        # Performance metrics
         self.enhanced_metrics = {
             'intents_classified': 0,
             'contexts_utilized': 0,
@@ -72,10 +56,8 @@ class EnhancedAICoordinator(AIIntelligenceCoordinator):
     async def initialize(self):
         """Initialize all enhanced components"""
         try:
-            # Initialize parent
             await self.initialize_learning_system()
             
-            # Initialize new components
             await self.contextual_memory.initialize()
             await self.reinforcement_learning.initialize()
             
@@ -93,12 +75,9 @@ class EnhancedAICoordinator(AIIntelligenceCoordinator):
         session_id: Optional[str] = None,
         user_feedback: Optional[float] = None
     ) -> Dict[str, Any]:
-        """
-        Process query with enhanced AI intelligence
-        """
+        """Process query with enhanced AI intelligence"""
         start_time = datetime.now()
         
-        # 1. Session and Context Management
         if session_id:
             if session_id not in self.active_sessions:
                 session = await self.contextual_memory.create_session(
@@ -110,7 +89,6 @@ class EnhancedAICoordinator(AIIntelligenceCoordinator):
         else:
             session = None
             
-        # 2. Get contextual information
         context = {}
         if session:
             context = await self.contextual_memory.get_relevant_context(
@@ -118,7 +96,6 @@ class EnhancedAICoordinator(AIIntelligenceCoordinator):
             )
             self.enhanced_metrics['contexts_utilized'] += 1
             
-        # 3. Classify query intent
         classification = self.intent_classifier.classify_intent(query, context)
         self.enhanced_metrics['intents_classified'] += 1
         
@@ -129,12 +106,10 @@ class EnhancedAICoordinator(AIIntelligenceCoordinator):
             complexity=classification.complexity_score
         )
         
-        # 4. Get user preferences
         user_prefs = await self.contextual_memory.get_user_preferences(
             user_id, tenant_id
         )
         
-        # 5. Prepare RL state
         rl_state = self.reinforcement_learning.get_state_representation(
             query,
             {
@@ -145,13 +120,11 @@ class EnhancedAICoordinator(AIIntelligenceCoordinator):
             }
         )
         
-        # 6. Select action using RL
         rl_action = self.reinforcement_learning.select_action(
             rl_state,
             exploit=(self.enhanced_config['model_selection_strategy'] == 'quality_first')
         )
         
-        # 7. Route to appropriate model
         routing = await self.model_orchestrator.route_query(
             query=query,
             intent=classification.primary_intent.value,
@@ -167,7 +140,6 @@ class EnhancedAICoordinator(AIIntelligenceCoordinator):
         
         self.enhanced_metrics['models_orchestrated'] += 1
         
-        # 8. Process with selected approach
         result = await self._execute_with_selected_model(
             query=query,
             routing=routing,
@@ -177,7 +149,6 @@ class EnhancedAICoordinator(AIIntelligenceCoordinator):
             context=context
         )
         
-        # 9. Score the result
         success_score = self.success_scorer.score_query_result(
             query=query,
             result=result,
@@ -191,7 +162,6 @@ class EnhancedAICoordinator(AIIntelligenceCoordinator):
         
         self.enhanced_metrics['success_scores'].append(success_score.total_score)
         
-        # 10. Learn from the episode
         rl_reward = self.reinforcement_learning.calculate_reward(
             rl_state,
             rl_action,
@@ -209,7 +179,6 @@ class EnhancedAICoordinator(AIIntelligenceCoordinator):
         )
         self.enhanced_metrics['learning_episodes'] += 1
         
-        # 11. Update session context
         if session:
             await self.contextual_memory.update_session_context(
                 session_id,
@@ -222,7 +191,6 @@ class EnhancedAICoordinator(AIIntelligenceCoordinator):
                 }
             )
             
-        # 12. Prepare enhanced response
         elapsed_time = (datetime.now() - start_time).total_seconds() * 1000
         
         enhanced_result = {
@@ -267,24 +235,19 @@ class EnhancedAICoordinator(AIIntelligenceCoordinator):
     ) -> Dict[str, Any]:
         """Execute query with the selected model and approach"""
         
-        # Determine execution strategy based on intent and routing
         if classification.primary_intent == QueryIntent.PREDICTIVE:
-            # Use specialized predictive modeling
             return await self._execute_predictive_query(
                 query, routing, schema, context
             )
         elif classification.primary_intent == QueryIntent.ANOMALY_DETECTION:
-            # Use anomaly detection pipeline
             return await self._execute_anomaly_detection(
                 query, routing, schema, context
             )
         elif routing.selected_model.type.value == "embedding":
-            # Use vector similarity search
             return await self._execute_vector_search(
                 query, routing, context
             )
         else:
-            # Use standard intelligent processing
             return await self.process_intelligent_query(
                 question=query,
                 connection_id=connection_id,
@@ -300,7 +263,6 @@ class EnhancedAICoordinator(AIIntelligenceCoordinator):
         context: Dict
     ) -> Dict[str, Any]:
         """Execute predictive/forecasting query"""
-        # Simplified implementation - would integrate with ML models
         return {
             'type': 'predictive',
             'query': query,
@@ -317,7 +279,6 @@ class EnhancedAICoordinator(AIIntelligenceCoordinator):
         context: Dict
     ) -> Dict[str, Any]:
         """Execute anomaly detection query"""
-        # Simplified implementation - would integrate with statistical models
         return {
             'type': 'anomaly_detection',
             'query': query,
@@ -367,7 +328,6 @@ class EnhancedAICoordinator(AIIntelligenceCoordinator):
             'optimization_recommendations': []
         }
         
-        # Get optimization recommendations for common query patterns
         if self.enhanced_metrics['intents_classified'] > 0:
             sample_state = self.reinforcement_learning.get_state_representation(
                 "sample query",
@@ -382,7 +342,6 @@ class EnhancedAICoordinator(AIIntelligenceCoordinator):
         
     def _get_intent_distribution(self) -> Dict[str, int]:
         """Get distribution of query intents"""
-        # This would track actual intents over time
         return {
             'aggregation': 30,
             'exploration': 25,
@@ -398,7 +357,6 @@ class EnhancedAICoordinator(AIIntelligenceCoordinator):
         user_id: UUID
     ):
         """Update learning based on user feedback"""
-        # Update prompt performance if applicable
         await self.reinforcement_learning.update_prompt_performance(
             category='general',
             template_index=0,

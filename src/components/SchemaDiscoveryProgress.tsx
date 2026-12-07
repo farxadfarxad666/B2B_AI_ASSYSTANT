@@ -72,7 +72,6 @@ const SchemaDiscoveryProgress: React.FC<SchemaDiscoveryProgressProps> = ({
   useEffect(() => {
     if (!isVisible) return;
 
-    // Simulate progress updates
     const progressInterval = setInterval(() => {
       setProgress(prev => {
         if (prev >= 100) {
@@ -86,7 +85,6 @@ const SchemaDiscoveryProgress: React.FC<SchemaDiscoveryProgressProps> = ({
       });
     }, 100);
 
-    // Simulate step updates
     const stepInterval = setInterval(() => {
       setCurrentStep(prev => {
         if (prev >= steps.length - 1) {
@@ -104,7 +102,6 @@ const SchemaDiscoveryProgress: React.FC<SchemaDiscoveryProgressProps> = ({
   }, [isVisible, onComplete]);
 
   useEffect(() => {
-    // Update step states based on current step
     const updatedSteps = steps.map((step, index) => {
       if (index < currentStep) {
         return { ...step, status: 'completed' as const };
@@ -115,7 +112,6 @@ const SchemaDiscoveryProgress: React.FC<SchemaDiscoveryProgressProps> = ({
     });
     setStepStates(updatedSteps);
 
-    // Update message based on current step
     const messages = [
       'Connecting to your database securely...',
       'Discovering tables and analyzing structure...',
@@ -125,7 +121,6 @@ const SchemaDiscoveryProgress: React.FC<SchemaDiscoveryProgressProps> = ({
     ];
     setMessage(messages[currentStep] || 'Processing...');
 
-    // Simulate stats updates
     if (currentStep === 1) {
       setStats({ tables: 19, columns: 0, relationships: 0 });
     } else if (currentStep === 2) {
@@ -140,7 +135,6 @@ const SchemaDiscoveryProgress: React.FC<SchemaDiscoveryProgressProps> = ({
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
       <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-2xl w-full mx-4">
-        {/* Header */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full mb-4">
             <ArrowPathIcon className="w-8 h-8 text-white animate-spin" />
@@ -153,7 +147,6 @@ const SchemaDiscoveryProgress: React.FC<SchemaDiscoveryProgressProps> = ({
           </p>
         </div>
 
-        {/* Progress Bar */}
         <div className="mb-8">
           <div className="flex justify-between text-sm text-gray-600 mb-2">
             <span>{message}</span>
@@ -169,7 +162,6 @@ const SchemaDiscoveryProgress: React.FC<SchemaDiscoveryProgressProps> = ({
           </div>
         </div>
 
-        {/* Steps */}
         <div className="space-y-3 mb-8">
           {stepStates.map((step, index) => (
             <div 
@@ -213,7 +205,6 @@ const SchemaDiscoveryProgress: React.FC<SchemaDiscoveryProgressProps> = ({
           ))}
         </div>
 
-        {/* Stats */}
         {(stats.tables > 0 || stats.columns > 0 || stats.relationships > 0) && (
           <div className="bg-gradient-to-r from-blue-50 to-purple-50 rounded-lg p-4">
             <div className="grid grid-cols-3 gap-4 text-center">
@@ -233,7 +224,6 @@ const SchemaDiscoveryProgress: React.FC<SchemaDiscoveryProgressProps> = ({
           </div>
         )}
 
-        {/* Info */}
         <div className="mt-6 text-center">
           <p className="text-sm text-gray-500">
             This one-time process ensures accurate query results. 

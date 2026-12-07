@@ -35,12 +35,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           const userData = authService.getUser();
           setUser(userData);
           
-          // Optionally verify with server
           try {
             const currentUser = await authService.getCurrentUser();
             setUser(currentUser);
           } catch (error) {
-            // Token might be expired, clear local storage
             await authService.logout();
             setUser(null);
           }
@@ -80,7 +78,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     try {
       setLoading(true);
       await authService.register(userData);
-      // Don't auto-login after registration, redirect to login page
     } catch (error) {
       throw error;
     } finally {
@@ -95,7 +92,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       setUser(null);
     } catch (error) {
       console.error('Logout error:', error);
-      // Even if logout request fails, clear local state
       setUser(null);
     } finally {
       setLoading(false);

@@ -109,9 +109,8 @@ export class DatabaseManager {
     const startTime = Date.now();
     
     try {
-      // Add LIMIT if not present and not a destructive operation
       const limitedQuery = this.addLimitToQuery(query, limit);
-      console.error('🔍 Executing query:', limitedQuery);
+      console.error('Executing query:', limitedQuery);
       
       let result: any;
       
@@ -166,12 +165,10 @@ export class DatabaseManager {
   private addLimitToQuery(query: string, limit: number): string {
     const upperQuery = query.toUpperCase().trim();
     
-    // Don't add LIMIT to queries that already have it or are not SELECT statements
     if (upperQuery.includes('LIMIT') || !upperQuery.startsWith('SELECT')) {
       return query;
     }
     
-    // Remove trailing semicolon before adding LIMIT
     const cleanQuery = query.trim().replace(/;$/, '');
     return `${cleanQuery} LIMIT ${limit}`;
   }

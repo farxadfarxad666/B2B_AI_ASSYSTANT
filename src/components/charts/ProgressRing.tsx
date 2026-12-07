@@ -65,7 +65,6 @@ const ProgressRing: React.FC<ProgressRingProps> = ({
         height={size}
         className="transform -rotate-90 transition-transform duration-300 hover:scale-110"
       >
-        {/* Background circle */}
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -75,7 +74,6 @@ const ProgressRing: React.FC<ProgressRingProps> = ({
           fill="none"
         />
         
-        {/* Progress circle */}
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -93,7 +91,6 @@ const ProgressRing: React.FC<ProgressRingProps> = ({
         />
       </svg>
       
-      {/* Center content */}
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         {showPercentage && (
           <span className="text-lg font-bold text-gray-900">

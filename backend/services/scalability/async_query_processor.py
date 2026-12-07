@@ -1,8 +1,4 @@
-"""Asynchronous Query Processor with batch and streaming capabilities.
-
-This module provides advanced async processing features including batch query
-execution, result streaming, and pipeline processing for optimal performance.
-"""
+"""Asynchronous Query Processor with batch and streaming capabilities."""
 
 import asyncio
 import json
@@ -33,10 +29,10 @@ class ProcessingMode(Enum):
 
 class BatchStrategy(Enum):
     """Batch processing strategies."""
-    TIME_BASED = "time_based"  # Batch by time window
-    SIZE_BASED = "size_based"  # Batch by number of queries
-    ADAPTIVE = "adaptive"  # Adapt based on load
-    PRIORITY = "priority"  # Batch by priority groups
+    TIME_BASED = "time_based"
+    SIZE_BASED = "size_based"
+    ADAPTIVE = "adaptive"
+    PRIORITY = "priority"
 
 
 @dataclass
@@ -45,7 +41,7 @@ class QueryRequest:
     request_id: str
     query: str
     database_id: str
-    priority: int = 5  # 1-10, higher is more important
+    priority: int = 5
     timeout: Optional[float] = None
     metadata: Dict[str, Any] = field(default_factory=dict)
     created_at: datetime = field(default_factory=datetime.utcnow)
@@ -71,10 +67,10 @@ class QueryResult:
 class BatchConfig:
     """Configuration for batch processing."""
     max_batch_size: int = 100
-    max_wait_time: float = 1.0  # seconds
+    max_wait_time: float = 1.0
     min_batch_size: int = 10
     priority_groups: List[Tuple[int, int]] = field(default_factory=lambda: [(8, 10), (5, 7), (1, 4)])
-    adaptive_threshold: float = 0.8  # CPU threshold for adaptive batching
+    adaptive_threshold: float = 0.8
 
 
 @dataclass
@@ -131,23 +127,18 @@ class AsyncQueryProcessor:
         self.batch_config = batch_config or BatchConfig()
         self.stream_config = stream_config or StreamConfig()
         
-        # Query queues
         self.pending_queue: Queue[QueryRequest] = Queue(maxsize=10000)
         self.priority_queues: Dict[int, Queue[QueryRequest]] = {}
         self._init_priority_queues()
         
-        # Batch management
         self.active_batches: Dict[str, QueryBatch] = {}
         self.batch_results: Dict[str, List[QueryResult]] = {}
         
-        # Stream management  
         self.active_streams: Dict[str, 'QueryStream'] = {}
         self.stream_buffers: Dict[str, Queue] = {}
         
-        # Pipeline management
         self.pipelines: Dict[str, 'QueryPipeline'] = {}
         
-        # Statistics
         self.stats = {
             'total_queries': 0,
             'completed_queries': 0,
@@ -158,12 +149,10 @@ class AsyncQueryProcessor:
             'avg_execution_time': 0
         }
         
-        # Background tasks
         self._batch_processor_task: Optional[asyncio.Task] = None
         self._stream_processor_task: Optional[asyncio.Task] = None
         self._stats_task: Optional[asyncio.Task] = None
         
-        # Execution function (to be injected)
         self.execute_query_fn: Optional[Callable] = None
         
     def _init_priority_queues(self):
@@ -176,7 +165,6 @@ class AsyncQueryProcessor:
         """Initialize the processor."""
         self.execute_query_fn = execute_fn
         
-        # Start background tasks
         self._batch_processor_task = asyncio.create_task(self._batch_processor_loop())
         self._stream_processor_task = asyncio.create_task(self._stream_processor_loop())
         self._stats_task = asyncio.create_task(self._stats_collection_loop())
@@ -207,21 +195,17 @@ class AsyncQueryProcessor:
         self.stats['total_queries'] += 1
         
         if mode == ProcessingMode.SINGLE:
-            # Execute immediately
             return await self._execute_single(request)
             
         elif mode == ProcessingMode.BATCH:
-            # Add to batch queue
             await self._add_to_batch(request)
             return request_id
             
         elif mode == ProcessingMode.STREAM:
-            # Create stream
             stream = await self._create_stream(request)
             return stream.stream_id
             
         elif mode == ProcessingMode.PIPELINE:
-            # Add to pipeline
             pipeline = await self._get_or_create_pipeline(database_id)
             await pipeline.add_query(request)
             return request_id
@@ -234,7 +218,6 @@ class AsyncQueryProcessor:
             if not self.execute_query_fn:
                 raise RuntimeError("Execute function not set")
             
-            # Execute with timeout
             if request.timeout:
                 result_data = await asyncio.wait_for(
                     self.execute_query_fn(request.query, request.database_id),
@@ -255,7 +238,6 @@ class AsyncQueryProcessor:
             
             self.stats['completed_queries'] += 1
             
-            # Call callback if provided
             if request.callback:
                 await request.callback(result)
             
@@ -283,28 +265,23 @@ class AsyncQueryProcessor:
     
     async def _add_to_batch(self, request: QueryRequest):
         """Add query to appropriate batch."""
-        # Find or create batch for priority group
         batch = self._get_or_create_batch(request.priority)
         batch.add_query(request)
         
-        # Check if batch is ready
         if batch.is_ready(self.batch_config):
             await self._execute_batch(batch)
     
     def _get_or_create_batch(self, priority: int) -> QueryBatch:
         """Get existing batch or create new one for priority."""
-        # Find priority group
         strategy = BatchStrategy.PRIORITY
         
         for batch in self.active_batches.values():
             if batch.strategy == strategy:
-                # Check if batch accepts this priority
                 avg_priority = batch.get_priority()
-                if abs(avg_priority - priority) <= 2:  # Within range
+                if abs(avg_priority - priority) <= 2:
                     if len(batch.queries) < self.batch_config.max_batch_size:
                         return batch
         
-        # Create new batch
         batch_id = str(uuid4())
         batch = QueryBatch(batch_id, strategy)
         self.active_batches[batch_id] = batch
@@ -320,28 +297,22 @@ class AsyncQueryProcessor:
                    batch_id=batch.batch_id,
                    size=len(batch.queries))
         
-        # Group queries by database
         db_groups = defaultdict(list)
         for query in batch.queries:
             db_groups[query.database_id].append(query)
         
-        # Execute in parallel per database
         tasks = []
         for db_id, queries in db_groups.items():
-            # Combine queries if possible
             if self._can_combine_queries(queries):
                 combined_query = self._combine_queries(queries)
                 task = self._execute_combined(combined_query, db_id, queries)
             else:
-                # Execute individually in parallel
                 for query in queries:
                     task = self._execute_single(query)
                     tasks.append(task)
         
-        # Wait for all to complete
         results = await asyncio.gather(*tasks, return_exceptions=True)
         
-        # Store results
         for i, query in enumerate(batch.queries):
             if i < len(results):
                 if isinstance(results[i], QueryResult):
@@ -355,17 +326,14 @@ class AsyncQueryProcessor:
         
         batch.completed_at = datetime.utcnow()
         
-        # Update stats
         execution_time = (batch.completed_at - batch.started_at).total_seconds()
         self.stats['avg_batch_size'] = (
             (self.stats['avg_batch_size'] * (self.stats['total_batches'] - 1) + 
              len(batch.queries)) / self.stats['total_batches']
         )
         
-        # Clean up
         del self.active_batches[batch.batch_id]
         
-        # Notify callbacks
         for query in batch.queries:
             if query.callback:
                 result = batch.results.get(query.request_id)
@@ -377,12 +345,10 @@ class AsyncQueryProcessor:
         if len(queries) < 2:
             return False
         
-        # Check if all are SELECT queries on same table
         first_query = queries[0].query.strip().upper()
         if not first_query.startswith('SELECT'):
             return False
         
-        # Simple check - can be enhanced
         base_table = self._extract_table_name(queries[0].query)
         if not base_table:
             return False
@@ -395,13 +361,11 @@ class AsyncQueryProcessor:
     
     def _extract_table_name(self, query: str) -> Optional[str]:
         """Extract main table name from query."""
-        # Simple extraction - can be enhanced with proper SQL parsing
         query_upper = query.upper()
         from_idx = query_upper.find('FROM')
         if from_idx == -1:
             return None
         
-        # Get next word after FROM
         parts = query_upper[from_idx + 4:].strip().split()
         if parts:
             return parts[0].strip(',')
@@ -409,7 +373,6 @@ class AsyncQueryProcessor:
     
     def _combine_queries(self, queries: List[QueryRequest]) -> str:
         """Combine multiple queries into one."""
-        # Simple UNION ALL combination - can be enhanced
         combined_parts = []
         for query in queries:
             combined_parts.append(f"({query.query})")
@@ -426,20 +389,18 @@ class AsyncQueryProcessor:
         try:
             result_data = await self.execute_query_fn(combined_query, database_id)
             
-            # Split results (simplified - would need proper logic)
             results = []
             for query in original_queries:
                 results.append(QueryResult(
                     request_id=query.request_id,
                     success=True,
-                    data=result_data,  # Would need to split properly
+                    data=result_data,
                     execution_time=0.0
                 ))
             
             return results
             
         except Exception as e:
-            # Return errors for all queries
             return [
                 QueryResult(
                     request_id=q.request_id,
@@ -459,7 +420,6 @@ class AsyncQueryProcessor:
         self.active_streams[stream.stream_id] = stream
         self.stats['active_streams'] += 1
         
-        # Start streaming
         asyncio.create_task(self._stream_query(stream))
         
         return stream
@@ -467,7 +427,6 @@ class AsyncQueryProcessor:
     async def _stream_query(self, stream: 'QueryStream'):
         """Execute query with streaming results."""
         try:
-            # Execute query with streaming
             async for chunk in self._execute_streaming(
                 stream.request.query,
                 stream.request.database_id,
@@ -475,9 +434,8 @@ class AsyncQueryProcessor:
             ):
                 await stream.add_chunk(chunk)
                 
-                # Check backpressure
                 if stream.get_buffer_usage() > stream.config.backpressure_threshold:
-                    await asyncio.sleep(0.1)  # Slow down
+                    await asyncio.sleep(0.1)
             
             await stream.complete()
             
@@ -494,8 +452,6 @@ class AsyncQueryProcessor:
         chunk_size: int
     ) -> AsyncIterator[List[Dict]]:
         """Execute query and yield results in chunks."""
-        # This would integrate with actual database streaming
-        # Simplified implementation
         
         result = await self.execute_query_fn(query, database_id)
         
@@ -540,12 +496,10 @@ class AsyncQueryProcessor:
             try:
                 await asyncio.sleep(self.batch_config.max_wait_time)
                 
-                # Check for ready batches
                 for batch in list(self.active_batches.values()):
                     if batch.is_ready(self.batch_config):
                         await self._execute_batch(batch)
                     elif len(batch.queries) >= self.batch_config.min_batch_size:
-                        # Check age
                         age = (datetime.utcnow() - batch.created_at).total_seconds()
                         if age >= self.batch_config.max_wait_time:
                             await self._execute_batch(batch)
@@ -559,7 +513,6 @@ class AsyncQueryProcessor:
             try:
                 await asyncio.sleep(1)
                 
-                # Monitor stream health
                 for stream in list(self.active_streams.values()):
                     if stream.is_stale():
                         logger.warning("Stale stream detected",
@@ -600,7 +553,6 @@ class AsyncQueryProcessor:
         start_time = datetime.utcnow()
         
         while (datetime.utcnow() - start_time).total_seconds() < timeout:
-            # Check batch results
             for batch in self.active_batches.values():
                 if request_id in batch.results:
                     return batch.results[request_id]
@@ -613,7 +565,6 @@ class AsyncQueryProcessor:
         """Shutdown the processor."""
         logger.info("Shutting down async query processor")
         
-        # Cancel background tasks
         if self._batch_processor_task:
             self._batch_processor_task.cancel()
         if self._stream_processor_task:
@@ -621,12 +572,10 @@ class AsyncQueryProcessor:
         if self._stats_task:
             self._stats_task.cancel()
         
-        # Complete remaining batches
         for batch in self.active_batches.values():
             if batch.queries:
                 await self._execute_batch(batch)
         
-        # Close streams
         for stream in self.active_streams.values():
             await stream.close()
 
@@ -652,7 +601,6 @@ class QueryStream:
             await self.buffer.put(item)
             self.total_items += 1
             
-            # Checkpoint if needed
             if self.total_items % self.config.checkpoint_interval == 0:
                 await self._checkpoint()
     
@@ -680,7 +628,6 @@ class QueryStream:
     async def close(self):
         """Close the stream."""
         self.is_complete = True
-        # Clear buffer
         while not self.buffer.empty():
             try:
                 self.buffer.get_nowait()
@@ -724,7 +671,6 @@ class QueryPipeline:
         """Add a query to the pipeline."""
         await self.queue.put(request)
         
-        # Start pipeline if not running
         if not self.is_running:
             asyncio.create_task(self._run_pipeline())
     
@@ -736,12 +682,10 @@ class QueryPipeline:
             while not self.queue.empty():
                 request = await self.queue.get()
                 
-                # Process through stages
                 result = request
                 for stage in self.stages:
                     result = await stage(result)
                 
-                # Store result
                 if isinstance(result, QueryResult):
                     self.results[request.request_id] = result
                 

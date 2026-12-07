@@ -25,7 +25,6 @@ const MiniDonutChart: React.FC<MiniDonutChartProps> = ({
   return (
     <div className="relative" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="transform -rotate-90">
-        {/* Background circle */}
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -35,7 +34,6 @@ const MiniDonutChart: React.FC<MiniDonutChartProps> = ({
           fill="none"
         />
         
-        {/* Data segments */}
         {data.slice(0, 5).map((item, index) => {
           const percentage = (item.value / total) * 100;
           const strokeDasharray = `${(percentage / 100) * circumference} ${circumference}`;
@@ -61,7 +59,6 @@ const MiniDonutChart: React.FC<MiniDonutChartProps> = ({
         })}
       </svg>
       
-      {/* Center text */}
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <div className="text-lg font-bold text-gray-900">
           {data.length}

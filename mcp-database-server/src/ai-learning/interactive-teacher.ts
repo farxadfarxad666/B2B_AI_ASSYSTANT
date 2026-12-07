@@ -30,15 +30,11 @@ export class InteractiveAITeacher {
   }
   
   private initializeCommonPatterns() {
-    // Common SQL mistakes and corrections
     this.commonMistakes.set('database_type', 'This is not a real table name');
     this.commonMistakes.set('WITH MATERIALIZED', 'PostgreSQL uses WITH (not MATERIALIZED)');
     this.commonMistakes.set('SUM(totaldue)', 'Should use line item totals, not order totals');
   }
   
-  /**
-   * Analyze a failed query and generate interactive questions
-   */
   async analyzeFailure(failure: QueryFailure): Promise<{
     questions: string[];
     suggestions: string[];
@@ -48,14 +44,12 @@ export class InteractiveAITeacher {
     const questions: string[] = [];
     const suggestions: string[] = [];
     
-    // Check for non-existent tables
     if (failure.error.includes('does not exist') || failure.error.includes('UndefinedTableError')) {
       const tableMatch = failure.error.match(/relation "([^"]+)"/);
       if (tableMatch) {
         const badTable = tableMatch[1];
         issues.push(`Table '${badTable}' does not exist`);
         
-        // Get actual tables from the database
         const actualTables = await this.getActualTables(failure.context.userIntent);
         
         questions.push(
@@ -70,7 +64,6 @@ export class InteractiveAITeacher {
       }
     }
     
-    // Check for syntax errors
     if (failure.error.includes('syntax error')) {
       const syntaxMatch = failure.error.match(/syntax error at or near "([^"]+)"/);
       if (syntaxMatch) {
@@ -82,7 +75,6 @@ export class InteractiveAITeacher {
           `What is the correct PostgreSQL syntax for this operation?`
         );
         
-        // Check common mistakes
         if (failure.query.includes('WITH MATERIALIZED')) {
           suggestions.push(
             `PostgreSQL doesn't use 'MATERIALIZED' in WITH clauses.`,
@@ -92,7 +84,6 @@ export class InteractiveAITeacher {
       }
     }
     
-    // Check for wrong column usage
     if (failure.error.includes('column') && failure.error.includes('does not exist')) {
       const columnMatch = failure.error.match(/column "([^"]+)"/);
       if (columnMatch) {
@@ -113,9 +104,6 @@ export class InteractiveAITeacher {
     };
   }
   
-  /**
-   * Learn from user's correction
-   */
   async learnFromCorrection(
     originalQuery: string,
     correctedQuery: string,
@@ -130,22 +118,17 @@ export class InteractiveAITeacher {
       patterns
     };
     
-    // Store learning for future reference
     const queryPattern = this.extractQueryPattern(originalQuery);
     if (!this.learningHistory.has(queryPattern)) {
       this.learningHistory.set(queryPattern, []);
     }
     this.learningHistory.get(queryPattern)!.push(feedback);
     
-    // Save to persistent storage (can be connected to your AI Intelligence system)
     await this.persistLearning(feedback);
     
     return feedback;
   }
   
-  /**
-   * Interactive correction session
-   */
   async interactiveCorrection(
     failedQuery: string,
     error: string,
@@ -166,22 +149,19 @@ export class InteractiveAITeacher {
     
     const analysis = await this.analyzeFailure(failure);
     
-    // Generate interactive prompt
-    console.log('\n🤖 AI Learning Assistant:');
+    console.log('\nAI Learning Assistant:');
     console.log('I encountered an error and need your help to learn:');
-    console.log('\n📝 What I tried:');
+    console.log('\nWhat I tried:');
     console.log(failedQuery);
-    console.log('\n❌ Error:');
+    console.log('\nError:');
     console.log(error);
-    console.log('\n🔍 Issues detected:');
+    console.log('\nIssues detected:');
     analysis.detectedIssues.forEach(issue => console.log(`  - ${issue}`));
-    console.log('\n💡 Suggestions:');
+    console.log('\nSuggestions:');
     analysis.suggestions.forEach(suggestion => console.log(`  - ${suggestion}`));
-    console.log('\n❓ Questions:');
+    console.log('\nQuestions:');
     analysis.questions.forEach(question => console.log(`  - ${question}`));
     
-    // In a real implementation, this would be interactive
-    // For now, we'll apply automatic corrections based on patterns
     const correctedQuery = await this.applySuggestions(failedQuery, analysis.suggestions);
     
     return {
@@ -194,19 +174,14 @@ export class InteractiveAITeacher {
     };
   }
   
-  /**
-   * Get suggested corrections based on learning history
-   */
   getSuggestedCorrection(query: string): string | null {
     const pattern = this.extractQueryPattern(query);
     const history = this.learningHistory.get(pattern);
     
     if (history && history.length > 0) {
-      // Return the most recent successful correction
       return history[history.length - 1].correctedQuery;
     }
     
-    // Check for common mistakes
     for (const [mistake, correction] of this.commonMistakes) {
       if (query.includes(mistake)) {
         return query.replace(mistake, correction);
@@ -217,8 +192,6 @@ export class InteractiveAITeacher {
   }
   
   private async getActualTables(userIntent: string): Promise<string[]> {
-    // This would connect to your actual database
-    // For now, returning common tables based on intent
     if (userIntent.toLowerCase().includes('sales') || userIntent.toLowerCase().includes('product')) {
       return [
         'sales.salesorderheader',
@@ -234,7 +207,6 @@ export class InteractiveAITeacher {
   private extractPatterns(original: string, corrected: string): LearningFeedback['patterns'] {
     const patterns: LearningFeedback['patterns'] = [];
     
-    // Detect table name corrections
     const originalTables = this.extractTablesFromQuery(original);
     const correctedTables = this.extractTablesFromQuery(corrected);
     
@@ -245,7 +217,6 @@ export class InteractiveAITeacher {
       });
     }
     
-    // Detect aggregation corrections
     if (original.includes('SUM(') && corrected.includes('SUM(')) {
       const origSum = original.match(/SUM\(([^)]+)\)/)?.[1];
       const corrSum = corrected.match(/SUM\(([^)]+)\)/)?.[1];
@@ -257,7 +228,6 @@ export class InteractiveAITeacher {
       }
     }
     
-    // Detect syntax corrections
     if (original.includes('WITH MATERIALIZED') && !corrected.includes('MATERIALIZED')) {
       patterns.push({
         mistakeType: 'syntax',
@@ -284,7 +254,6 @@ export class InteractiveAITeacher {
   }
   
   private extractQueryPattern(query: string): string {
-    // Create a pattern by removing specific values
     return query
       .replace(/'\d{4}-\d{2}-\d{2}'/g, '<DATE>')
       .replace(/\d+/g, '<NUMBER>')
@@ -301,7 +270,6 @@ export class InteractiveAITeacher {
         const tryMatch = suggestion.match(/Try:\s*(.+?)(?:\s+instead|\s*$)/);
         if (tryMatch) {
           const replacement = tryMatch[1];
-          // Apply the suggestion
           if (suggestion.includes('WITH aggregated AS')) {
             corrected = corrected.replace('WITH MATERIALIZED aggregated AS', 'WITH aggregated AS');
           }
@@ -313,11 +281,8 @@ export class InteractiveAITeacher {
   }
   
   private async persistLearning(feedback: LearningFeedback): Promise<void> {
-    // This would save to your backend/database
-    // Could connect to your AI Intelligence QueryLearningSystem
-    console.log('💾 Saving learning feedback:', feedback);
+    console.log('Saving learning feedback:', feedback);
     
-    // Send to your backend API
     try {
       await fetch('http://localhost:8000/api/v1/ai/learning/feedback', {
         method: 'POST',
@@ -329,9 +294,6 @@ export class InteractiveAITeacher {
     }
   }
   
-  /**
-   * Export learnings for AI Intelligence system
-   */
   exportLearnings(): {
     patterns: Map<string, string>;
     history: Map<string, LearningFeedback[]>;

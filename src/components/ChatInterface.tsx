@@ -127,11 +127,9 @@ const ChatInterface = () => {
     setSelectedVizSpec(vizSpec);
     
     try {
-      // Get user's personal collection
       const collectionResponse = await api.post('/collections/ensure-personal');
       const collectionId = collectionResponse.data.collection_id;
       
-      // Get dashboards in personal collection
       const dashboardsResponse = await api.get(`/dashboards?collection_id=${collectionId}`);
       setDashboards(dashboardsResponse.data);
       
@@ -147,13 +145,11 @@ const ChatInterface = () => {
 
     try {
       if (dashboardId) {
-        // Add to existing dashboard
         await api.post('/chat/add-to-dashboard', {
           ...selectedVizSpec,
           dashboard_id: dashboardId
         });
       } else if (newDashboardName.trim()) {
-        // Create new dashboard
         await api.post('/chat/add-to-dashboard', {
           ...selectedVizSpec,
           dashboard_name: newDashboardName
@@ -182,7 +178,6 @@ const ChatInterface = () => {
 
   return (
     <div className="flex-1 flex flex-col bg-gradient-to-br from-blue-50 to-indigo-50">
-      {/* Chat Header */}
       <div className="bg-white/80 backdrop-blur-sm border-b border-gray-200 p-6 shadow-sm">
         <div className="flex items-center space-x-3">
           <div className="w-10 h-10 bg-gradient-to-r from-blue-600 to-purple-600 rounded-full flex items-center justify-center">
@@ -195,7 +190,6 @@ const ChatInterface = () => {
         </div>
       </div>
 
-      {/* Messages */}
       <div className="flex-1 overflow-y-auto p-6 space-y-6">
         {messages.map((message) => (
           <div key={message.id} className={`flex ${message.type === 'user' ? 'justify-end' : 'justify-start'}`}>
@@ -218,7 +212,6 @@ const ChatInterface = () => {
               }`}>
                 <p className="leading-relaxed">{message.content}</p>
                 
-                {/* Show visualization preview */}
                 {message.previewData && message.vizSpec && (
                   <div className="mt-4 p-3 bg-gray-50 rounded-lg">
                     <div className="flex items-center space-x-2 mb-2">
@@ -227,7 +220,6 @@ const ChatInterface = () => {
                     </div>
                     <div className="text-sm text-gray-600 mb-3">{message.vizSpec.description}</div>
                     
-                    {/* Simple table preview */}
                     <div className="max-h-32 overflow-y-auto border rounded">
                       <table className="min-w-full text-xs">
                         <thead className="bg-gray-100">
@@ -256,7 +248,6 @@ const ChatInterface = () => {
                   </div>
                 )}
 
-                {/* Action buttons */}
                 {message.actions && message.actions.length > 0 && message.vizSpec && (
                   <div className="mt-4 flex flex-wrap gap-2">
                     {message.actions.includes('save_as_card') && (
@@ -307,7 +298,6 @@ const ChatInterface = () => {
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Suggested Queries */}
       {messages.length === 1 && (
         <div className="px-6 pb-4">
           <p className="text-sm text-gray-600 mb-3">Try asking:</p>
@@ -325,7 +315,6 @@ const ChatInterface = () => {
         </div>
       )}
 
-      {/* Input */}
       <div className="p-6 bg-white/80 backdrop-blur-sm border-t border-gray-200">
         <div className="flex space-x-4">
           {!connectionId && (
@@ -343,7 +332,6 @@ const ChatInterface = () => {
                 value={inputValue}
                 onChange={(e) => {
                   setInputValue(e.target.value);
-                  // Auto-resize textarea
                   e.target.style.height = 'auto';
                   e.target.style.height = Math.min(e.target.scrollHeight, 200) + 'px';
                 }}
@@ -374,7 +362,6 @@ const ChatInterface = () => {
         </div>
       </div>
 
-      {/* Dashboard Modal */}
       {showDashboardModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
           <div className="bg-white rounded-xl p-6 max-w-md w-full mx-4">

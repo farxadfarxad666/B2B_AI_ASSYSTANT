@@ -51,7 +51,6 @@ export interface AIAnalysisResponse {
   timestamp: string;
   executionTime: number;
   
-  // Core Analysis
   summary: {
     title: string;
     overview: string;
@@ -60,16 +59,12 @@ export interface AIAnalysisResponse {
     confidence: number; // 0-100
   };
   
-  // Insights
   insights: AIInsight[];
   
-  // Predictions
   predictions?: AIPrediction[];
   
-  // Recommendations
   recommendations: AIRecommendation[];
   
-  // Advanced Analytics
   analytics: {
     correlations?: Array<{
       field1: string;
@@ -102,7 +97,6 @@ export interface AIAnalysisResponse {
     }>;
   };
   
-  // Visualizations
   visualizations: Array<{
     id: string;
     type: 'line' | 'bar' | 'pie' | 'scatter' | 'heatmap' | 'sankey' | 'treemap';
@@ -113,7 +107,6 @@ export interface AIAnalysisResponse {
     priority: number;
   }>;
   
-  // Natural Language Insights
   narrative?: {
     executiveSummary: string;
     detailedAnalysis: string[];
@@ -122,7 +115,6 @@ export interface AIAnalysisResponse {
     opportunities: string[];
   };
   
-  // Metadata
   metadata: {
     dataPoints: number;
     fieldsAnalyzed: number;
@@ -140,14 +132,12 @@ class AIIntelligenceService {
     const startTime = Date.now();
     
     try {
-      // Check cache first
       const cacheKey = this.generateCacheKey(request);
       const cached = this.getCachedAnalysis(cacheKey);
       if (cached) {
         return cached;
       }
       
-      // Get data if not provided
       let analysisData = request.data;
       if (!analysisData && request.query && request.connectionId) {
         const queryResult = await queryService.executeQuery(request.connectionId, request.query);
@@ -158,7 +148,6 @@ class AIIntelligenceService {
         throw new Error('No data available for analysis');
       }
       
-      // Perform multi-layered analysis
       const [
         basicAnalysis,
         advancedAnalytics,
@@ -197,7 +186,6 @@ class AIIntelligenceService {
         }
       };
       
-      // Cache the response
       this.cacheAnalysis(cacheKey, response);
       
       return response;
@@ -213,10 +201,8 @@ class AIIntelligenceService {
       data.some(row => typeof row[f] === 'number')
     );
     
-    // Calculate data quality score
     const dataQuality = this.calculateDataQuality(data);
     
-    // Generate key findings
     const keyFindings = this.extractKeyFindings(data, numericFields);
     
     return {
@@ -231,18 +217,14 @@ class AIIntelligenceService {
   private async performAdvancedAnalytics(data: any[], depth: string): Promise<AIAnalysisResponse['analytics']> {
     const analytics: AIAnalysisResponse['analytics'] = {};
     
-    // Correlation analysis
     if (depth !== 'quick') {
       analytics.correlations = this.calculateCorrelations(data);
     }
     
-    // Anomaly detection
     analytics.anomalies = this.detectAnomalies(data);
     
-    // Trend analysis
     analytics.trends = this.analyzeTrends(data);
     
-    // Clustering (only for deep analysis)
     if (depth === 'deep') {
       analytics.clusters = this.performClustering(data);
     }
@@ -253,7 +235,6 @@ class AIIntelligenceService {
   private async generateInsights(data: any[]): Promise<AIInsight[]> {
     const insights: AIInsight[] = [];
     
-    // Pattern detection
     const patterns = this.detectPatterns(data);
     patterns.forEach(pattern => {
       insights.push({
@@ -269,7 +250,6 @@ class AIIntelligenceService {
       });
     });
     
-    // Trend insights
     const trends = this.identifyTrends(data);
     trends.forEach(trend => {
       insights.push({
@@ -308,7 +288,6 @@ class AIIntelligenceService {
   private async generateRecommendations(data: any[]): Promise<AIRecommendation[]> {
     const recommendations: AIRecommendation[] = [];
     
-    // Analyze data for optimization opportunities
     const opportunities = this.identifyOpportunities(data);
     
     opportunities.forEach((opp, index) => {
@@ -337,7 +316,6 @@ class AIIntelligenceService {
     const visualizations = [];
     const fields = Object.keys(data[0] || {});
     
-    // Determine best visualization types based on data
     const vizTypes = this.determineVisualizationTypes(data, fields);
     
     vizTypes.forEach((viz, index) => {
@@ -368,21 +346,18 @@ class AIIntelligenceService {
     };
   }
   
-  // Helper methods
   private calculateDataQuality(data: any[]): number {
     if (!data || data.length === 0) return 0;
     
     let score = 100;
     const fields = Object.keys(data[0]);
     
-    // Check for null values
     fields.forEach(field => {
       const nullCount = data.filter(row => row[field] == null).length;
       const nullPercentage = (nullCount / data.length) * 100;
       score -= nullPercentage * 0.5;
     });
     
-    // Check for data consistency
     const inconsistencies = this.checkDataConsistency(data);
     score -= inconsistencies * 2;
     
@@ -392,7 +367,6 @@ class AIIntelligenceService {
   private extractKeyFindings(data: any[], numericFields: string[]): string[] {
     const findings: string[] = [];
     
-    // Statistical findings
     numericFields.forEach(field => {
       const values = data.map(row => row[field]).filter(v => typeof v === 'number');
       if (values.length > 0) {
@@ -406,7 +380,6 @@ class AIIntelligenceService {
       }
     });
     
-    // Categorical findings
     const categoricalFields = Object.keys(data[0] || {}).filter(f => 
       !numericFields.includes(f)
     );
@@ -499,7 +472,6 @@ class AIIntelligenceService {
   }
   
   private performClustering(data: any[]): any[] {
-    // Simplified k-means clustering
     const numericData = this.extractNumericData(data);
     if (numericData.length === 0) return [];
     
@@ -517,11 +489,9 @@ class AIIntelligenceService {
   private detectPatterns(data: any[]): any[] {
     const patterns: any[] = [];
     
-    // Detect seasonal patterns
     const seasonalPatterns = this.detectSeasonalPatterns(data);
     patterns.push(...seasonalPatterns);
     
-    // Detect distribution patterns
     const distributionPatterns = this.detectDistributionPatterns(data);
     patterns.push(...distributionPatterns);
     
@@ -562,7 +532,6 @@ class AIIntelligenceService {
   private predictNextValue(values: number[], field: string): AIPrediction | null {
     if (values.length < 5) return null;
     
-    // Simple linear regression for prediction
     const n = values.length;
     const indices = Array.from({ length: n }, (_, i) => i);
     
@@ -577,7 +546,6 @@ class AIIntelligenceService {
     const predictedValue = slope * n + intercept;
     const currentValue = values[values.length - 1];
     
-    // Calculate confidence based on R-squared
     const yMean = sumY / n;
     const ssTotal = values.reduce((sum, y) => sum + Math.pow(y - yMean, 2), 0);
     const ssResidual = values.reduce((sum, y, i) => 
@@ -598,15 +566,12 @@ class AIIntelligenceService {
   private identifyOpportunities(data: any[]): any[] {
     const opportunities: any[] = [];
     
-    // Analyze for efficiency improvements
     const efficiencyOps = this.findEfficiencyOpportunities(data);
     opportunities.push(...efficiencyOps);
     
-    // Analyze for growth opportunities
     const growthOps = this.findGrowthOpportunities(data);
     opportunities.push(...growthOps);
     
-    // Analyze for cost optimization
     const costOps = this.findCostOpportunities(data);
     opportunities.push(...costOps);
     
@@ -620,7 +585,6 @@ class AIIntelligenceService {
     );
     const categoricalFields = fields.filter(f => !numericFields.includes(f));
     
-    // Time series visualization
     const dateFields = fields.filter(f => 
       f.toLowerCase().includes('date') || f.toLowerCase().includes('time')
     );
@@ -636,7 +600,6 @@ class AIIntelligenceService {
       });
     }
     
-    // Distribution visualization
     if (categoricalFields.length > 0 && numericFields.length > 0) {
       visualizations.push({
         type: 'bar',
@@ -657,7 +620,6 @@ class AIIntelligenceService {
       });
     }
     
-    // Correlation visualization
     if (numericFields.length >= 2) {
       visualizations.push({
         type: 'scatter',
@@ -669,7 +631,6 @@ class AIIntelligenceService {
       });
     }
     
-    // Heatmap for multi-dimensional data
     if (categoricalFields.length >= 2 && numericFields.length > 0) {
       visualizations.push({
         type: 'heatmap',
@@ -730,7 +691,6 @@ class AIIntelligenceService {
     }
   }
   
-  // Utility methods
   private generateCacheKey(request: AIAnalysisRequest): string {
     return JSON.stringify({
       query: request.query,
@@ -756,7 +716,6 @@ class AIIntelligenceService {
   private cacheAnalysis(key: string, response: AIAnalysisResponse): void {
     this.analysisCache.set(key, response);
     
-    // Clean up old cache entries
     if (this.analysisCache.size > 50) {
       const oldestKey = this.analysisCache.keys().next().value;
       this.analysisCache.delete(oldestKey);
@@ -815,7 +774,6 @@ class AIIntelligenceService {
     const slope = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX);
     const avgChange = slope / (sumY / n) * 100;
     
-    // Generate forecast
     const forecast = Array.from({ length: 3 }, (_, i) =>
       slope * (n + i) + (sumY - slope * sumX) / n
     );
@@ -836,15 +794,11 @@ class AIIntelligenceService {
   }
   
   private kMeansClustering(data: number[][], k: number): any[] {
-    // Simplified k-means implementation
     const clusters: any[] = [];
     
-    // Initialize centroids randomly
     const centroids = data.slice(0, k).map(point => [...point]);
     
-    // Iterate until convergence (simplified: fixed iterations)
     for (let iter = 0; iter < 10; iter++) {
-      // Assign points to clusters
       const assignments = data.map(point => {
         let minDist = Infinity;
         let cluster = 0;
@@ -860,7 +814,6 @@ class AIIntelligenceService {
         return cluster;
       });
       
-      // Update centroids
       for (let i = 0; i < k; i++) {
         const clusterPoints = data.filter((_, j) => assignments[j] === i);
         if (clusterPoints.length > 0) {
@@ -869,7 +822,6 @@ class AIIntelligenceService {
       }
     }
     
-    // Create final clusters
     for (let i = 0; i < k; i++) {
       clusters.push({
         points: [],
@@ -900,7 +852,6 @@ class AIIntelligenceService {
   }
   
   private detectSeasonalPatterns(data: any[]): any[] {
-    // Simplified seasonal pattern detection
     return [];
   }
   

@@ -21,11 +21,9 @@ class ActivityLogModel(Base):
     user_agent = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     
-    # Relationships
     tenant = relationship("TenantModel", back_populates="activity_logs")
     user = relationship("UserModel", back_populates="activity_logs")
     
-    # Indexes for performance
     __table_args__ = (
         Index('idx_activity_logs_tenant_id', 'tenant_id'),
         Index('idx_activity_logs_user_id', 'user_id'),
@@ -38,7 +36,6 @@ class ActivityLogModel(Base):
         """Convert SQLAlchemy model to domain entity"""
         from domain.entities.activity_log import ActivityLog, ActivityType
         
-        # Convert string to ActivityType enum
         activity_type_enum = ActivityType(self.activity_type) if isinstance(self.activity_type, str) else self.activity_type
         
         return ActivityLog(
@@ -57,7 +54,6 @@ class ActivityLogModel(Base):
     @classmethod
     def from_entity(cls, entity):
         """Create SQLAlchemy model from domain entity"""
-        # Convert ActivityType enum to string
         activity_type_str = entity.activity_type.value if hasattr(entity.activity_type, 'value') else str(entity.activity_type)
         
         return cls(

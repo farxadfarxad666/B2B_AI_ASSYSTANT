@@ -1,7 +1,4 @@
-"""
-Query Result Validator
-Validates query results for accuracy and business logic correctness
-"""
+"""Query Result Validator"""
 
 import re
 from typing import Dict, List, Any, Optional, Tuple
@@ -13,15 +10,12 @@ logger = structlog.get_logger()
 
 
 class QueryResultValidator:
-    """
-    Validates query results to ensure 95%+ accuracy
-    Checks for data integrity, business logic, and common errors
-    """
+    """Validates query results to ensure 95%+ accuracy"""
     
     def __init__(self):
         self.validation_rules = self._initialize_rules()
         self.anomaly_thresholds = {
-            'revenue': {'min': 0, 'max': 1e9},  # Max 1 billion
+            'revenue': {'min': 0, 'max': 1e9},
             'quantity': {'min': 0, 'max': 1e6},
             'percentage': {'min': 0, 'max': 100},
             'count': {'min': 0, 'max': 1e8},
@@ -57,31 +51,24 @@ class QueryResultValidator:
         result_data: List[Dict],
         schema: Dict
     ) -> Tuple[bool, List[str], float]:
-        """
-        Validate query result
-        Returns: (is_valid, issues, confidence_score)
-        """
+        """Validate query result"""
         issues = []
         confidence = 1.0
         
-        # Parse query intent
         query_lower = query_text.lower()
         
-        # Data integrity checks
         for check in self.validation_rules['data_integrity']:
             valid, issue = check(result_data, query_lower, sql)
             if not valid:
                 issues.append(issue)
                 confidence *= 0.9
         
-        # Business logic checks
         for check in self.validation_rules['business_logic']:
             valid, issue = check(result_data, query_lower, sql)
             if not valid:
                 issues.append(issue)
                 confidence *= 0.85
         
-        # Statistical checks (only for larger datasets)
         if len(result_data) > 10:
             for check in self.validation_rules['statistical']:
                 valid, issue = check(result_data, query_lower, sql)
@@ -89,7 +76,6 @@ class QueryResultValidator:
                     issues.append(issue)
                     confidence *= 0.95
         
-        # Query-specific validations
         if 'top' in query_lower or 'bottom' in query_lower:
             valid, issue = self._validate_ranking(result_data, query_lower, sql)
             if not valid:
@@ -114,7 +100,6 @@ class QueryResultValidator:
         if not data:
             return True, ""
         
-        # Check for unexpected NULLs in aggregations
         if any(word in sql.upper() for word in ['SUM', 'AVG', 'COUNT']):
             for row in data:
                 for key, value in row.items():
@@ -128,7 +113,6 @@ class QueryResultValidator:
         if not data or len(data) < 2:
             return True, ""
         
-        # For DISTINCT queries, check no duplicates
         if 'DISTINCT' in sql.upper():
             seen = set()
             for row in data:
@@ -147,7 +131,6 @@ class QueryResultValidator:
         for row in data:
             for key, value in row.items():
                 if value is not None:
-                    # Check numeric columns
                     if any(word in key.lower() for word in ['amount', 'total', 'sum', 'count', 'price']):
                         try:
                             float(value)
@@ -164,7 +147,6 @@ class QueryResultValidator:
         for row in data:
             for key, value in row.items():
                 if value is not None:
-                    # Check columns that shouldn't be negative
                     if any(word in key.lower() for word in ['quantity', 'count', 'total', 'revenue']):
                         try:
                             if float(value) < 0:
@@ -177,13 +159,11 @@ class QueryResultValidator:
     def _validate_aggregations(self, data: List[Dict], query: str, sql: str) -> Tuple[bool, str]:
         """Validate aggregation logic"""
         if 'average' in query or 'AVG' in sql.upper():
-            # Check averages are reasonable
             for row in data:
                 for key, value in row.items():
                     if 'avg' in key.lower() or 'average' in key.lower():
                         try:
                             avg_val = float(value)
-                            # Average shouldn't be extreme
                             if avg_val > 1e9 or avg_val < -1e9:
                                 return False, f"Unrealistic average value: {avg_val}"
                         except (TypeError, ValueError):
@@ -199,7 +179,6 @@ class QueryResultValidator:
                     try:
                         pct = float(value)
                         if pct < 0 or pct > 100:
-                            # Allow for rates that might exceed 100%
                             if 'growth' not in key.lower() and 'change' not in key.lower():
                                 return False, f"Invalid percentage value in {key}: {pct}"
                     except (TypeError, ValueError):
@@ -221,9 +200,8 @@ class QueryResultValidator:
                 for row in data:
                     if col in row and row[col]:
                         try:
-                            # Simple date validation
                             date_str = str(row[col])
-                            if len(date_str) == 4:  # Year
+                            if len(date_str) == 4:
                                 year = int(date_str)
                                 if year < 1900 or year > 2100:
                                     return False, f"Invalid year in {col}: {year}"
@@ -234,12 +212,10 @@ class QueryResultValidator:
     
     def _validate_relationships(self, data: List[Dict], query: str, sql: str) -> Tuple[bool, str]:
         """Validate data relationships make sense"""
-        # Check parent-child relationships
         if 'JOIN' in sql.upper():
-            # Basic check: joined data should have related values
             if len(data) > 0:
                 null_count = sum(1 for row in data if any(v is None for v in row.values()))
-                if null_count > len(data) * 0.5:  # More than 50% nulls might indicate bad join
+                if null_count > len(data) * 0.5:
                     return False, "Excessive NULL values, possible JOIN issue"
         
         return True, ""
@@ -266,30 +242,24 @@ class QueryResultValidator:
                 std = np.std(values_array)
                 
                 if std > 0:
-                    # Check for extreme outliers (> 5 standard deviations)
                     outliers = [v for v in values if abs(v - mean) > 5 * std]
-                    if len(outliers) > len(values) * 0.1:  # More than 10% outliers
+                    if len(outliers) > len(values) * 0.1:
                         logger.warning(f"Potential outliers detected in {col}")
-                        # Don't fail, just warn
         
         return True, ""
     
     def _check_distribution(self, data: List[Dict], query: str, sql: str) -> Tuple[bool, str]:
         """Check data distribution is reasonable"""
-        # This is a placeholder for more sophisticated distribution checks
         return True, ""
     
     def _validate_trends(self, data: List[Dict], query: str, sql: str) -> Tuple[bool, str]:
         """Validate trend calculations"""
         if 'trend' in query or 'growth' in query:
-            # Basic trend validation
-            # Would implement more sophisticated trend analysis
             pass
         return True, ""
     
     def _validate_ranking(self, data: List[Dict], query: str, sql: str) -> Tuple[bool, str]:
         """Validate ranking queries (top N, bottom N)"""
-        # Extract expected count
         import re
         match = re.search(r'top\s+(\d+)|bottom\s+(\d+)', query)
         if match:
@@ -297,20 +267,16 @@ class QueryResultValidator:
             if len(data) > expected_count:
                 return False, f"Expected {expected_count} results but got {len(data)}"
         
-        # Check ordering
         if 'ORDER BY' in sql.upper():
             if 'DESC' in sql.upper() and 'top' in query:
-                # Should be descending for top N
-                pass  # Would implement ordering validation
+                pass
             elif 'ASC' in sql.upper() and 'bottom' in query:
-                # Should be ascending for bottom N
-                pass  # Would implement ordering validation
+                pass
         
         return True, ""
     
     def _validate_time_series(self, data: List[Dict], query: str, sql: str) -> Tuple[bool, str]:
         """Validate time series data"""
-        # Check for time column
         time_columns = [k for row in data for k in row.keys() 
                        if any(word in k.lower() for word in ['date', 'time', 'month', 'year'])]
         

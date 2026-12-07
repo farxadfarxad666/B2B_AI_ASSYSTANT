@@ -1,7 +1,4 @@
-"""
-Dynamic Pattern Learning Engine - NO hardcoded templates
-Learns SQL patterns dynamically from actual usage
-"""
+"""Dynamic Pattern Learning Engine - NO hardcoded templates"""
 from typing import Dict, List, Optional, Any, Set, Tuple
 from datetime import datetime, timedelta
 from uuid import UUID
@@ -25,16 +22,13 @@ class DynamicPatternEngine:
         self.learning_db_url = learning_db_url
         self.pool = None
         
-        # Dynamic pattern storage - learned from actual queries
         self.learned_patterns = defaultdict(lambda: defaultdict(list))
         
-        # Pattern components discovered from usage
         self.discovered_aggregations = defaultdict(set)
         self.discovered_joins = defaultdict(set)
         self.discovered_filters = defaultdict(set)
         self.discovered_groupings = defaultdict(set)
         
-        # Similarity engine for finding related patterns
         self.vectorizer = TfidfVectorizer(
             ngram_range=(1, 3),
             stop_words='english',
@@ -64,10 +58,8 @@ class DynamicPatternEngine:
         if not success:
             return
         
-        # Extract pattern components from the SQL
         components = self.extract_sql_components(generated_sql)
         
-        # Calculate pattern score based on success metrics
         score = self.calculate_pattern_score(
             success=success,
             execution_time=execution_time,
@@ -75,7 +67,6 @@ class DynamicPatternEngine:
             user_rating=user_rating
         )
         
-        # Store the learned pattern
         async with self.pool.acquire() as conn:
             await conn.execute("""
                 INSERT INTO dynamic_patterns (
@@ -97,7 +88,6 @@ class DynamicPatternEngine:
                 score
             )
         
-        # Update in-memory pattern components
         tenant_key = str(tenant_id)
         if components.get('aggregations'):
             self.discovered_aggregations[tenant_key].update(components['aggregations'])
@@ -121,31 +111,25 @@ class DynamicPatternEngine:
         
         sql_upper = sql.upper()
         
-        # Extract aggregations
         agg_pattern = r'(COUNT|SUM|AVG|MAX|MIN|GROUP_CONCAT)\s*\([^)]+\)'
         components['aggregations'] = re.findall(agg_pattern, sql_upper)
         
-        # Extract JOIN patterns
         join_pattern = r'(INNER|LEFT|RIGHT|FULL|CROSS)?\s*JOIN\s+(\w+)\s+ON\s+([^;]+?)(?=\s+(?:INNER|LEFT|RIGHT|FULL|CROSS)?\s*JOIN|\s+WHERE|\s+GROUP|\s+ORDER|\s*$)'
         joins = re.findall(join_pattern, sql_upper)
         components['joins'] = [f"{j[0]} JOIN {j[1]} ON {j[2]}" for j in joins]
         
-        # Extract WHERE conditions
         where_match = re.search(r'WHERE\s+(.+?)(?=\s+GROUP|\s+ORDER|\s*$)', sql_upper)
         if where_match:
             components['filters'] = self.parse_conditions(where_match.group(1))
         
-        # Extract GROUP BY
         group_match = re.search(r'GROUP\s+BY\s+(.+?)(?=\s+HAVING|\s+ORDER|\s*$)', sql_upper)
         if group_match:
             components['groupings'] = [g.strip() for g in group_match.group(1).split(',')]
         
-        # Extract ORDER BY
         order_match = re.search(r'ORDER\s+BY\s+(.+?)(?=\s+LIMIT|\s*$)', sql_upper)
         if order_match:
             components['orderings'] = [o.strip() for o in order_match.group(1).split(',')]
         
-        # Extract calculated fields
         calc_pattern = r'(\w+)\s*[+\-*/]\s*(\w+)'
         components['calculations'] = re.findall(calc_pattern, sql)
         
@@ -155,7 +139,6 @@ class DynamicPatternEngine:
         """Parse WHERE clause into individual conditions"""
         conditions = []
         
-        # Split by AND/OR but keep the operators
         parts = re.split(r'\s+(AND|OR)\s+', where_clause)
         
         current_condition = ""
@@ -175,20 +158,15 @@ class DynamicPatternEngine:
     
     def extract_natural_template(self, natural_query: str) -> str:
         """Convert natural language to a reusable template"""
-        # Replace specific values with placeholders
         template = natural_query.lower()
         
-        # Replace numbers with placeholders
         template = re.sub(r'\b\d+\b', '{number}', template)
         
-        # Replace quoted strings with placeholders
         template = re.sub(r'"[^"]*"', '{value}', template)
         template = re.sub(r"'[^']*'", '{value}', template)
         
-        # Replace date patterns
         template = re.sub(r'\b\d{4}-\d{2}-\d{2}\b', '{date}', template)
         
-        # Replace common entities with placeholders
         entities = ['customer', 'product', 'order', 'employee', 'sale', 'transaction']
         for entity in entities:
             template = re.sub(rf'\b{entity}s?\b', f'{{{entity}}}', template)
@@ -199,12 +177,10 @@ class DynamicPatternEngine:
         """Extract SQL structure as a template"""
         structure = sql
         
-        # Replace literal values with placeholders
         structure = re.sub(r"'[^']*'", '?', structure)
         structure = re.sub(r'"[^"]*"', '?', structure)
         structure = re.sub(r'\b\d+\b', '?', structure)
         
-        # Normalize whitespace
         structure = ' '.join(structure.split())
         
         return structure
@@ -227,11 +203,9 @@ class DynamicPatternEngine:
         """Calculate pattern quality score"""
         score = 0.0
         
-        # Success is baseline
         if success:
             score += 50.0
         
-        # Fast execution is good
         if execution_time < 0.1:
             score += 20.0
         elif execution_time < 0.5:
@@ -239,11 +213,9 @@ class DynamicPatternEngine:
         elif execution_time < 1.0:
             score += 5.0
         
-        # Results returned indicate usefulness
         if result_count > 0:
             score += min(20.0, result_count / 10)
         
-        # User rating is most important
         if user_rating:
             score = (score + user_rating * 20) / 2
         
@@ -257,7 +229,6 @@ class DynamicPatternEngine:
     ) -> List[Dict[str, Any]]:
         """Find similar patterns learned from previous queries"""
         
-        # Get tenant's learned patterns
         async with self.pool.acquire() as conn:
             patterns = await conn.fetch("""
                 SELECT pattern_hash, natural_template, sql_structure,
@@ -272,14 +243,11 @@ class DynamicPatternEngine:
         if not patterns:
             return []
         
-        # Convert query to template
         query_template = self.extract_natural_template(natural_query)
         
-        # Calculate similarity scores
         templates = [p['natural_template'] for p in patterns]
         templates.append(query_template)
         
-        # Fit vectorizer and calculate similarities
         try:
             tfidf_matrix = self.vectorizer.fit_transform(templates)
             query_vector = tfidf_matrix[-1]
@@ -287,10 +255,9 @@ class DynamicPatternEngine:
             
             similarities = cosine_similarity(query_vector, pattern_vectors)[0]
             
-            # Combine with pattern scores
             scored_patterns = []
             for i, (pattern, similarity) in enumerate(zip(patterns, similarities)):
-                if similarity > 0.3:  # Minimum similarity threshold
+                if similarity > 0.3:
                     combined_score = (similarity * 0.6 + pattern['score'] / 100 * 0.4)
                     scored_patterns.append({
                         'pattern': pattern,
@@ -298,7 +265,6 @@ class DynamicPatternEngine:
                         'combined_score': combined_score
                     })
             
-            # Sort by combined score
             scored_patterns.sort(key=lambda x: x['combined_score'], reverse=True)
             
             return scored_patterns[:limit]
@@ -315,7 +281,6 @@ class DynamicPatternEngine:
     ) -> Optional[str]:
         """Generate SQL using learned patterns - completely dynamic"""
         
-        # Find similar patterns
         similar_patterns = await self.find_similar_patterns(tenant_id, natural_query)
         
         if not similar_patterns:
@@ -323,10 +288,8 @@ class DynamicPatternEngine:
         
         best_pattern = similar_patterns[0]['pattern']
         
-        # Extract components from best pattern
         components = json.loads(best_pattern['components'])
         
-        # Adapt the pattern to current query
         adapted_sql = await self.adapt_pattern_to_query(
             pattern_sql=best_pattern['sql_structure'],
             pattern_template=best_pattern['natural_template'],
@@ -347,23 +310,17 @@ class DynamicPatternEngine:
     ) -> str:
         """Adapt a learned pattern to current query context"""
         
-        # Extract entities and values from current query
         query_entities = self.extract_entities(current_query, table_schema)
         query_values = self.extract_values(current_query)
         
-        # Start with the pattern SQL structure
         adapted_sql = pattern_sql
         
-        # Replace placeholders with actual values
         for i, value in enumerate(query_values):
             adapted_sql = adapted_sql.replace('?', value, 1)
         
-        # Adapt table names based on entities mentioned
         for entity in query_entities:
-            # Find closest matching table
             table_name = self.find_matching_table(entity, table_schema)
             if table_name:
-                # Replace generic references with actual table
                 adapted_sql = re.sub(
                     r'\b(FROM|JOIN)\s+\w+\b',
                     f'\\1 {table_name}',
@@ -371,7 +328,6 @@ class DynamicPatternEngine:
                     count=1
                 )
         
-        # Add any missing components based on query intent
         adapted_sql = self.enhance_with_components(
             adapted_sql,
             current_query,
@@ -386,13 +342,11 @@ class DynamicPatternEngine:
         entities = []
         query_lower = query.lower()
         
-        # Check for table names in query
         for table in schema.get('tables', []):
             table_name = table['name'].lower()
             if table_name in query_lower or table_name[:-1] in query_lower:
                 entities.append(table_name)
         
-        # Check for common entity keywords
         entity_keywords = ['customer', 'product', 'order', 'sale', 'employee', 
                           'transaction', 'inventory', 'supplier', 'invoice']
         for keyword in entity_keywords:
@@ -405,15 +359,12 @@ class DynamicPatternEngine:
         """Extract literal values from query"""
         values = []
         
-        # Extract quoted strings
         quoted = re.findall(r"'([^']*)'", query) + re.findall(r'"([^"]*)"', query)
         values.extend([f"'{v}'" for v in quoted])
         
-        # Extract numbers
         numbers = re.findall(r'\b\d+(?:\.\d+)?\b', query)
         values.extend(numbers)
         
-        # Extract dates
         dates = re.findall(r'\b\d{4}-\d{2}-\d{2}\b', query)
         values.extend([f"'{d}'" for d in dates])
         
@@ -426,15 +377,12 @@ class DynamicPatternEngine:
         for table in schema.get('tables', []):
             table_name = table['name'].lower()
             
-            # Exact match
             if entity_lower == table_name:
                 return table['name']
             
-            # Singular/plural match
             if entity_lower == table_name[:-1] or entity_lower + 's' == table_name:
                 return table['name']
             
-            # Partial match
             if entity_lower in table_name or table_name in entity_lower:
                 return table['name']
         
@@ -450,7 +398,6 @@ class DynamicPatternEngine:
         """Enhance SQL with learned components"""
         query_lower = query.lower()
         
-        # Add aggregations if needed
         if any(word in query_lower for word in ['total', 'sum', 'count', 'average', 'max', 'min']):
             if 'total' in query_lower or 'sum' in query_lower:
                 sql = self.add_aggregation(sql, 'SUM', components.get('aggregations', []))
@@ -459,14 +406,12 @@ class DynamicPatternEngine:
             elif 'average' in query_lower:
                 sql = self.add_aggregation(sql, 'AVG', components.get('aggregations', []))
         
-        # Add ordering if needed
         if any(word in query_lower for word in ['top', 'bottom', 'highest', 'lowest', 'most', 'least']):
             if 'top' in query_lower or 'highest' in query_lower or 'most' in query_lower:
                 sql = self.add_ordering(sql, 'DESC')
             else:
                 sql = self.add_ordering(sql, 'ASC')
             
-            # Add LIMIT for top/bottom
             if 'top' in query_lower or 'bottom' in query_lower:
                 match = re.search(r'(top|bottom)\s+(\d+)', query_lower)
                 if match:
@@ -479,10 +424,8 @@ class DynamicPatternEngine:
     def add_aggregation(self, sql: str, agg_type: str, learned_aggs: List[str]) -> str:
         """Add aggregation to SQL based on learned patterns"""
         if agg_type not in sql.upper():
-            # Find a similar aggregation from learned patterns
             for agg in learned_aggs:
                 if agg_type in agg:
-                    # Adapt and add the aggregation
                     sql = re.sub(
                         r'SELECT\s+',
                         f'SELECT {agg}, ',
@@ -501,7 +444,6 @@ class DynamicPatternEngine:
     async def evolve_patterns(self, tenant_id: UUID):
         """Continuously evolve and improve patterns based on usage"""
         async with self.pool.acquire() as conn:
-            # Find patterns that need improvement
             weak_patterns = await conn.fetch("""
                 SELECT pattern_hash, natural_template, sql_structure,
                        components, score
@@ -512,7 +454,6 @@ class DynamicPatternEngine:
             """, tenant_id)
             
             for pattern in weak_patterns:
-                # Find similar successful patterns
                 similar_successful = await conn.fetch("""
                     SELECT components, score
                     FROM dynamic_patterns
@@ -524,13 +465,11 @@ class DynamicPatternEngine:
                 """, tenant_id, pattern['natural_template'].replace('{', '\\{').replace('}', '\\}') + '%')
                 
                 if similar_successful:
-                    # Merge successful components into weak pattern
                     improved_components = self.merge_components(
                         json.loads(pattern['components']),
                         [json.loads(p['components']) for p in similar_successful]
                     )
                     
-                    # Update the pattern
                     await conn.execute("""
                         UPDATE dynamic_patterns
                         SET components = $1,
@@ -551,7 +490,6 @@ class DynamicPatternEngine:
                 if key not in merged:
                     merged[key] = []
                 
-                # Add unique successful components
                 for value in values:
                     if value not in merged[key]:
                         merged[key].append(value)
@@ -561,7 +499,6 @@ class DynamicPatternEngine:
     async def load_learned_patterns(self):
         """Load previously learned patterns into memory"""
         async with self.pool.acquire() as conn:
-            # Load recent successful patterns
             patterns = await conn.fetch("""
                 SELECT tenant_id, components
                 FROM dynamic_patterns
@@ -589,7 +526,6 @@ class DynamicPatternEngine:
     ) -> List[str]:
         """Suggest query completions based on learned patterns"""
         async with self.pool.acquire() as conn:
-            # Find patterns starting with the partial query
             patterns = await conn.fetch("""
                 SELECT DISTINCT natural_template
                 FROM dynamic_patterns

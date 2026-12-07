@@ -1,7 +1,4 @@
-"""
-LLM-Based Intent Classification System
-Uses AI to intelligently classify query intents without hardcoded rules
-"""
+"""LLM-Based Intent Classification System"""
 
 from typing import Dict, Tuple, Optional, Any, List
 from enum import Enum
@@ -13,25 +10,21 @@ logger = structlog.get_logger()
 
 class QueryIntent(Enum):
     """Types of user query intents"""
-    DATA_QUERY = "data_query"           # Wants data from database
-    GREETING = "greeting"                # Social greeting
-    FAREWELL = "farewell"                # Goodbye
-    HELP_REQUEST = "help_request"        # Asking for help
-    CLARIFICATION = "clarification"      # Needs clarification
-    GENERAL_QUESTION = "general_question"  # General chat
-    SYSTEM_COMMAND = "system_command"    # System operation
+    DATA_QUERY = "data_query"
+    GREETING = "greeting"
+    FAREWELL = "farewell"
+    HELP_REQUEST = "help_request"
+    CLARIFICATION = "clarification"
+    GENERAL_QUESTION = "general_question"
+    SYSTEM_COMMAND = "system_command"
 
 
 class LLMIntentClassifier:
-    """
-    Uses LLM to intelligently classify query intents
-    No hardcoded patterns - pure AI understanding
-    """
+    """Uses LLM to intelligently classify query intents"""
     
     def __init__(self, llm_service):
         self.llm_service = llm_service
         
-        # System prompt for intent classification
         self.classification_prompt = """You are an intent classification specialist for a data analytics system.
         
 Your task is to classify user queries into one of these categories:
@@ -80,12 +73,8 @@ Return ONLY a JSON object with this exact format:
         query: str, 
         context: Optional[Dict] = None
     ) -> Tuple[QueryIntent, float, Dict[str, Any]]:
-        """
-        Use LLM to classify the intent of a query
-        Returns (intent, confidence, metadata)
-        """
+        """Use LLM to classify the intent of a query"""
         
-        # Prepare context information
         context_info = ""
         if context:
             if 'previous_queries' in context:
@@ -93,7 +82,6 @@ Return ONLY a JSON object with this exact format:
             if 'database_connected' in context:
                 context_info += f"\nDatabase connected: {context['database_connected']}"
                 
-        # Create the classification request
         user_prompt = f"""Classify this user query:
 
 Query: "{query}"
@@ -102,37 +90,29 @@ Query: "{query}"
 Remember: Look for ANY data-related terms, entities, metrics, or analytical requests."""
         
         try:
-            # Use the LLM to classify
             response = await self.llm_service.generate(
                 system_prompt=self.classification_prompt,
                 user_prompt=user_prompt
             )
             
-            # Parse the LLM response
             if isinstance(response, dict):
                 result = response
             else:
-                # Try to extract JSON from string response
                 import re
                 json_match = re.search(r'\{[^}]+\}', response, re.DOTALL)
                 if json_match:
                     result = json.loads(json_match.group())
                 else:
-                    # Fallback parsing
                     result = self._parse_text_response(response)
                     
-            # Extract classification details
             intent_str = result.get('intent', 'GENERAL_QUESTION')
             confidence = float(result.get('confidence', 0.5))
             
-            # Map to enum
             try:
                 intent = QueryIntent[intent_str]
             except KeyError:
-                # Fallback mapping
                 intent = self._map_intent_string(intent_str)
                 
-            # Build metadata
             metadata = {
                 'reasoning': result.get('reasoning', ''),
                 'data_indicators': result.get('data_indicators', []),
@@ -152,7 +132,6 @@ Remember: Look for ANY data-related terms, entities, metrics, or analytical requ
             
         except Exception as e:
             logger.error(f"LLM intent classification failed: {e}")
-            # Fallback to simple detection
             return self._fallback_classification(query)
             
     def _parse_text_response(self, response: str) -> Dict:
@@ -166,7 +145,6 @@ Remember: Look for ANY data-related terms, entities, metrics, or analytical requ
         
         response_lower = response.lower()
         
-        # Look for intent mentions
         if 'data_query' in response_lower or 'data query' in response_lower:
             result['intent'] = 'DATA_QUERY'
             result['confidence'] = 0.8
@@ -213,7 +191,6 @@ Remember: Look for ANY data-related terms, entities, metrics, or analytical requ
         """Simple fallback classification without LLM"""
         query_lower = query.lower()
         
-        # Very simple checks
         if any(word in query_lower for word in ['hello', 'hi', 'hey']):
             return QueryIntent.GREETING, 0.8, {'llm_used': False}
         elif any(word in query_lower for word in ['bye', 'goodbye', 'see you']):
@@ -232,19 +209,15 @@ Remember: Look for ANY data-related terms, entities, metrics, or analytical requ
         available_tables: List[str],
         recent_queries: List[str] = None
     ) -> Tuple[QueryIntent, float, Dict[str, Any]]:
-        """
-        Enhanced classification with database context
-        """
+        """Enhanced classification with database context"""
         
-        # Build enriched context
         context = {
             'database_connected': len(available_tables) > 0,
-            'tables_available': available_tables[:10],  # First 10 tables
+            'tables_available': available_tables[:10],
             'has_schema': bool(schema_info),
             'previous_queries': recent_queries or []
         }
         
-        # Add schema context to the prompt
         enhanced_prompt = f"""Additional context:
 - Available tables: {', '.join(available_tables[:10])}
 - Database schemas: {', '.join(schema_info.keys()) if schema_info else 'None'}
@@ -252,14 +225,12 @@ Remember: Look for ANY data-related terms, entities, metrics, or analytical requ
 
 This context helps determine if the user is asking for data that exists in the database."""
         
-        # Temporarily enhance the system prompt
         original_prompt = self.classification_prompt
         self.classification_prompt += "\n\n" + enhanced_prompt
         
         try:
             result = await self.classify_intent(query, context)
         finally:
-            # Restore original prompt
             self.classification_prompt = original_prompt
             
         return result

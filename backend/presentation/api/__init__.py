@@ -1,6 +1,4 @@
-"""
-API Controllers/Routes
-"""
+"""API Controllers/Routes"""
 
 from .auth_controller import auth_router
 from .connection_controller import connection_router

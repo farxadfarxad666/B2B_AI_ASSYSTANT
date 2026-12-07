@@ -440,10 +440,8 @@ async def refresh_card_cache(
     try:
         user_id = current_user.user_id
         
-        # Verify card ownership
         await dashboard_service.get_card(user_id, card_id)
         
-        # Invalidate cache
         from services.cache_service import cache_service
         success = await cache_service.invalidate_card_cache(card_id)
         
@@ -475,7 +473,6 @@ async def delete_tile(
     try:
         user_id = current_user.user_id
         
-        # Delete the tile
         success = await dashboard_service.delete_tile(user_id, dashboard_id, tile_id)
         
         if not success:

@@ -3,7 +3,6 @@
 from prometheus_client import Counter, Gauge, Histogram
 import time
 
-# Query metrics
 queries_total = Counter(
     'queries_total',
     'Total number of queries processed',
@@ -21,7 +20,6 @@ query_duration_seconds = Histogram(
     ['connection_id', 'query_type']
 )
 
-# Database metrics
 db_connections_active = Gauge(
     'db_connections',
     'Number of active database connections'
@@ -33,7 +31,6 @@ db_query_errors = Counter(
     ['connection_id', 'error_type']
 )
 
-# Cache metrics
 cache_hits_total = Counter(
     'cache_hits_total',
     'Total cache hits'
@@ -49,7 +46,6 @@ cache_hit_rate = Gauge(
     'Cache hit rate percentage'
 )
 
-# API metrics
 api_errors_total = Counter(
     'api_errors_total',
     'Total API errors',
@@ -62,7 +58,6 @@ api_response_time = Histogram(
     ['endpoint', 'method']
 )
 
-# AI/LLM metrics
 ai_requests_total = Counter(
     'ai_requests_total',
     'Total AI model requests',
@@ -81,14 +76,12 @@ ai_tokens_used = Counter(
     ['model']
 )
 
-# Initialize some default values
 queries_today.set(0)
 db_connections_active.set(0)
 cache_hit_rate.set(0)
 
 def update_cache_hit_rate():
     """Update cache hit rate based on hits and misses."""
-    # For now, we'll track this separately
     pass
 
 def track_query(connection_id: str, query_type: str = "select", success: bool = True):

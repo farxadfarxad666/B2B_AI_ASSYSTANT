@@ -61,18 +61,14 @@ const CircularProgressChart: React.FC<CircularProgressChartProps> = ({
       ${isVisible ? 'translate-y-0 opacity-100' : 'translate-y-8 opacity-0'}
       group overflow-hidden
     `}>
-      {/* Background gradient effect */}
       <div className={`absolute inset-0 bg-gradient-to-br ${color} opacity-0 group-hover:opacity-5 transition-opacity duration-500`}></div>
       
-      {/* Title */}
       <h4 className="text-sm font-semibold text-gray-600 uppercase tracking-wider mb-4 text-center relative z-10">
         {title}
       </h4>
       
-      {/* Circular Progress */}
       <div className="flex items-center justify-center relative z-10">
         <div className="relative" style={{ width: size, height: size }}>
-          {/* Background circle */}
           <svg
             width={size}
             height={size}
@@ -87,7 +83,6 @@ const CircularProgressChart: React.FC<CircularProgressChartProps> = ({
               fill="none"
               className="text-gray-200"
             />
-            {/* Progress circle with gradient */}
             <defs>
               <linearGradient id={`gradient-${title}`} x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" className={`text-${color.split('-')[1]}-400`} stopColor="currentColor" />
@@ -111,7 +106,6 @@ const CircularProgressChart: React.FC<CircularProgressChartProps> = ({
             />
           </svg>
           
-          {/* Center content */}
           <div className="absolute inset-0 flex flex-col items-center justify-center">
             {showPercentage && (
               <div className="text-2xl font-black text-gray-900 mb-1">
@@ -123,7 +117,6 @@ const CircularProgressChart: React.FC<CircularProgressChartProps> = ({
             </div>
           </div>
           
-          {/* Glow effect */}
           <div className={`
             absolute inset-0 rounded-full bg-gradient-to-r ${color} opacity-0 group-hover:opacity-20 
             transition-opacity duration-500 blur-xl scale-110
@@ -131,7 +124,6 @@ const CircularProgressChart: React.FC<CircularProgressChartProps> = ({
         </div>
       </div>
       
-      {/* Percentage text for non-percentage mode */}
       {!showPercentage && (
         <div className="text-center mt-4 relative z-10">
           <div className="text-3xl font-black text-gray-900">

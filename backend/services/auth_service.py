@@ -1,8 +1,4 @@
-"""
-Legacy AuthService - kept for backward compatibility.
-New authentication logic is in application/use_cases/auth_use_cases.py
-This service is deprecated and should be replaced with use cases.
-"""
+"""Legacy AuthService - kept for backward compatibility."""
 from typing import Optional
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -45,7 +41,6 @@ async def get_current_user(
 ):
     """Get current authenticated user from JWT token."""
     try:
-        # Decode the JWT token
         payload = jwt_service.decode_access_token(credentials.credentials)
         user_id = payload.get("sub")
         
@@ -55,7 +50,6 @@ async def get_current_user(
                 detail="Could not validate credentials"
             )
         
-        # Get user from database
         user_repo = UserRepository(db)
         user = await user_repo.get_by_id(user_id)
         

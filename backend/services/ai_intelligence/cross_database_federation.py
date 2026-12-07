@@ -1,7 +1,4 @@
-"""
-Cross-Database Query Federation
-Enables querying across multiple databases with intelligent join optimization
-"""
+"""Cross-Database Query Federation"""
 
 from typing import Dict, List, Any, Optional, Tuple
 from dataclasses import dataclass
@@ -18,28 +15,25 @@ logger = structlog.get_logger()
 class DatabaseConfig:
     """Configuration for a federated database"""
     database_id: str
-    database_type: str  # postgresql, mysql, etc.
+    database_type: str
     connection_string: str
     schema_cache: Optional[Dict] = None
     last_accessed: Optional[datetime] = None
-    priority: int = 0  # Higher priority databases are queried first
+    priority: int = 0
 
 
 @dataclass 
 class FederatedQuery:
     """Represents a query that spans multiple databases"""
     query_id: str
-    source_queries: Dict[str, str]  # database_id -> SQL query
-    join_conditions: List[Dict]  # How to join results
+    source_queries: Dict[str, str]
+    join_conditions: List[Dict]
     aggregation_logic: Optional[str] = None
     execution_plan: Optional[Dict] = None
 
 
 class CrossDatabaseFederation:
-    """
-    Manages queries across multiple databases
-    Provides intelligent query routing and result merging
-    """
+    """Manages queries across multiple databases"""
     
     def __init__(self):
         self.databases: Dict[str, DatabaseConfig] = {}
@@ -85,23 +79,17 @@ class CrossDatabaseFederation:
         involved_databases: List[str],
         schema_mappings: Dict[str, Dict]
     ) -> FederatedQuery:
-        """
-        Analyze a query that needs data from multiple databases
-        Returns an optimized execution plan
-        """
+        """Analyze a query that needs data from multiple databases"""
         query_id = self._generate_query_id(query_text)
         
-        # Step 1: Parse query intent
         intent = self._parse_query_intent(query_text)
         
-        # Step 2: Identify data sources
         data_sources = self._identify_data_sources(
             intent,
             involved_databases,
             schema_mappings
         )
         
-        # Step 3: Generate sub-queries for each database
         source_queries = {}
         for db_id, required_data in data_sources.items():
             sub_query = self._generate_database_query(
@@ -111,14 +99,12 @@ class CrossDatabaseFederation:
             )
             source_queries[db_id] = sub_query
         
-        # Step 4: Determine join strategy
         join_conditions = self._determine_join_conditions(
             intent,
             data_sources,
             schema_mappings
         )
         
-        # Step 5: Create execution plan
         execution_plan = self._create_execution_plan(
             source_queries,
             join_conditions,
@@ -138,14 +124,11 @@ class CrossDatabaseFederation:
         federated_query: FederatedQuery,
         sessions: Dict[str, AsyncSession]
     ) -> Dict[str, Any]:
-        """
-        Execute a federated query across multiple databases
-        """
+        """Execute a federated query across multiple databases"""
         start_time = datetime.now()
         results = {}
         
         try:
-            # Step 1: Execute queries in parallel
             tasks = []
             for db_id, query in federated_query.source_queries.items():
                 if db_id in sessions:
@@ -156,10 +139,8 @@ class CrossDatabaseFederation:
                     )
                     tasks.append(task)
             
-            # Wait for all queries to complete
             query_results = await asyncio.gather(*tasks, return_exceptions=True)
             
-            # Step 2: Process results
             for i, db_id in enumerate(federated_query.source_queries.keys()):
                 if isinstance(query_results[i], Exception):
                     logger.error(f"Query failed for {db_id}: {query_results[i]}")
@@ -167,17 +148,14 @@ class CrossDatabaseFederation:
                 else:
                     results[db_id] = query_results[i]
             
-            # Step 3: Join results if needed
             if len(results) > 1 and federated_query.join_conditions:
                 joined_data = await self._join_results(
                     results,
                     federated_query.join_conditions
                 )
             else:
-                # Single database or no joins needed
                 joined_data = list(results.values())[0] if results else []
             
-            # Step 4: Apply aggregations if needed
             if federated_query.aggregation_logic:
                 final_data = self._apply_aggregation(
                     joined_data,
@@ -215,7 +193,6 @@ class CrossDatabaseFederation:
             result = await session.execute(text(query))
             rows = result.fetchall()
             
-            # Convert rows to dictionaries
             if rows:
                 columns = result.keys()
                 return [dict(zip(columns, row)) for row in rows]
@@ -232,27 +209,23 @@ class CrossDatabaseFederation:
     ) -> List[Dict]:
         """Join results from multiple databases"""
         if not join_conditions:
-            # Simple concatenation if no join conditions
             all_results = []
             for db_results in results.values():
                 if isinstance(db_results, list):
                     all_results.extend(db_results)
             return all_results
         
-        # Use the appropriate join strategy
-        join_condition = join_conditions[0]  # Simplified - use first condition
+        join_condition = join_conditions[0]
         strategy = join_condition.get('strategy', 'hash_join')
         
         if strategy in self.federation_rules['join_strategies']:
             join_func = self.federation_rules['join_strategies'][strategy]
             return join_func(results, join_condition)
         
-        # Default to hash join
         return self._hash_join(results, join_condition)
     
     def _hash_join(self, results: Dict[str, List[Dict]], join_condition: Dict) -> List[Dict]:
         """Perform hash join on results"""
-        # Extract join keys
         left_db = join_condition.get('left_database')
         right_db = join_condition.get('right_database')
         left_key = join_condition.get('left_key')
@@ -264,7 +237,6 @@ class CrossDatabaseFederation:
         left_data = results.get(left_db, [])
         right_data = results.get(right_db, [])
         
-        # Build hash table from right data
         hash_table = {}
         for row in right_data:
             if isinstance(row, dict) and right_key in row:
@@ -273,14 +245,12 @@ class CrossDatabaseFederation:
                     hash_table[key] = []
                 hash_table[key].append(row)
         
-        # Join with left data
         joined = []
         for left_row in left_data:
             if isinstance(left_row, dict) and left_key in left_row:
                 key = left_row[left_key]
                 if key in hash_table:
                     for right_row in hash_table[key]:
-                        # Merge rows
                         merged = {**left_row}
                         for k, v in right_row.items():
                             if k not in merged:
@@ -293,22 +263,18 @@ class CrossDatabaseFederation:
     
     def _nested_loop_join(self, results: Dict[str, List[Dict]], join_condition: Dict) -> List[Dict]:
         """Perform nested loop join (for small datasets)"""
-        # Implementation for nested loop join
-        return self._hash_join(results, join_condition)  # Simplified
+        return self._hash_join(results, join_condition)
     
     def _merge_join(self, results: Dict[str, List[Dict]], join_condition: Dict) -> List[Dict]:
         """Perform merge join (for sorted data)"""
-        # Implementation for merge join
-        return self._hash_join(results, join_condition)  # Simplified
+        return self._hash_join(results, join_condition)
     
     def _apply_aggregation(self, data: List[Dict], aggregation_logic: str) -> Any:
         """Apply aggregation logic to joined data"""
         if not data:
             return []
         
-        # Parse aggregation type
         if 'SUM' in aggregation_logic.upper():
-            # Find numeric columns and sum them
             result = {}
             for row in data:
                 for key, value in row.items():
@@ -322,7 +288,6 @@ class CrossDatabaseFederation:
             return [{'count': len(data)}]
         
         elif 'AVG' in aggregation_logic.upper():
-            # Calculate averages
             sums = {}
             counts = {}
             for row in data:
@@ -339,7 +304,6 @@ class CrossDatabaseFederation:
                 result[f"avg_{key}"] = sums[key] / counts[key] if counts[key] > 0 else 0
             return [result]
         
-        # No aggregation
         return data
     
     def _parse_query_intent(self, query_text: str) -> Dict:
@@ -353,7 +317,6 @@ class CrossDatabaseFederation:
             'databases_mentioned': []
         }
         
-        # Detect aggregation
         if 'sum' in query_lower:
             intent['aggregation'] = 'SUM'
         elif 'count' in query_lower:
@@ -361,7 +324,6 @@ class CrossDatabaseFederation:
         elif 'avg' in query_lower or 'average' in query_lower:
             intent['aggregation'] = 'AVG'
         
-        # Detect join requirements
         if 'combine' in query_lower or 'across' in query_lower or 'join' in query_lower:
             intent['join_required'] = True
         
@@ -380,7 +342,6 @@ class CrossDatabaseFederation:
             if db_id in self.databases:
                 schema = schema_mappings.get(db_id, {})
                 
-                # Determine what data this database can provide
                 data_sources[db_id] = {
                     'tables': self._find_relevant_tables(intent, schema),
                     'columns': self._find_relevant_columns(intent, schema)
@@ -390,22 +351,19 @@ class CrossDatabaseFederation:
     
     def _find_relevant_tables(self, intent: Dict, schema: Dict) -> List[str]:
         """Find relevant tables based on intent"""
-        # Simplified - would use more sophisticated matching
         tables = schema.get('tables', [])
         relevant = []
         
         for table in tables:
             if isinstance(table, dict):
                 table_name = table.get('name', '').lower()
-                # Add logic to match tables based on intent
                 relevant.append(table.get('full_name', table.get('name')))
         
-        return relevant[:3]  # Limit to 3 tables
+        return relevant[:3]
     
     def _find_relevant_columns(self, intent: Dict, schema: Dict) -> List[str]:
         """Find relevant columns based on intent"""
-        # Simplified implementation
-        return ['*']  # Select all for now
+        return ['*']
     
     def _generate_database_query(
         self,
@@ -418,18 +376,16 @@ class CrossDatabaseFederation:
         columns = required_data.get('columns', ['*'])
         
         if not tables:
-            return "SELECT 1"  # Dummy query
+            return "SELECT 1"
         
-        # Build basic query
         query_parts = []
         query_parts.append(f"SELECT {', '.join(columns)}")
         query_parts.append(f"FROM {tables[0]}")
         
-        # Add joins if multiple tables
         for i in range(1, len(tables)):
-            query_parts.append(f"LEFT JOIN {tables[i]} ON 1=1")  # Simplified join
+            query_parts.append(f"LEFT JOIN {tables[i]} ON 1=1")
         
-        query_parts.append("LIMIT 1000")  # Safety limit
+        query_parts.append("LIMIT 1000")
         
         return ' '.join(query_parts)
     
@@ -445,15 +401,13 @@ class CrossDatabaseFederation:
         if not intent.get('join_required'):
             return join_conditions
         
-        # Find common keys across databases
         db_ids = list(data_sources.keys())
         if len(db_ids) >= 2:
-            # Simplified - look for common column names
             for i in range(len(db_ids) - 1):
                 join_conditions.append({
                     'left_database': db_ids[i],
                     'right_database': db_ids[i + 1],
-                    'left_key': 'id',  # Simplified
+                    'left_key': 'id',
                     'right_key': 'id',
                     'strategy': 'hash_join'
                 })
@@ -473,14 +427,12 @@ class CrossDatabaseFederation:
             'parallelizable': True
         }
         
-        # Step 1: Execute source queries
         plan['steps'].append({
             'type': 'parallel_execute',
             'queries': source_queries,
-            'estimated_time': 1.0  # seconds
+            'estimated_time': 1.0
         })
         
-        # Step 2: Join if needed
         if join_conditions:
             plan['steps'].append({
                 'type': 'join',
@@ -488,7 +440,6 @@ class CrossDatabaseFederation:
                 'estimated_time': 0.5
             })
         
-        # Step 3: Aggregate if needed
         if intent.get('aggregation'):
             plan['steps'].append({
                 'type': 'aggregate',
@@ -502,17 +453,14 @@ class CrossDatabaseFederation:
     
     def _optimize_push_down_filters(self, query: FederatedQuery) -> FederatedQuery:
         """Push down filters to individual database queries"""
-        # Implementation for filter push-down optimization
         return query
     
     def _optimize_column_pruning(self, query: FederatedQuery) -> FederatedQuery:
         """Remove unnecessary columns from queries"""
-        # Implementation for column pruning
         return query
     
     def _optimize_parallel_execution(self, query: FederatedQuery) -> FederatedQuery:
         """Optimize for parallel execution"""
-        # Implementation for parallel optimization
         return query
     
     def _generate_query_id(self, query_text: str) -> str:

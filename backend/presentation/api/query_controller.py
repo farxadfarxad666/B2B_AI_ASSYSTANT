@@ -55,17 +55,15 @@ async def ask_question(
         user_id = current_user.user_id
         tenant_id = current_user.tenant_id
         
-        # Connection ID is now optional - intelligent routing will determine it if not provided
         connection_id = request.connection_id
         
-        # Let the query service handle database selection intelligently
         query_id = await query_service.process_question(
             tenant_id=tenant_id,
             user_id=user_id,
-            connection_id=connection_id,  # Can be None - intelligent router will select
+            connection_id=connection_id,
             question=request.question,
-            auto_visualize=request.auto_visualize,  # Pass visualization flag
-            session_id=request.session_id  # Pass session for context
+            auto_visualize=request.auto_visualize,
+            session_id=request.session_id
         )
         
         success = True
@@ -87,11 +85,10 @@ async def ask_question(
             detail=f"Failed to process question: {str(e)}"
         )
     finally:
-        # Record AI metrics
         duration = time.time() - start_time
         AIMetrics.record_request(
             service="query_assistant",
-            model="gpt-4",  # You might want to get this from config
+            model="gpt-4",
             duration=duration,
             success=success
         )
@@ -108,7 +105,6 @@ async def get_query_result(
     try:
         user_id = current_user.user_id
         
-        # Get query from database first to check ownership
         query_repo = QueryRepository(db)
         query_data = await query_repo.get_by_id(query_id)
         
@@ -125,7 +121,6 @@ async def get_query_result(
             )
         
         if query_data.status == QueryStatus.PENDING.value or query_data.status == "discovering_schema":
-            # Include processing details if available
             response_data = {
                 "id": query_id,
                 "question": query_data.question,
@@ -140,7 +135,6 @@ async def get_query_result(
                 "completed_at": query_data.completed_at
             }
             
-            # Add processing details if schema discovery is happening
             if query_data.status == "discovering_schema" and query_data.result and "processing_details" in query_data.result:
                 response_data["processing_details"] = query_data.result["processing_details"]
             
@@ -152,36 +146,30 @@ async def get_query_result(
                 detail=f"Query failed: {query_data.error_message}"
             )
         
-        # Check if this is a conversational response
         import json
         if query_data.result_preview:
             try:
                 result_data = json.loads(query_data.result_preview)
                 if isinstance(result_data, dict) and result_data.get('conversational'):
-                    # Return conversational response
                     return QueryResultResponse(
                         id=query_id,
                         question=query_data.question,
                         generated_sql=None,
                         status=query_data.status,
-                        data=[],  # No data for conversational responses
+                        data=[],
                         columns=[],
                         row_count=0,
                         execution_time_ms=0,
                         cached=False,
                         created_at=query_data.created_at,
                         completed_at=query_data.completed_at,
-                        conversational_response=result_data  # Include the conversational response
+                        conversational_response=result_data
                     )
             except json.JSONDecodeError:
-                pass  # Not a conversational response, continue with normal processing
+                pass
         
-        # Get full result for SQL queries
-        # For now, always enable auto_visualize for completed queries
-        # This ensures visualization data is included when available
         result = await query_service.get_query_result(query_id, auto_visualize=True)
         
-        # Check for AI Intelligence metadata
         ai_metadata = None
         if hasattr(query_data, 'ai_metadata') and query_data.ai_metadata:
             ai_metadata = query_data.ai_metadata
@@ -198,8 +186,8 @@ async def get_query_result(
             cached=result.cached,
             created_at=result.created_at,
             completed_at=query_data.completed_at,
-            ai_intelligence=ai_metadata,  # Include AI metadata if available
-            visualizations=result.visualizations if hasattr(result, 'visualizations') else None  # Include visualization data
+            ai_intelligence=ai_metadata,
+            visualizations=result.visualizations if hasattr(result, 'visualizations') else None
         )
         
     except HTTPException:
@@ -222,7 +210,6 @@ async def delete_query(
     try:
         user_id = current_user.user_id
         
-        # Get query from database first to check ownership
         query_repo = QueryRepository(db)
         query_data = await query_repo.get_by_id(query_id)
         
@@ -238,7 +225,6 @@ async def delete_query(
                 detail="Access denied"
             )
         
-        # Delete the query
         await query_repo.delete(query_id)
         await db.commit()
         
@@ -280,7 +266,7 @@ async def get_query_history(
         
         return QueryHistoryResponse(
             queries=query_responses,
-            total=len(query_responses),  # Would get actual count from DB
+            total=len(query_responses),
             page=page,
             per_page=per_page
         )
@@ -306,7 +292,6 @@ async def export_query_result(
     try:
         user_id = current_user.user_id
         
-        # Check query ownership (same as get_query_result)
         query_repo = QueryRepository(None)
         query_data = await query_repo.get_by_id(query_id)
         
@@ -354,7 +339,6 @@ async def create_visualization(
     try:
         user_id = current_user.user_id
         
-        # Validate chart type
         chart_type_enum = None
         if chart_type:
             try:
@@ -365,7 +349,6 @@ async def create_visualization(
                     detail=f"Invalid chart type: {chart_type}"
                 )
         
-        # Create visualization
         visualization = await query_service.create_visualization(
             query_id=query_id,
             chart_type=chart_type_enum,

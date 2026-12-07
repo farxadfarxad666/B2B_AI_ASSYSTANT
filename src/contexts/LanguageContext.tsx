@@ -11,21 +11,17 @@ const LanguageContext = createContext<LanguageContextType | undefined>(undefined
 
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [language, setLanguage] = useState(() => {
-    // Get saved language from localStorage or default to 'en'
     return localStorage.getItem('app_language') || 'en';
   });
 
   useEffect(() => {
-    // Save language preference to localStorage
     localStorage.setItem('app_language', language);
-    // Update HTML lang attribute
     document.documentElement.lang = language;
   }, [language]);
 
   const t = (key: string, params?: Record<string, any>): string => {
     let text = translations[language]?.[key] || translations['en'][key] || key;
     
-    // Replace placeholders with actual values
     if (params) {
       Object.keys(params).forEach(param => {
         const regex = new RegExp(`{{\\s*${param}\\s*}}`, 'g');

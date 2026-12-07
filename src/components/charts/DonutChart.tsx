@@ -78,10 +78,8 @@ const DonutChart: React.FC<DonutChartProps> = ({
 
   return (
     <div className="flex flex-col lg:flex-row items-center justify-center lg:space-x-8 space-y-4 lg:space-y-0">
-      {/* Donut Chart */}
       <div className="relative flex-shrink-0" style={{ width: size, height: size }}>
         <svg width={size} height={size} className="transform -rotate-90">
-          {/* Background circle */}
           <circle
             cx={size / 2}
             cy={size / 2}
@@ -91,7 +89,6 @@ const DonutChart: React.FC<DonutChartProps> = ({
             fill="none"
           />
           
-          {/* Data segments */}
           {animatedData.map((item, index) => {
             const segmentPercentage = item.percentage;
             const strokeDasharray = `${(segmentPercentage / 100) * circumference} ${circumference}`;
@@ -120,7 +117,6 @@ const DonutChart: React.FC<DonutChartProps> = ({
           })}
         </svg>
         
-        {/* Center content */}
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <div className="text-2xl font-black text-gray-900 mb-1">
             {centerValue}
@@ -130,11 +126,9 @@ const DonutChart: React.FC<DonutChartProps> = ({
           </div>
         </div>
         
-        {/* Glow effect */}
         <div className="absolute inset-0 rounded-full bg-gradient-to-r from-blue-400/20 to-purple-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-500 blur-xl scale-110"></div>
       </div>
       
-      {/* Legend */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2 w-full lg:max-w-xs">
         {data.slice(0, 10).map((item, index) => (
           <div key={index} className="flex items-center justify-between p-2 bg-gray-50/80 backdrop-blur-sm rounded-lg border border-gray-200/50 hover:shadow-md transition-all duration-300">

@@ -19,10 +19,7 @@ class ContextType(Enum):
     SEMANTIC = "semantic"
 
 class ContextAnalyzer:
-    """
-    Advanced context analyzer with pattern recognition and semantic understanding.
-    Uses NLP and graph analysis to understand query context and business domain.
-    """
+    """Advanced context analyzer with pattern recognition and semantic understanding."""
     
     def __init__(self):
         self.nlp = self._initialize_nlp()
@@ -37,8 +34,6 @@ class ContextAnalyzer:
         
     def _initialize_nlp(self):
         """Initialize NLP model with custom entities"""
-        # In production, load spacy model: spacy.load("en_core_web_lg")
-        # For now, simulate with a mock
         class MockNLP:
             def __call__(self, text):
                 class Doc:
@@ -49,7 +44,6 @@ class ContextAnalyzer:
                     
                     def _extract_entities(self, text):
                         entities = []
-                        # Simulate entity extraction
                         if 'customer' in text.lower():
                             entities.append(type('Entity', (), {'text': 'customer', 'label_': 'BUSINESS_ENTITY'}))
                         if 'revenue' in text.lower():
@@ -59,7 +53,6 @@ class ContextAnalyzer:
                         return entities
                     
                     def _extract_chunks(self, text):
-                        # Simulate noun chunk extraction
                         chunks = []
                         if 'total revenue' in text.lower():
                             chunks.append(type('Chunk', (), {'text': 'total revenue'}))
@@ -156,9 +149,7 @@ class ContextAnalyzer:
         }
     
     async def analyze_context(self, query: str, metadata: Dict) -> Dict[str, Any]:
-        """
-        Perform comprehensive context analysis on a query
-        """
+        """Perform comprehensive context analysis on a query"""
         logger.info("📊 Context analysis starting", query_preview=query[:50])
         context = {
             'query': query,
@@ -173,39 +164,29 @@ class ContextAnalyzer:
             'confidence': 0
         }
         
-        # Extract entities and relationships
         logger.debug("Extracting entities...")
         context['entities'] = await self._extract_entities(query)
         
-        # Analyze intent
         logger.debug("Analyzing intent...")
         context['intent'] = await self._analyze_intent(query, context['entities'])
         
-        # Detect domain context
         logger.debug("Detecting domain context...")
         context['domain'] = await self._detect_domain_context(query, metadata)
         
-        # Analyze temporal context
         logger.debug("Analyzing temporal context...")
         context['temporal'] = await self._analyze_temporal_context(query)
         
-        # Perform semantic analysis
         logger.debug("Performing semantic analysis...")
         context['semantic'] = await self._semantic_analysis(query)
         
-        # Identify context types (convert enums to strings for JSON serialization)
         context['types'] = [ct.value for ct in self._identify_context_types(context)]
         
-        # Generate recommendations
         context['recommendations'] = await self._generate_recommendations(context)
         
-        # Calculate confidence
         context['confidence'] = self._calculate_confidence(context)
         
-        # Update context graph
         self._update_context_graph(context)
         
-        # Store in history
         self.context_history.append(context)
         if len(self.context_history) > 1000:
             self.context_history = self.context_history[-1000:]
@@ -228,7 +209,6 @@ class ContextAnalyzer:
             'relationships': []
         }
         
-        # Extract named entities
         for ent in doc.ents:
             if ent.label_ == 'BUSINESS_ENTITY':
                 entities['business_entities'].append({
@@ -249,11 +229,9 @@ class ContextAnalyzer:
                     'grain': self._infer_time_grain(ent.text)
                 })
         
-        # Extract relationships
         relationships = self._extract_relationships(query)
         entities['relationships'] = relationships
         
-        # Extract conditions
         conditions = self._extract_conditions(query)
         entities['conditions'] = conditions
         
@@ -271,7 +249,6 @@ class ContextAnalyzer:
         
         query_lower = query.lower()
         
-        # Detect primary intent
         if any(word in query_lower for word in ['total', 'sum', 'aggregate', 'count']):
             intent['primary'] = 'aggregation'
             intent['action'] = 'aggregate'
@@ -294,7 +271,6 @@ class ContextAnalyzer:
             intent['primary'] = 'exploration'
             intent['action'] = 'explore'
         
-        # Detect secondary intents
         if 'by' in query_lower:
             intent['secondary'].append('grouping')
         if 'filter' in query_lower or 'where' in query_lower:
@@ -302,7 +278,6 @@ class ContextAnalyzer:
         if 'sort' in query_lower or 'order' in query_lower:
             intent['secondary'].append('sorting')
         
-        # Identify target
         if entities['metrics']:
             intent['target'] = entities['metrics'][0]['text']
         elif entities['business_entities']:
@@ -322,7 +297,6 @@ class ContextAnalyzer:
             'business_rules': []
         }
         
-        # Detect industry
         query_lower = query.lower()
         if any(word in query_lower for word in ['customer', 'order', 'product', 'cart']):
             domain['industry'] = 'ecommerce'
@@ -331,7 +305,6 @@ class ContextAnalyzer:
         elif any(word in query_lower for word in ['production', 'manufacturing', 'defect', 'yield']):
             domain['industry'] = 'manufacturing'
         
-        # Detect department
         if any(word in query_lower for word in ['sales', 'revenue', 'pipeline']):
             domain['department'] = 'sales'
         elif any(word in query_lower for word in ['marketing', 'campaign', 'lead']):
@@ -339,7 +312,6 @@ class ContextAnalyzer:
         elif any(word in query_lower for word in ['support', 'ticket', 'issue']):
             domain['department'] = 'support'
         
-        # Detect use case
         if 'report' in query_lower:
             domain['use_case'] = 'reporting'
         elif 'dashboard' in query_lower:
@@ -347,11 +319,9 @@ class ContextAnalyzer:
         elif 'alert' in query_lower or 'monitor' in query_lower:
             domain['use_case'] = 'monitoring'
         
-        # Get relevant KPIs
         if domain['industry'] in self.industry_models:
             domain['kpis'] = self.industry_models[domain['industry']]['key_metrics']
         
-        # Apply business rules
         domain['business_rules'] = self._get_business_rules(domain['industry'], domain['department'])
         
         return domain
@@ -369,7 +339,6 @@ class ContextAnalyzer:
         
         query_lower = query.lower()
         
-        # Detect time elements
         time_patterns = {
             'last_n_days': r'last (\d+) days?',
             'last_n_months': r'last (\d+) months?',
@@ -391,7 +360,6 @@ class ContextAnalyzer:
                     'value': match.group(1) if match.groups() else None
                 })
         
-        # Detect granularity
         if any(word in query_lower for word in ['daily', 'per day', 'by day']):
             temporal['granularity'] = 'daily'
         elif any(word in query_lower for word in ['weekly', 'per week', 'by week']):
@@ -401,11 +369,9 @@ class ContextAnalyzer:
         elif any(word in query_lower for word in ['yearly', 'per year', 'by year']):
             temporal['granularity'] = 'yearly'
         
-        # Detect comparison periods
         if 'compared to' in query_lower or 'vs' in query_lower:
             temporal['comparison_period'] = self._extract_comparison_period(query_lower)
         
-        # Detect seasonality hints
         if any(word in query_lower for word in ['seasonal', 'holiday', 'peak']):
             temporal['seasonality'] = 'expected'
         
@@ -421,20 +387,16 @@ class ContextAnalyzer:
             'synonyms': {}
         }
         
-        # Extract topics using TF-IDF
         words = query.lower().split()
         word_freq = Counter(words)
         semantic['topics'] = [word for word, count in word_freq.most_common(5) 
                              if word not in ['the', 'a', 'an', 'and', 'or', 'in', 'on', 'at']]
         
-        # Analyze complexity
         semantic['complexity'] = self._calculate_complexity(query)
         
-        # Detect ambiguity
         ambiguous_terms = self._detect_ambiguous_terms(query)
         semantic['ambiguity'] = ambiguous_terms
         
-        # Find synonyms for key terms
         for topic in semantic['topics']:
             semantic['synonyms'][topic] = self._get_synonyms(topic)
         
@@ -465,7 +427,6 @@ class ContextAnalyzer:
         """Generate context-aware recommendations"""
         recommendations = []
         
-        # Time-based recommendations
         if context['temporal']['has_time_element'] and not context['temporal']['granularity']:
             recommendations.append({
                 'type': 'granularity',
@@ -473,7 +434,6 @@ class ContextAnalyzer:
                 'impact': 'Clearer time-series analysis'
             })
         
-        # Metric recommendations
         if context['intent']['primary'] == 'comparison' and len(context['entities']['metrics']) < 2:
             recommendations.append({
                 'type': 'metrics',
@@ -481,7 +441,6 @@ class ContextAnalyzer:
                 'impact': 'More comprehensive comparison'
             })
         
-        # Domain-specific recommendations
         if context['domain']['industry'] == 'ecommerce' and 'conversion' not in str(context['entities']):
             recommendations.append({
                 'type': 'kpi',
@@ -489,7 +448,6 @@ class ContextAnalyzer:
                 'impact': 'Better understanding of customer behavior'
             })
         
-        # Ambiguity recommendations
         if context['semantic']['ambiguity']:
             for term in context['semantic']['ambiguity']:
                 recommendations.append({
@@ -502,37 +460,31 @@ class ContextAnalyzer:
     
     def _calculate_confidence(self, context: Dict) -> float:
         """Calculate confidence score for context analysis"""
-        score = 0.5  # Base score
+        score = 0.5
         
-        # Boost for clear intent
         if context['intent']['primary']:
             score += 0.15
         
-        # Boost for identified entities
         if context['entities']['business_entities']:
             score += 0.1
         if context['entities']['metrics']:
             score += 0.1
         
-        # Boost for domain detection
         if context['domain']['industry']:
             score += 0.1
         
-        # Reduce for ambiguity
         score -= len(context['semantic']['ambiguity']) * 0.05
         
         return min(1.0, max(0.0, score))
     
     def _update_context_graph(self, context: Dict):
         """Update the context graph with new relationships"""
-        # Add nodes for entities
         for entity in context['entities']['business_entities']:
             self.context_graph.add_node(entity['text'], type='entity')
         
         for metric in context['entities']['metrics']:
             self.context_graph.add_node(metric['text'], type='metric')
         
-        # Add edges for relationships
         for rel in context['entities']['relationships']:
             if 'source' in rel and 'target' in rel:
                 self.context_graph.add_edge(
@@ -575,7 +527,6 @@ class ContextAnalyzer:
     
     def _parse_time_reference(self, text: str) -> Dict:
         """Parse time reference into structured format"""
-        # Simplified parsing - in production use dateutil or similar
         return {
             'original': text,
             'type': 'relative' if 'last' in text.lower() else 'absolute',
@@ -598,7 +549,6 @@ class ContextAnalyzer:
     def _extract_relationships(self, query: str) -> List[Dict]:
         """Extract entity relationships from query"""
         relationships = []
-        # Simplified extraction - in production use dependency parsing
         if 'customer' in query.lower() and 'order' in query.lower():
             relationships.append({
                 'source': 'customer',
@@ -610,7 +560,6 @@ class ContextAnalyzer:
     def _extract_conditions(self, query: str) -> List[Dict]:
         """Extract filter conditions from query"""
         conditions = []
-        # Simplified extraction
         pattern = r'where\s+(\w+)\s*(=|>|<|>=|<=)\s*([^\s]+)'
         matches = re.findall(pattern, query.lower())
         for match in matches:
@@ -686,7 +635,6 @@ class ContextAnalyzer:
         """Get context-aware query suggestions"""
         suggestions = []
         
-        # Use context history to suggest completions
         similar_contexts = self._find_similar_contexts(partial_query)
         
         for ctx in similar_contexts[:5]:
@@ -699,7 +647,6 @@ class ContextAnalyzer:
         if not self.context_history:
             return []
         
-        # Simple similarity based on common words
         query_words = set(query.lower().split())
         similarities = []
         

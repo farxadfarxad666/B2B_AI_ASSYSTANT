@@ -1,7 +1,4 @@
-"""
-Metrics Collector for B2B AI Assistant
-Provides Prometheus metrics for comprehensive monitoring
-"""
+"""Metrics Collector for B2B AI Assistant"""
 
 from prometheus_client import Counter, Histogram, Gauge, Info, generate_latest, REGISTRY
 from prometheus_client.core import CollectorRegistry
@@ -14,10 +11,8 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-# Custom registry for application metrics
 app_registry = CollectorRegistry()
 
-# System Metrics
 system_info = Info(
     'b2b_system_info',
     'B2B AI Assistant system information',
@@ -42,7 +37,6 @@ disk_usage_gauge = Gauge(
     registry=app_registry
 )
 
-# Application Metrics
 active_users_gauge = Gauge(
     'b2b_active_users_total',
     'Number of active users',
@@ -56,7 +50,6 @@ active_sessions_gauge = Gauge(
     registry=app_registry
 )
 
-# Query Metrics
 query_counter = Counter(
     'b2b_queries_total',
     'Total number of queries executed',
@@ -80,7 +73,6 @@ query_result_size_histogram = Histogram(
     registry=app_registry
 )
 
-# Database Metrics
 db_connections_gauge = Gauge(
     'b2b_database_connections_active',
     'Active database connections',
@@ -109,7 +101,6 @@ db_query_cache_misses = Counter(
     registry=app_registry
 )
 
-# AI/LLM Metrics
 llm_requests_counter = Counter(
     'b2b_llm_requests_total',
     'Total LLM API requests',
@@ -120,7 +111,7 @@ llm_requests_counter = Counter(
 llm_tokens_counter = Counter(
     'b2b_llm_tokens_total',
     'Total tokens processed',
-    ['provider', 'model', 'type'],  # type: prompt/completion
+    ['provider', 'model', 'type'],
     registry=app_registry
 )
 
@@ -139,7 +130,6 @@ llm_cost_counter = Counter(
     registry=app_registry
 )
 
-# API Metrics
 api_requests_counter = Counter(
     'b2b_api_requests_total',
     'Total API requests',
@@ -162,11 +152,10 @@ api_errors_counter = Counter(
     registry=app_registry
 )
 
-# Cache Metrics
 cache_operations_counter = Counter(
     'b2b_cache_operations_total',
     'Cache operations',
-    ['operation', 'status'],  # operation: get/set/delete, status: hit/miss/error
+    ['operation', 'status'],
     registry=app_registry
 )
 
@@ -177,7 +166,6 @@ cache_size_gauge = Gauge(
     registry=app_registry
 )
 
-# Task/Job Metrics
 celery_tasks_counter = Counter(
     'b2b_celery_tasks_total',
     'Total Celery tasks',
@@ -193,7 +181,6 @@ celery_task_duration_histogram = Histogram(
     registry=app_registry
 )
 
-# Federation Metrics
 federation_queries_counter = Counter(
     'b2b_federation_queries_total',
     'Total federated queries',
@@ -209,7 +196,6 @@ federation_latency_histogram = Histogram(
     registry=app_registry
 )
 
-# Security Metrics
 auth_attempts_counter = Counter(
     'b2b_auth_attempts_total',
     'Authentication attempts',
@@ -224,7 +210,6 @@ security_events_counter = Counter(
     registry=app_registry
 )
 
-# Business Metrics
 tenant_usage_gauge = Gauge(
     'b2b_tenant_usage_queries',
     'Tenant query usage',
@@ -259,19 +244,16 @@ class MetricsCollector:
         """Collect system-level metrics"""
         while True:
             try:
-                # CPU metrics
                 cpu_percent = psutil.cpu_percent(interval=1)
                 cpu_usage_gauge.set(cpu_percent)
                 
-                # Memory metrics
                 memory = psutil.virtual_memory()
                 memory_usage_gauge.set(memory.used)
                 
-                # Disk metrics
                 disk = psutil.disk_usage('/')
                 disk_usage_gauge.set(disk.percent)
                 
-                await asyncio.sleep(10)  # Update every 10 seconds
+                await asyncio.sleep(10)
                 
             except Exception as e:
                 logger.error(f"Error collecting system metrics: {e}")
@@ -288,7 +270,6 @@ class MetricsCollector:
                 try:
                     result = await func(*args, **kwargs)
                     
-                    # Track result size if applicable
                     if hasattr(result, '__len__'):
                         query_result_size_histogram.labels(
                             tenant_id=tenant_id,
@@ -304,7 +285,6 @@ class MetricsCollector:
                 finally:
                     duration = time.time() - start_time
                     
-                    # Update metrics
                     query_counter.labels(
                         tenant_id=tenant_id,
                         query_type=query_type,
@@ -364,7 +344,6 @@ class MetricsCollector:
                 try:
                     result = await func(*args, **kwargs)
                     
-                    # Extract status code if available
                     if hasattr(result, 'status_code'):
                         status_code = result.status_code
                     
@@ -407,7 +386,6 @@ class MetricsCollector:
                 try:
                     result = await func(*args, **kwargs)
                     
-                    # Track token usage if available
                     if hasattr(result, 'usage'):
                         llm_tokens_counter.labels(
                             provider=provider,
@@ -562,5 +540,4 @@ class MetricsCollector:
         return generate_latest(app_registry)
 
 
-# Global metrics collector instance
 metrics_collector = MetricsCollector()

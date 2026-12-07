@@ -10,7 +10,7 @@ class User:
     
     def __init__(
         self,
-        tenant_id: Optional[UUID],  # Made optional for super_admin
+        tenant_id: Optional[UUID],
         email: str,
         password: Password,
         full_name: Optional[str] = None,
@@ -22,7 +22,7 @@ class User:
         updated_at: Optional[datetime] = None
     ):
         self.id = id or uuid4()
-        self.tenant_id = tenant_id  # Can be None for super_admin
+        self.tenant_id = tenant_id
         self.email = email
         self.password = password
         self.full_name = full_name
@@ -48,10 +48,8 @@ class User:
     
     def can_access_tenant(self, tenant_id: UUID) -> bool:
         """Check if user can access specific tenant."""
-        # Super admin (with no tenant_id) can access any tenant
         if self.role == UserRole.SUPER_ADMIN and self.tenant_id is None:
             return self.is_active
-        # Regular users can only access their own tenant
         return self.tenant_id == tenant_id and self.is_active
     
     def verify_password(self, plain_password: str, secret_word: str) -> bool:

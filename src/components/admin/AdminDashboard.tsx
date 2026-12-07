@@ -128,9 +128,7 @@ export const AdminDashboard: React.FC = () => {
   };
 
   const translateActivityTitle = (title: string): string => {
-    // Map common activity titles to translation keys
     const activityMap: { [key: string]: string } = {
-      // User activities
       'User registered': 'admin.userRegistered',
       'User Registered': 'admin.userRegistered',
       'User logged in': 'admin.userLoggedIn',
@@ -143,7 +141,6 @@ export const AdminDashboard: React.FC = () => {
       'User Deleted': 'admin.userDeleted',
       'Role Changed': 'admin.roleChanged',
       
-      // Connection activities
       'Connection created': 'admin.connectionCreated',
       'Connection Added': 'admin.connectionAdded',
       'Connection updated': 'admin.connectionUpdated',
@@ -153,14 +150,12 @@ export const AdminDashboard: React.FC = () => {
       'Connection tested': 'admin.connectionTested',
       'Connection Tested': 'admin.connectionTested',
       
-      // Query activities
       'Query executed': 'admin.queryExecuted',
       'Query Executed': 'admin.queryExecuted',
       'Query failed': 'admin.queryFailed',
       'Query Failed': 'admin.queryFailed',
       'Query Milestone': 'admin.queryMilestone',
       
-      // Organization/Tenant activities
       'Organization created': 'admin.organizationCreated',
       'Tenant Created': 'admin.tenantCreated',
       'Organization updated': 'admin.organizationUpdated',
@@ -168,7 +163,6 @@ export const AdminDashboard: React.FC = () => {
       'Organization deleted': 'admin.organizationDeleted',
       'Tenant Deleted': 'admin.tenantDeleted',
       
-      // Settings and system
       'Settings updated': 'admin.settingsUpdated',
       'Settings Changed': 'admin.settingsChanged',
       'User settings updated for general': 'admin.settingsUpdated',
@@ -178,13 +172,11 @@ export const AdminDashboard: React.FC = () => {
       'System Maintenance': 'admin.systemMaintenance',
     };
     
-    // Check for exact match first
     const translationKey = activityMap[title];
     if (translationKey) {
       return t(translationKey);
     }
     
-    // Pattern matching for dynamic titles
     if (title.includes('settings updated')) {
       return t('admin.settingsUpdated');
     }
@@ -197,7 +189,6 @@ export const AdminDashboard: React.FC = () => {
 
   const translateActivityDescription = (description: string | null, email: string | null): string => {
     if (description) {
-      // Check for common patterns and translate
       if (description.includes('created account') || description.includes('registered')) {
         return t('admin.createdAccount');
       } else if (description.includes('logged in') || description.includes('signed in')) {
@@ -245,7 +236,6 @@ export const AdminDashboard: React.FC = () => {
   };
 
   const translateRelativeTime = (time: string): string => {
-    // Simple translation for relative time
     const num = time.match(/\d+/)?.[0] || '';
     
     if (time === 'just now') {
@@ -403,7 +393,6 @@ export const AdminDashboard: React.FC = () => {
         : 'bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50'
     }`}>
       <div className="max-w-7xl mx-auto space-y-8">
-        {/* Enhanced Header */}
         <div className={`backdrop-blur-xl rounded-2xl shadow-xl border p-8 ${
           resolvedTheme === 'cosmic'
             ? 'bg-black/30 border-cyan-500/30 cosmic-glow'
@@ -538,7 +527,6 @@ export const AdminDashboard: React.FC = () => {
           </TabsList>
 
           <TabsContent value="overview" className="space-y-8">
-            {/* Tenant ID Card for Regular Admins */}
             {!isSuperAdmin && user?.tenant_id && (
               <Card className={`shadow-lg ${
                 resolvedTheme === 'cosmic'
@@ -603,7 +591,6 @@ export const AdminDashboard: React.FC = () => {
               </Card>
             )}
             
-            {/* Enhanced Stats Grid */}
             {stats && (
               <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
                 <StatCard
@@ -643,7 +630,6 @@ export const AdminDashboard: React.FC = () => {
               </div>
             )}
 
-            {/* Enhanced Quick Actions */}
             <div className="grid gap-6 lg:grid-cols-3">
               <Card className={`lg:col-span-2 backdrop-blur-xl shadow-xl ${
                 resolvedTheme === 'cosmic'
@@ -801,7 +787,6 @@ export const AdminDashboard: React.FC = () => {
                 </CardContent>
               </Card>
 
-              {/* System Health Card */}
               <Card className={`backdrop-blur-xl shadow-xl ${
                 resolvedTheme === 'cosmic'
                   ? 'bg-black/30 border-cyan-500/30 cosmic-glow'
@@ -833,7 +818,6 @@ export const AdminDashboard: React.FC = () => {
                     </div>
                   ) : health ? (
                     <div className="space-y-3">
-                      {/* Database Status */}
                       {health.services?.database && (
                         <div className={`flex items-center justify-between p-3 rounded-lg border ${
                           health.services.database.status === 'healthy' 
@@ -869,7 +853,6 @@ export const AdminDashboard: React.FC = () => {
                         </div>
                       )}
                       
-                      {/* Redis Status */}
                       {health.services?.redis && (
                         <div className={`flex items-center justify-between p-3 rounded-lg border ${
                           health.services.redis.status === 'healthy' 
@@ -905,7 +888,6 @@ export const AdminDashboard: React.FC = () => {
                       </div>
                       )}
                       
-                      {/* API Status */}
                       {health.services?.api && (
                         <div className={`flex items-center justify-between p-3 rounded-lg border ${
                           health.services.api.status === 'healthy' 
@@ -941,7 +923,6 @@ export const AdminDashboard: React.FC = () => {
                       </div>
                       )}
                       
-                      {/* System Resources */}
                       {health.services?.api?.details?.system && (
                         <>
                           <div className={`pt-2 border-t ${
@@ -1033,7 +1014,6 @@ export const AdminDashboard: React.FC = () => {
               </Card>
             </div>
 
-            {/* Recent Activity */}
             <Card className={`backdrop-blur-xl shadow-xl ${
               resolvedTheme === 'cosmic'
                 ? 'bg-black/30 border-cyan-500/30 cosmic-glow'

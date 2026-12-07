@@ -1,6 +1,4 @@
-"""
-External Services - Third-party integrations
-"""
+"""External Services - Third-party integrations"""
 
 from .llm_service import LLMService
 

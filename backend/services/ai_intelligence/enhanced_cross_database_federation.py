@@ -1,7 +1,4 @@
-"""
-Enhanced Cross-Database Query Federation
-Advanced federation with database-specific optimizations and intelligent data movement
-"""
+"""Enhanced Cross-Database Query Federation"""
 
 from typing import Dict, List, Any, Optional, Tuple, Set
 from dataclasses import dataclass, field
@@ -62,11 +59,11 @@ class DatabaseOptimizationConfig:
 class QueryDecomposition:
     """Decomposed query for federation"""
     original_query: str
-    sub_queries: Dict[str, List[str]]  # database_id -> [queries]
+    sub_queries: Dict[str, List[str]]
     join_conditions: List[Dict]
     aggregations: List[Dict]
-    filters_pushed_down: Dict[str, List[str]]  # database_id -> [filters]
-    projections: Dict[str, List[str]]  # database_id -> [columns]
+    filters_pushed_down: Dict[str, List[str]]
+    projections: Dict[str, List[str]]
     estimated_data_transfer_mb: float
     optimization_applied: List[str]
 
@@ -85,10 +82,7 @@ class FederationResult:
 
 
 class DatabaseOptimizer:
-    """
-    Database-specific query optimizer
-    Applies optimizations based on database type and characteristics
-    """
+    """Database-specific query optimizer"""
     
     def __init__(self):
         self.optimizations = self._initialize_optimizations()
@@ -101,10 +95,10 @@ class DatabaseOptimizer:
                 use_indexes=True,
                 parallel_workers=4,
                 enable_partitioning=True,
-                query_cache=False,  # PostgreSQL doesn't have query cache
+                query_cache=False,
                 optimizer_hints=True,
                 custom_settings={
-                    'enable_seqscan': False,  # Force index usage
+                    'enable_seqscan': False,
                     'enable_hashjoin': True,
                     'enable_mergejoin': True,
                     'work_mem': '256MB',
@@ -117,7 +111,7 @@ class DatabaseOptimizer:
             DatabaseType.MYSQL: DatabaseOptimizationConfig(
                 database_type=DatabaseType.MYSQL,
                 use_indexes=True,
-                parallel_workers=2,  # MySQL has limited parallelism
+                parallel_workers=2,
                 enable_partitioning=True,
                 query_cache=True,
                 optimizer_hints=True,
@@ -160,10 +154,10 @@ class DatabaseOptimizer:
             DatabaseType.SQLITE: DatabaseOptimizationConfig(
                 database_type=DatabaseType.SQLITE,
                 use_indexes=True,
-                parallel_workers=1,  # SQLite is single-threaded
+                parallel_workers=1,
                 query_cache=True,
                 custom_settings={
-                    'cache_size': -64000,  # 64MB
+                    'cache_size': -64000,
                     'temp_store': 'MEMORY',
                     'synchronous': 'NORMAL',
                     'journal_mode': 'WAL'
@@ -177,10 +171,7 @@ class DatabaseOptimizer:
         database_type: DatabaseType,
         schema_info: Dict = None
     ) -> Tuple[str, List[str]]:
-        """
-        Optimize query for specific database type
-        Returns (optimized_query, optimization_hints)
-        """
+        """Optimize query for specific database type"""
         if database_type not in self.optimizations:
             return query, []
             
@@ -188,7 +179,6 @@ class DatabaseOptimizer:
         optimized_query = query
         hints = []
         
-        # Apply database-specific optimizations
         if database_type == DatabaseType.POSTGRESQL:
             optimized_query, hints = self._optimize_postgresql(query, config, schema_info)
         elif database_type == DatabaseType.MYSQL:
@@ -210,21 +200,16 @@ class DatabaseOptimizer:
         hints = []
         optimized = query
         
-        # Add optimizer hints
         if config.use_indexes and 'SELECT' in query.upper():
-            # Add index hints
             hints.append("/*+ IndexScan(t) */")
             
-        # Add parallel hints for large queries
         if config.parallel_workers > 1 and 'FROM' in query.upper():
             hints.append(f"SET max_parallel_workers_per_gather = {config.parallel_workers};")
             
-        # Add CTE optimization for complex queries
         if query.upper().count('JOIN') > 2:
             hints.append("WITH optimized AS MATERIALIZED")
             optimized = self._add_cte_optimization(query)
             
-        # Add partitioning hints
         if config.enable_partitioning and schema_info:
             partition_hint = self._get_partition_hint(schema_info)
             if partition_hint:
@@ -242,19 +227,15 @@ class DatabaseOptimizer:
         hints = []
         optimized = query
         
-        # Add optimizer hints
         if config.optimizer_hints:
             if 'SELECT' in query.upper():
-                # Add USE INDEX hints
                 hints.append("SELECT /*+ MAX_EXECUTION_TIME(30000) */")
                 
-        # Enable query cache
         if config.query_cache:
             hints.append("SELECT SQL_CACHE")
             
-        # Add join buffer hints
         if 'JOIN' in query.upper():
-            hints.append("SELECT /*+ BNL(t1, t2) */")  # Block Nested Loop
+            hints.append("SELECT /*+ BNL(t1, t2) */")
             
         return optimized, hints
     
@@ -267,13 +248,11 @@ class DatabaseOptimizer:
         """MongoDB-specific optimizations"""
         hints = []
         
-        # Convert to aggregation pipeline if beneficial
         if config.aggregation_pipeline:
             pipeline = self._convert_to_aggregation_pipeline(query)
             if pipeline:
                 return json.dumps(pipeline), ["Using aggregation pipeline"]
                 
-        # Add index hints
         if config.index_hints and schema_info:
             index_hint = self._get_mongodb_index_hint(schema_info)
             if index_hint:
@@ -291,15 +270,12 @@ class DatabaseOptimizer:
         hints = []
         optimized = query
         
-        # Add RLS bypass for admin queries
         if config.row_level_security:
             hints.append("SET LOCAL row_security = off;")
             
-        # Add realtime hints
         if config.realtime_subscriptions:
             hints.append("-- Enable realtime for this query")
             
-        # Leverage Supabase's PostgREST optimizations
         if 'SELECT' in query.upper():
             optimized = self._add_postgrest_optimizations(query)
             
@@ -307,21 +283,18 @@ class DatabaseOptimizer:
     
     def _add_cte_optimization(self, query: str) -> str:
         """Add CTE optimization for complex queries"""
-        # Simplified CTE wrapping
         if 'WITH' not in query.upper():
             return f"WITH optimized_data AS MATERIALIZED ({query}) SELECT * FROM optimized_data"
         return query
     
     def _get_partition_hint(self, schema_info: Dict) -> Optional[str]:
         """Get partition pruning hint"""
-        # Check for partitioned tables in schema
         if 'partitions' in schema_info:
             return "-- Enable partition pruning"
         return None
     
     def _convert_to_aggregation_pipeline(self, query: str) -> Optional[List[Dict]]:
         """Convert SQL-like query to MongoDB aggregation pipeline"""
-        # Simplified conversion
         pipeline = []
         
         if 'WHERE' in query.upper():
@@ -341,32 +314,27 @@ class DatabaseOptimizer:
     def _get_mongodb_index_hint(self, schema_info: Dict) -> Optional[str]:
         """Get MongoDB index hint"""
         if 'indexes' in schema_info:
-            # Use first available index
             indexes = schema_info['indexes']
             if indexes:
-                return f"{{'_id': 1}}"  # Default to _id index
+                return f"{{'_id': 1}}"
         return None
     
     def _add_postgrest_optimizations(self, query: str) -> str:
         """Add PostgREST-specific optimizations"""
-        # Add select parameter optimization
         if 'SELECT *' in query.upper():
-            # Replace with specific columns if possible
             query = query.replace('SELECT *', 'SELECT id,name,created_at')
         return query
 
 
 class EnhancedCrossDatabaseFederation:
-    """
-    Enhanced federation system with advanced optimization and data movement strategies
-    """
+    """Enhanced federation system with advanced optimization and data movement strategies"""
     
     def __init__(self, cache_ttl_seconds: int = 300):
         self.databases: Dict[str, Any] = {}
         self.optimizer = DatabaseOptimizer()
         self.query_cache: Dict[str, Tuple[Any, datetime]] = {}
         self.cache_ttl = timedelta(seconds=cache_ttl_seconds)
-        self.temp_tables: Dict[str, str] = {}  # Store temporary table names
+        self.temp_tables: Dict[str, str] = {}
         
     async def federated_query(
         self,
@@ -374,13 +342,10 @@ class EnhancedCrossDatabaseFederation:
         database_configs: Dict[str, Dict],
         sessions: Dict[str, AsyncSession]
     ) -> FederationResult:
-        """
-        Execute federated query with advanced optimization
-        """
+        """Execute federated query with advanced optimization"""
         start_time = datetime.now()
         
         try:
-            # Check cache first
             cache_key = self._get_cache_key(query, database_configs)
             cached_result = self._get_cached_result(cache_key)
             if cached_result:
@@ -394,27 +359,22 @@ class EnhancedCrossDatabaseFederation:
                     cache_hits=1
                 )
             
-            # Step 1: Query decomposition
             decomposition = await self.decompose_by_database(query, database_configs)
             
-            # Step 2: Parallel execution with optimization
             results = await self._execute_parallel_optimized(
                 decomposition,
                 database_configs,
                 sessions
             )
             
-            # Step 3: Intelligent join with data movement optimization
             final_result = await self.join_results_in_memory(
                 results,
                 decomposition.join_conditions
             )
             
-            # Step 4: Apply final aggregations
             if decomposition.aggregations:
                 final_result = self._apply_aggregations(final_result, decomposition.aggregations)
             
-            # Cache result
             self._cache_result(cache_key, final_result)
             
             execution_time = (datetime.now() - start_time).total_seconds() * 1000
@@ -453,32 +413,26 @@ class EnhancedCrossDatabaseFederation:
         query: str,
         database_configs: Dict[str, Dict]
     ) -> QueryDecomposition:
-        """
-        Intelligently decompose query across databases
-        """
+        """Intelligently decompose query across databases"""
         sub_queries = {}
         filters_pushed_down = {}
         projections = {}
         optimizations = []
         
-        # Analyze query to understand requirements
         query_analysis = self._analyze_query_requirements(query)
         
         for db_id, config in database_configs.items():
             db_type = DatabaseType(config.get('type', 'postgresql'))
             
-            # Determine what this database can provide
             relevant_tables = self._find_relevant_tables(query_analysis, config)
             
             if relevant_tables:
-                # Generate optimized sub-query for this database
                 sub_query = self._generate_optimized_subquery(
                     query_analysis,
                     relevant_tables,
                     db_type
                 )
                 
-                # Apply database-specific optimizations
                 optimized_query, hints = self.optimizer.optimize_query(
                     sub_query,
                     db_type,
@@ -487,26 +441,21 @@ class EnhancedCrossDatabaseFederation:
                 
                 sub_queries[db_id] = [optimized_query]
                 
-                # Track optimizations
                 if hints:
                     optimizations.extend(hints)
                 
-                # Push down filters
                 filters = self._extract_pushdown_filters(query_analysis, relevant_tables)
                 if filters:
                     filters_pushed_down[db_id] = filters
                     optimizations.append(f"Filter pushdown to {db_id}")
                 
-                # Column pruning
                 columns = self._extract_required_columns(query_analysis, relevant_tables)
                 projections[db_id] = columns
-                if len(columns) < 10:  # Arbitrary threshold
+                if len(columns) < 10:
                     optimizations.append(f"Column pruning on {db_id}")
         
-        # Determine join conditions
         join_conditions = self._determine_join_strategy(query_analysis, database_configs)
         
-        # Estimate data transfer
         estimated_transfer = self._estimate_data_transfer(sub_queries, database_configs)
         
         return QueryDecomposition(
@@ -526,9 +475,7 @@ class EnhancedCrossDatabaseFederation:
         database_configs: Dict[str, Dict],
         sessions: Dict[str, AsyncSession]
     ) -> Dict[str, Any]:
-        """
-        Execute queries in parallel with optimization
-        """
+        """Execute queries in parallel with optimization"""
         results = {}
         tasks = []
         
@@ -536,7 +483,6 @@ class EnhancedCrossDatabaseFederation:
             if db_id in sessions:
                 db_type = DatabaseType(database_configs[db_id].get('type', 'postgresql'))
                 
-                # Use CTE for complex queries
                 if self._should_use_cte(queries[0], db_type):
                     query_with_cte = self._wrap_with_cte(queries[0], db_type)
                     task = self._execute_with_optimization(
@@ -555,13 +501,11 @@ class EnhancedCrossDatabaseFederation:
                 
                 tasks.append((db_id, task))
         
-        # Execute all queries in parallel
         task_results = await asyncio.gather(
             *[task for _, task in tasks],
             return_exceptions=True
         )
         
-        # Process results
         for i, (db_id, _) in enumerate(tasks):
             if isinstance(task_results[i], Exception):
                 logger.error(f"Query failed for {db_id}: {task_results[i]}")
@@ -580,18 +524,15 @@ class EnhancedCrossDatabaseFederation:
     ) -> List[Dict]:
         """Execute query with database-specific optimizations"""
         try:
-            # Set optimization parameters based on database type
             if database_type == DatabaseType.POSTGRESQL:
                 await session.execute(text("SET work_mem = '256MB'"))
                 await session.execute(text("SET enable_seqscan = OFF"))
             elif database_type == DatabaseType.MYSQL:
                 await session.execute(text("SET SESSION query_cache_type = ON"))
             
-            # Execute the query
             result = await session.execute(text(query))
             rows = result.fetchall()
             
-            # Convert to dictionaries
             if rows:
                 columns = result.keys()
                 return [dict(zip(columns, row)) for row in rows]
@@ -606,18 +547,14 @@ class EnhancedCrossDatabaseFederation:
         results: Dict[str, List[Dict]],
         join_conditions: List[Dict]
     ) -> Any:
-        """
-        Perform intelligent in-memory join with optimization
-        """
+        """Perform intelligent in-memory join with optimization"""
         if not join_conditions or len(results) <= 1:
-            # No join needed, concatenate results
             all_results = []
             for db_results in results.values():
                 if isinstance(db_results, list):
                     all_results.extend(db_results)
             return all_results
         
-        # Choose optimal join strategy based on data size
         join_strategy = self._choose_join_strategy(results, join_conditions)
         
         if join_strategy == JoinStrategy.BROADCAST_JOIN:
@@ -637,22 +574,18 @@ class EnhancedCrossDatabaseFederation:
         """Choose optimal join strategy based on data characteristics"""
         sizes = {db: len(data) for db, data in results.items()}
         
-        # If one side is very small, use broadcast join
         min_size = min(sizes.values())
         max_size = max(sizes.values())
         
         if min_size < 1000 and max_size > 10000:
             return JoinStrategy.BROADCAST_JOIN
         
-        # For similar sizes, use hash join
         if max_size < 100000:
             return JoinStrategy.HASH_JOIN
         
-        # For large sorted data, use merge join
         if self._is_sorted_data(results, join_conditions):
             return JoinStrategy.MERGE_JOIN
         
-        # Default to hash join
         return JoinStrategy.HASH_JOIN
     
     def _optimized_hash_join(
@@ -672,12 +605,10 @@ class EnhancedCrossDatabaseFederation:
         left_data = results.get(left_db, [])
         right_data = results.get(right_db, [])
         
-        # Use pandas for efficient join on large datasets
         if len(left_data) > 10000 or len(right_data) > 10000:
             df_left = pd.DataFrame(left_data)
             df_right = pd.DataFrame(right_data)
             
-            # Perform merge
             merged = pd.merge(
                 df_left,
                 df_right,
@@ -689,7 +620,6 @@ class EnhancedCrossDatabaseFederation:
             
             return merged.to_dict('records')
         
-        # Standard hash join for smaller datasets
         hash_table = defaultdict(list)
         for row in right_data:
             if isinstance(row, dict) and right_key in row:
@@ -712,21 +642,16 @@ class EnhancedCrossDatabaseFederation:
         join_condition: Dict
     ) -> List[Dict]:
         """Broadcast join for small-large table joins"""
-        # Find the smaller dataset
         sizes = {db: len(data) for db, data in results.items()}
         small_db = min(sizes, key=sizes.get)
         
-        # Broadcast small dataset to all nodes (simplified)
         broadcast_data = results[small_db]
         
-        # Perform join with each larger dataset
         joined_results = []
         for db_id, data in results.items():
             if db_id != small_db:
-                # Join with broadcast data
                 for row in data:
                     for broadcast_row in broadcast_data:
-                        # Simplified join logic
                         joined_results.append({**row, **broadcast_row})
         
         return joined_results
@@ -737,9 +662,7 @@ class EnhancedCrossDatabaseFederation:
         join_condition: Dict
     ) -> List[Dict]:
         """Merge join for sorted data"""
-        # Implementation of merge join for pre-sorted data
-        # This is more efficient when data is already sorted on join keys
-        return self._optimized_hash_join(results, join_condition)  # Fallback for now
+        return self._optimized_hash_join(results, join_condition)
     
     def _nested_loop_join(
         self,
@@ -768,10 +691,7 @@ class EnhancedCrossDatabaseFederation:
         decomposition: QueryDecomposition,
         database_configs: Dict[str, Dict]
     ) -> Dict[str, Any]:
-        """
-        Optimize data movement between databases
-        Minimize transfer, use CTEs and temp tables
-        """
+        """Optimize data movement between databases"""
         optimization_plan = {
             'use_cte': False,
             'use_temp_tables': False,
@@ -779,15 +699,12 @@ class EnhancedCrossDatabaseFederation:
             'estimated_savings_mb': 0
         }
         
-        # Check if we should use CTEs
         if decomposition.estimated_data_transfer_mb > 10:
             optimization_plan['use_cte'] = True
             
-        # Check if we should use temporary tables
         if decomposition.estimated_data_transfer_mb > 50:
             optimization_plan['use_temp_tables'] = True
             
-        # Enable compression for large transfers
         if decomposition.estimated_data_transfer_mb > 100:
             optimization_plan['data_compression'] = True
             optimization_plan['estimated_savings_mb'] = decomposition.estimated_data_transfer_mb * 0.6
@@ -796,17 +713,14 @@ class EnhancedCrossDatabaseFederation:
     
     def _should_use_cte(self, query: str, database_type: DatabaseType) -> bool:
         """Determine if CTE would be beneficial"""
-        # CTEs are beneficial for complex queries with multiple references
         query_upper = query.upper()
         
-        # Check complexity indicators
         complexity_score = 0
         complexity_score += query_upper.count('JOIN')
         complexity_score += query_upper.count('UNION')
         complexity_score += query_upper.count('WITH')
         complexity_score += query_upper.count('GROUP BY')
         
-        # PostgreSQL and MySQL support CTEs well
         if database_type in [DatabaseType.POSTGRESQL, DatabaseType.MYSQL]:
             return complexity_score >= 3
         
@@ -815,7 +729,6 @@ class EnhancedCrossDatabaseFederation:
     def _wrap_with_cte(self, query: str, database_type: DatabaseType) -> str:
         """Wrap query with CTE for optimization"""
         if database_type == DatabaseType.POSTGRESQL:
-            # Use MATERIALIZED for PostgreSQL
             return f"""
             WITH federated_data AS MATERIALIZED (
                 {query}
@@ -823,7 +736,6 @@ class EnhancedCrossDatabaseFederation:
             SELECT * FROM federated_data
             """
         else:
-            # Standard CTE
             return f"""
             WITH federated_data AS (
                 {query}
@@ -837,7 +749,6 @@ class EnhancedCrossDatabaseFederation:
         join_conditions: List[Dict]
     ) -> bool:
         """Check if data is pre-sorted on join keys"""
-        # Simplified check - would need actual verification
         return False
     
     def _analyze_query_requirements(self, query: str) -> Dict:
@@ -854,12 +765,9 @@ class EnhancedCrossDatabaseFederation:
             'limit': None
         }
         
-        # Extract tables (simplified)
         if 'FROM' in query_upper:
-            # Extract table names between FROM and WHERE/GROUP/ORDER
             pass
         
-        # Extract aggregations
         if 'SUM(' in query_upper:
             requirements['aggregations'].append({'type': 'SUM'})
         if 'COUNT(' in query_upper:
@@ -867,7 +775,6 @@ class EnhancedCrossDatabaseFederation:
         if 'AVG(' in query_upper:
             requirements['aggregations'].append({'type': 'AVG'})
         
-        # Extract limit
         if 'LIMIT' in query_upper:
             try:
                 limit_pos = query_upper.index('LIMIT')
@@ -884,12 +791,10 @@ class EnhancedCrossDatabaseFederation:
         database_config: Dict
     ) -> List[str]:
         """Find relevant tables in database for query"""
-        # Simplified implementation
         schema = database_config.get('schema', {})
         tables = []
         
         if 'tables' in schema:
-            # Return first few tables
             for table in schema['tables'][:5]:
                 if isinstance(table, dict):
                     tables.append(table.get('name', ''))
@@ -908,24 +813,19 @@ class EnhancedCrossDatabaseFederation:
         if not relevant_tables:
             return "SELECT 1"
         
-        # Build query based on analysis
         query_parts = []
         
-        # SELECT clause
         if query_analysis.get('aggregations'):
             agg = query_analysis['aggregations'][0]
             query_parts.append(f"SELECT {agg['type']}(*) as result")
         else:
             query_parts.append("SELECT *")
         
-        # FROM clause
         query_parts.append(f"FROM {relevant_tables[0]}")
         
-        # Add JOINs if multiple tables
         for table in relevant_tables[1:]:
             query_parts.append(f"LEFT JOIN {table} ON 1=1")
         
-        # Add LIMIT for safety
         limit = query_analysis.get('limit', 1000)
         query_parts.append(f"LIMIT {limit}")
         
@@ -939,9 +839,7 @@ class EnhancedCrossDatabaseFederation:
         """Extract filters that can be pushed down"""
         filters = []
         
-        # Extract WHERE conditions that can be pushed down
         for filter_cond in query_analysis.get('filters', []):
-            # Check if filter applies to relevant tables
             filters.append(filter_cond)
         
         return filters
@@ -955,7 +853,6 @@ class EnhancedCrossDatabaseFederation:
         columns = query_analysis.get('columns', [])
         
         if not columns:
-            # Default to all columns
             return ['*']
         
         return columns
@@ -968,16 +865,14 @@ class EnhancedCrossDatabaseFederation:
         """Determine optimal join strategy"""
         join_conditions = []
         
-        # Analyze for potential joins
         db_ids = list(database_configs.keys())
         
         if len(db_ids) >= 2:
-            # Determine join keys based on common columns
             for i in range(len(db_ids) - 1):
                 join_conditions.append({
                     'left_database': db_ids[i],
                     'right_database': db_ids[i + 1],
-                    'left_key': 'id',  # Would need actual analysis
+                    'left_key': 'id',
                     'right_key': 'id',
                     'strategy': 'hash_join'
                 })
@@ -995,11 +890,9 @@ class EnhancedCrossDatabaseFederation:
         for db_id, queries in sub_queries.items():
             config = database_configs.get(db_id, {})
             
-            # Estimate based on table sizes
             schema = config.get('schema', {})
             if 'row_count' in schema:
-                # Rough estimate: 1KB per row
-                estimated_rows = min(schema['row_count'], 10000)  # Cap at 10k
+                estimated_rows = min(schema['row_count'], 10000)
                 total_mb += (estimated_rows * 1) / 1024
         
         return total_mb
@@ -1013,7 +906,6 @@ class EnhancedCrossDatabaseFederation:
         if not data or not aggregations:
             return data
         
-        # Use pandas for complex aggregations
         df = pd.DataFrame(data)
         result = {}
         
@@ -1021,13 +913,11 @@ class EnhancedCrossDatabaseFederation:
             agg_type = agg.get('type', 'SUM')
             
             if agg_type == 'SUM':
-                # Sum numeric columns
                 numeric_cols = df.select_dtypes(include=['number']).columns
                 for col in numeric_cols:
                     result[f'sum_{col}'] = df[col].sum()
                     
             elif agg_type == 'AVG':
-                # Average numeric columns
                 numeric_cols = df.select_dtypes(include=['number']).columns
                 for col in numeric_cols:
                     result[f'avg_{col}'] = df[col].mean()
@@ -1039,7 +929,6 @@ class EnhancedCrossDatabaseFederation:
     
     def _get_cache_key(self, query: str, database_configs: Dict[str, Dict]) -> str:
         """Generate cache key for query"""
-        # Create unique key based on query and databases
         key_parts = [query]
         key_parts.extend(sorted(database_configs.keys()))
         key_string = '|'.join(key_parts)
@@ -1052,7 +941,6 @@ class EnhancedCrossDatabaseFederation:
             if datetime.now() - timestamp < self.cache_ttl:
                 return result
             else:
-                # Remove expired cache
                 del self.query_cache[cache_key]
         return None
     
@@ -1060,9 +948,7 @@ class EnhancedCrossDatabaseFederation:
         """Cache query result"""
         self.query_cache[cache_key] = (result, datetime.now())
         
-        # Limit cache size
         if len(self.query_cache) > 1000:
-            # Remove oldest entries
             oldest_keys = sorted(
                 self.query_cache.keys(),
                 key=lambda k: self.query_cache[k][1]

@@ -130,7 +130,6 @@ export default function Settings() {
   const [originalSettings, setOriginalSettings] = useState<any>({});
   const [hasChanges, setHasChanges] = useState(false);
 
-  // Check if user is admin or super admin
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
   const isSuperAdmin = user?.role === 'super_admin';
 
@@ -139,7 +138,6 @@ export default function Settings() {
   }, [selectedCategory, settingsLevel]);
 
   useEffect(() => {
-    // Check if settings have changed
     setHasChanges(JSON.stringify(settings) !== JSON.stringify(originalSettings));
   }, [settings, originalSettings]);
 
@@ -147,14 +145,11 @@ export default function Settings() {
     setLoading(true);
     try {
       const data = await settingsService.getSettings(settingsLevel, selectedCategory);
-      // If loading general settings, ensure current language is set
       if (selectedCategory === 'general') {
         if (!data.language) {
           data.language = language;
         }
-        // Set organization name from user's context if not already set
         if (!data.organization_name && user?.tenant_id) {
-          // For now, use a placeholder. In a real app, this would come from the tenant info
           data.organization_name = `Organization ${user.tenant_id}`;
         } else if (!data.organization_name) {
           data.organization_name = 'My Organization';
@@ -165,7 +160,6 @@ export default function Settings() {
     } catch (error) {
       console.error('Failed to load settings:', error);
       toast.error(t('settings.failedToLoad'));
-      // Set default settings on error
       if (selectedCategory === 'general') {
         const defaultSettings = {
           organization_name: user?.tenant_id ? `Organization ${user.tenant_id}` : 'My Organization',
@@ -221,12 +215,10 @@ export default function Settings() {
       [key]: value
     }));
     
-    // Update language context when language setting changes
     if (key === 'language') {
       setLanguage(value);
     }
     
-    // Update theme context when theme setting changes
     if (key === 'theme') {
       setTheme(value);
     }
@@ -234,7 +226,6 @@ export default function Settings() {
 
   const renderGeneralSettings = () => (
     <div className="space-y-6">
-      {/* Section Header */}
       <div className="mb-6">
         <h2 className={cn(
           "text-2xl font-bold mb-2",
@@ -332,9 +323,9 @@ export default function Settings() {
                 ? 'bg-gray-800 border-gray-600'
                 : 'bg-white border-gray-200'
             }`}>
-              <SelectItem value="en">🇬🇧 {t('settings.language.english')}</SelectItem>
-              <SelectItem value="ru">🇷🇺 {t('settings.language.russian')}</SelectItem>
-              <SelectItem value="az">🇦🇿 {t('settings.language.azerbaijani')}</SelectItem>
+              <SelectItem value="en">{t('settings.language.english')}</SelectItem>
+              <SelectItem value="ru">{t('settings.language.russian')}</SelectItem>
+              <SelectItem value="az">{t('settings.language.azerbaijani')}</SelectItem>
             </SelectContent>
           </Select>
           <p className="text-xs text-muted-foreground">
@@ -449,7 +440,6 @@ export default function Settings() {
 
   const renderSecuritySettings = () => (
     <div className="space-y-6">
-      {/* Section Header */}
       <div className="mb-6">
         <h2 className={cn(
           "text-2xl font-bold mb-2",
@@ -603,7 +593,6 @@ export default function Settings() {
 
   const renderAISettings = () => (
     <div className="space-y-6">
-      {/* Section Header */}
       <div className="mb-6">
         <h2 className={cn(
           "text-2xl font-bold mb-2",
@@ -778,7 +767,6 @@ export default function Settings() {
     return (
       <>
         <div className="space-y-6">
-          {/* Section Header */}
           <div className="mb-6">
             <h2 className={cn(
               "text-2xl font-bold mb-2",
@@ -818,9 +806,9 @@ export default function Settings() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="light">🌞 Light</SelectItem>
-                    <SelectItem value="dark">🌙 Dark</SelectItem>
-                    <SelectItem value="cosmic">✨ Cosmic (Neon)</SelectItem>
+                    <SelectItem value="light">Light</SelectItem>
+                    <SelectItem value="dark">Dark</SelectItem>
+                    <SelectItem value="cosmic">Cosmic (Neon)</SelectItem>
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
@@ -888,7 +876,6 @@ export default function Settings() {
 
           <Separator />
 
-          {/* Theme Preview */}
           <div className="space-y-4">
             <h3 className={`text-lg font-semibold ${
               resolvedTheme === 'cosmic'
@@ -1046,7 +1033,6 @@ export default function Settings() {
 
   const renderPerformanceSettings = () => (
     <div className="space-y-6">
-      {/* Section Header */}
       <div className="mb-6">
         <h2 className={cn(
           "text-2xl font-bold mb-2",
@@ -1094,7 +1080,6 @@ export default function Settings() {
 
   const renderQueryExecutionSettings = () => (
     <div className="space-y-6">
-      {/* Section Header */}
       <div className="mb-6">
         <h2 className={cn(
           "text-2xl font-bold mb-2",
@@ -1146,7 +1131,6 @@ export default function Settings() {
 
   const renderDataGovernanceSettings = () => (
     <div className="space-y-6">
-      {/* Section Header */}
       <div className="mb-6">
         <h2 className={cn(
           "text-2xl font-bold mb-2",
@@ -1207,7 +1191,6 @@ export default function Settings() {
 
   const renderCachingSettings = () => (
     <div className="space-y-6">
-      {/* Section Header */}
       <div className="mb-6">
         <h2 className={cn(
           "text-2xl font-bold mb-2",
@@ -1257,7 +1240,6 @@ export default function Settings() {
 
   const renderIntegrationsSettings = () => (
     <div className="space-y-6">
-      {/* Section Header */}
       <div className="mb-6">
         <h2 className={cn(
           "text-2xl font-bold mb-2",
@@ -1305,7 +1287,6 @@ export default function Settings() {
 
   const renderNotificationsSettings = () => (
     <div className="space-y-6">
-      {/* Section Header */}
       <div className="mb-6">
         <h2 className={cn(
           "text-2xl font-bold mb-2",
@@ -1398,7 +1379,6 @@ export default function Settings() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-          {/* Settings Categories Sidebar */}
           <div className="lg:col-span-1">
             <Card>
               <CardContent className="p-4">
@@ -1426,7 +1406,6 @@ export default function Settings() {
             </Card>
           </div>
 
-          {/* Settings Content */}
           <div className="lg:col-span-3">
             <Card>
               <CardContent className="p-6">
@@ -1455,7 +1434,6 @@ export default function Settings() {
 
                 {renderSettingsContent()}
 
-                {/* Action Buttons */}
                 <div className="flex items-center justify-between pt-6 border-t">
                   <div className="flex items-center space-x-2">
                     <Button

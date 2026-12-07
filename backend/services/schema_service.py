@@ -22,9 +22,7 @@ class SchemaService:
             raise ValueError("Connection not found")
         
         try:
-            # Get database schemas
             async for session in customer_db.get_session():
-                # Query information_schema to get schemas, tables, columns
                 schemas_query = """
                 SELECT DISTINCT table_schema 
                 FROM information_schema.tables 
@@ -35,7 +33,6 @@ class SchemaService:
                 schema_names = [row[0] for row in result.fetchall()]
                 
                 for schema_name in schema_names:
-                    # Create or update schema info
                     schema_info = SchemaInfo(
                         connection_id=connection_id,
                         name=schema_name
@@ -43,10 +40,7 @@ class SchemaService:
                     
                     schema_info.mark_as_scanned()
                     
-                    # Save schema (would use repository)
-                    # schema_id = await self.schema_repository.create_schema(schema_info)
                     
-                    # Get tables for this schema
                     tables_query = """
                     SELECT table_name, 
                            (SELECT COUNT(*) FROM information_schema.columns 
@@ -63,13 +57,11 @@ class SchemaService:
                             name=table_name
                         )
                         
-                        # Get row count (with limit for performance)
                         try:
                             count_query = f"SELECT COUNT(*) FROM {schema_name}.{table_name} LIMIT 1000000"
                             count_result = await session.execute(count_query)
                             row_count = count_result.fetchone()[0]
                             
-                            # Get sample data
                             sample_query = f"SELECT * FROM {schema_name}.{table_name} LIMIT 5"
                             sample_result = await session.execute(sample_query)
                             sample_data = [dict(row) for row in sample_result.fetchall()]
@@ -81,7 +73,6 @@ class SchemaService:
                                          table=f"{schema_name}.{table_name}", 
                                          error=str(e))
                         
-                        # Get column information
                         columns_query = """
                         SELECT column_name, data_type, is_nullable, column_default,
                                CASE WHEN column_name LIKE '%id%' THEN 'potential_id'
@@ -105,11 +96,10 @@ class SchemaService:
                                 pii_tag=pii_hint
                             )
                             
-                            # Auto-classify PII if hints found
                             if pii_hint:
                                 column_info.classify_as_pii(pii_hint)
                 
-                break  # Only process first session
+                break
                 
             logger.info("Database schema scan completed", connection_id=connection_id)
             
@@ -120,15 +110,13 @@ class SchemaService:
     async def get_schema_context(self, connection_id: UUID, search_terms: List[str]) -> List[Dict[str, Any]]:
         """Get relevant schema context for LLM query generation."""
         
-        # Get tables matching search terms
         relevant_tables = []
         for term in search_terms:
             tables = await self.schema_repository.search_tables(connection_id, term)
             relevant_tables.extend(tables)
         
-        # Build context for LLM
         schema_context = []
-        for table in relevant_tables[:10]:  # Limit to 10 most relevant tables
+        for table in relevant_tables[:10]:
             columns = await self.schema_repository.get_columns_by_table(table.id)
             
             table_context = {

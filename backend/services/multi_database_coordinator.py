@@ -1,10 +1,4 @@
-"""
-Multi-Database Coordinator Service
-
-This service manages and coordinates queries across multiple database connections
-of different types (PostgreSQL, MySQL, MongoDB, Supabase, Excel).
-It provides a unified context for AI to understand and query all connected databases.
-"""
+"""Multi-Database Coordinator Service"""
 
 from typing import List, Dict, Any, Optional, Tuple
 from uuid import UUID
@@ -21,7 +15,6 @@ from domain.value_objects.database_connection import DatabaseConnection
 
 logger = structlog.get_logger()
 
-# Import enhanced federation
 try:
     from services.ai_intelligence.enhanced_cross_database_federation import (
         EnhancedCrossDatabaseFederation,
@@ -64,10 +57,7 @@ class MultiDatabaseContext:
     
 
 class MultiDatabaseCoordinator:
-    """
-    Coordinates queries and context across multiple database connections.
-    Provides unified view for AI to understand all connected data sources.
-    """
+    """Coordinates queries and context across multiple database connections."""
     
     def __init__(
         self,
@@ -79,7 +69,6 @@ class MultiDatabaseCoordinator:
         self.connection_service = connection_service
         self.schema_cache_service = schema_cache_service
         
-        # Initialize enhanced federation if available
         self.federation = None
         if FEDERATION_AVAILABLE:
             try:
@@ -90,12 +79,8 @@ class MultiDatabaseCoordinator:
                 self.federation = None
         
     async def get_unified_context(self, tenant_id: UUID) -> MultiDatabaseContext:
-        """
-        Get unified context for all database connections of a tenant.
-        This provides AI with complete understanding of all available data sources.
-        """
+        """Get unified context for all database connections of a tenant."""
         try:
-            # Get all connections for the tenant
             connections = await self.connection_service.get_tenant_connections(tenant_id)
             
             if not connections:
@@ -111,16 +96,13 @@ class MultiDatabaseCoordinator:
                     generated_at=datetime.now()
                 )
             
-            # Process each connection in parallel
             context_tasks = []
             for conn in connections:
                 if conn.is_active:
                     context_tasks.append(self._get_database_context(conn))
             
-            # Wait for all contexts to be gathered
             database_contexts = await asyncio.gather(*context_tasks, return_exceptions=True)
             
-            # Filter out failed contexts
             valid_contexts = []
             for ctx in database_contexts:
                 if isinstance(ctx, DatabaseContext):
@@ -128,12 +110,10 @@ class MultiDatabaseCoordinator:
                 else:
                     logger.error("Failed to get context for database", error=str(ctx))
             
-            # Calculate aggregated metrics
             combined_table_count = sum(ctx.table_count for ctx in valid_contexts)
             combined_row_count = sum(ctx.total_rows for ctx in valid_contexts)
             database_types = list(set(ctx.database_type.value for ctx in valid_contexts))
             
-            # Detect cross-database relationships (future enhancement)
             cross_relationships = await self._detect_cross_database_relationships(valid_contexts)
             
             return MultiDatabaseContext(
@@ -155,7 +135,6 @@ class MultiDatabaseCoordinator:
     async def _get_database_context(self, connection) -> DatabaseContext:
         """Get context for a single database connection."""
         try:
-            # Get cached schema
             schema = await self.schema_cache_service.get_or_discover_schema(connection.id)
             
             if not schema:
@@ -172,10 +151,8 @@ class MultiDatabaseCoordinator:
                     last_updated=datetime.now()
                 )
             
-            # Convert schema to dict format
             schema_dict = self._serialize_schema(schema)
             
-            # Calculate metrics
             table_count = sum(len(tables) for tables in schema.schemas.values())
             total_rows = sum(
                 table.row_count 
@@ -184,7 +161,6 @@ class MultiDatabaseCoordinator:
                 if hasattr(table, 'row_count')
             )
             
-            # Generate sample queries for this database
             sample_queries = self._generate_sample_queries(schema, connection.database_type)
             
             return DatabaseContext(
@@ -214,7 +190,6 @@ class MultiDatabaseCoordinator:
             elif isinstance(schema, dict):
                 return schema
             else:
-                # Handle custom schema format
                 return {
                     'schemas': getattr(schema, 'schemas', {}),
                     'relationships': getattr(schema, 'relationships', []),
@@ -230,7 +205,6 @@ class MultiDatabaseCoordinator:
         
         try:
             if database_type in [DatabaseType.POSTGRESQL, DatabaseType.MYSQL, DatabaseType.SUPABASE]:
-                # SQL databases
                 for schema_name, tables in schema.schemas.items():
                     if tables:
                         first_table = tables[0]
@@ -238,7 +212,6 @@ class MultiDatabaseCoordinator:
                         samples.append(f"SELECT COUNT(*) FROM {schema_name}.{first_table.name}")
                         
             elif database_type == DatabaseType.MONGODB:
-                # MongoDB queries
                 for schema_name, collections in schema.schemas.items():
                     if collections:
                         first_collection = collections[0]
@@ -246,30 +219,24 @@ class MultiDatabaseCoordinator:
                         samples.append(f"db.{first_collection.name}.count()")
                         
             elif database_type == DatabaseType.EXCEL:
-                # Excel operations
                 samples.append("Read all sheets")
                 samples.append("Get row count for each sheet")
                 
         except Exception as e:
             logger.error("Failed to generate sample queries", error=str(e))
             
-        return samples[:5]  # Return max 5 samples
+        return samples[:5]
         
     async def _detect_cross_database_relationships(
         self, 
         contexts: List[DatabaseContext]
     ) -> List[Dict]:
-        """
-        Detect potential relationships between tables across different databases.
-        This helps AI understand how data might be related across systems.
-        """
+        """Detect potential relationships between tables across different databases."""
         relationships = []
         
         try:
-            # Look for common table/column names that might indicate relationships
             for i, ctx1 in enumerate(contexts):
                 for j, ctx2 in enumerate(contexts[i+1:], i+1):
-                    # Check for potential relationships based on naming patterns
                     common_patterns = self._find_common_patterns(
                         ctx1.schema_info, 
                         ctx2.schema_info
@@ -293,7 +260,6 @@ class MultiDatabaseCoordinator:
         patterns = []
         
         try:
-            # Extract table names from both schemas
             tables1 = set()
             tables2 = set()
             
@@ -307,12 +273,10 @@ class MultiDatabaseCoordinator:
                     if isinstance(schema_tables, list):
                         tables2.update([t['name'] for t in schema_tables if 'name' in t])
                         
-            # Find common table names or patterns
             common_tables = tables1.intersection(tables2)
             if common_tables:
                 patterns.extend([f"Common table: {t}" for t in common_tables])
                 
-            # Look for ID pattern matches (e.g., customer_id, user_id)
             id_patterns1 = {t for t in tables1 if t.endswith('_id') or t.endswith('Id')}
             id_patterns2 = {t for t in tables2 if t.endswith('_id') or t.endswith('Id')}
             common_ids = id_patterns1.intersection(id_patterns2)
@@ -329,10 +293,8 @@ class MultiDatabaseCoordinator:
         if not patterns:
             return 0.0
             
-        # Simple scoring based on pattern count and type
         score = min(len(patterns) * 0.2, 1.0)
         
-        # Boost score for exact table matches
         if any('Common table:' in p for p in patterns):
             score = min(score + 0.3, 1.0)
             
@@ -343,25 +305,18 @@ class MultiDatabaseCoordinator:
         question: str,
         context: MultiDatabaseContext
     ) -> Tuple[UUID, str]:
-        """
-        Intelligently route a query to the most appropriate database.
-        Returns (connection_id, reasoning)
-        """
+        """Intelligently route a query to the most appropriate database."""
         if not context.database_contexts:
             raise ValueError("No databases available")
             
-        # For now, use simple keyword matching
-        # In production, this would use AI to understand intent
         question_lower = question.lower()
         
         for db_ctx in context.database_contexts:
             schema_str = str(db_ctx.schema_info).lower()
             
-            # Check if question mentions specific tables from this database
             if any(table in question_lower for table in schema_str.split()):
                 return db_ctx.connection_id, f"Query mentions tables from {db_ctx.connection_name}"
                 
-        # Default to first active database
         return context.database_contexts[0].connection_id, "Using default database"
         
     def generate_cross_database_query_plan(
@@ -369,10 +324,7 @@ class MultiDatabaseCoordinator:
         question: str,
         context: MultiDatabaseContext
     ) -> Dict[str, Any]:
-        """
-        Generate a query plan that might span multiple databases.
-        This is for future enhancement where we can join data across systems.
-        """
+        """Generate a query plan that might span multiple databases."""
         plan = {
             'question': question,
             'databases_involved': [],
@@ -381,7 +333,6 @@ class MultiDatabaseCoordinator:
             'estimated_complexity': 'simple'
         }
         
-        # Analyze which databases might be needed
         for db_ctx in context.database_contexts:
             if self._is_database_relevant(question, db_ctx):
                 plan['databases_involved'].append({
@@ -390,7 +341,6 @@ class MultiDatabaseCoordinator:
                     'type': db_ctx.database_type.value
                 })
                 
-        # Determine if cross-database aggregation is needed
         if len(plan['databases_involved']) > 1:
             plan['aggregation_needed'] = True
             plan['estimated_complexity'] = 'complex'
@@ -410,18 +360,15 @@ class MultiDatabaseCoordinator:
         
     def _is_database_relevant(self, question: str, db_context: DatabaseContext) -> bool:
         """Determine if a database is relevant to the question."""
-        # Simple keyword matching for now
         question_lower = question.lower()
         
-        # Check database name
         if db_context.connection_name.lower() in question_lower:
             return True
             
-        # Check for table names in schema
         try:
             schema_str = str(db_context.schema_info).lower()
             common_words = set(question_lower.split()) & set(schema_str.split())
-            return len(common_words) > 2  # Arbitrary threshold
+            return len(common_words) > 2
         except:
             return False
     
@@ -434,7 +381,6 @@ class MultiDatabaseCoordinator:
         try:
             for db_ctx in context.database_contexts:
                 if db_ctx.is_active:
-                    # Get connection details
                     connection = await self.connection_repository.get_by_id(db_ctx.connection_id)
                     if connection:
                         await self.federation.register_database(
@@ -464,10 +410,8 @@ class MultiDatabaseCoordinator:
             }
         
         try:
-            # Register databases if not already done
             await self.register_databases_for_federation(context)
             
-            # Determine which databases are involved
             involved_databases = []
             schema_mappings = {}
             
@@ -478,7 +422,6 @@ class MultiDatabaseCoordinator:
                     schema_mappings[db_id] = db_ctx.schema_info
             
             if not involved_databases:
-                # Use all active databases if none specifically identified
                 involved_databases = [
                     str(db_ctx.connection_id) 
                     for db_ctx in context.database_contexts 
@@ -490,21 +433,18 @@ class MultiDatabaseCoordinator:
                     if db_ctx.is_active
                 }
             
-            # Analyze and create federated query plan
             federated_query = await self.federation.analyze_cross_database_query(
                 query_text=query_text,
                 involved_databases=involved_databases,
                 schema_mappings=schema_mappings
             )
             
-            # Execute the federated query
             if sessions:
                 result = await self.federation.execute_federated_query(
                     federated_query=federated_query,
                     sessions=sessions
                 )
             else:
-                # Create sessions if not provided
                 result = await self._execute_with_new_sessions(federated_query, context)
             
             return result
@@ -525,22 +465,18 @@ class MultiDatabaseCoordinator:
         """Execute federated query with newly created sessions."""
         sessions = {}
         try:
-            # Create sessions for each involved database
             for db_id in federated_query.source_queries.keys():
-                # Find the database context
                 db_ctx = next(
                     (ctx for ctx in context.database_contexts 
                      if str(ctx.connection_id) == db_id),
                     None
                 )
                 if db_ctx:
-                    # Get connection and create session
                     connection = await self.connection_repository.get_by_id(db_ctx.connection_id)
                     if connection:
                         session = await self.connection_service.create_session(connection)
                         sessions[db_id] = session
             
-            # Execute the query
             result = await self.federation.execute_federated_query(
                 federated_query=federated_query,
                 sessions=sessions
@@ -549,7 +485,6 @@ class MultiDatabaseCoordinator:
             return result
             
         finally:
-            # Clean up sessions
             for session in sessions.values():
                 try:
                     await session.close()

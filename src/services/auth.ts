@@ -38,7 +38,6 @@ export class AuthService {
     const response = await api.post('/auth/login', credentials);
     const data = response.data;
     
-    // Store tokens and user info
     localStorage.setItem('access_token', data.access_token);
     localStorage.setItem('refresh_token', data.refresh_token);
     localStorage.setItem('user', JSON.stringify({
@@ -69,7 +68,6 @@ export class AuthService {
       }
     }
     
-    // Clear local storage
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
     localStorage.removeItem('user');

@@ -28,14 +28,12 @@ const ChatDataPreview: React.FC<ChatDataPreviewProps> = ({
   rowCount 
 }) => {
   
-  // Analyze the actual data structure
   const analyzeDataStructure = (data: any[]) => {
     if (!data || !data.length) return null;
     
     const firstRow = data[0];
     const fields = Object.keys(firstRow);
     
-    // Detect field types and patterns
     const fieldInfo = fields.map(field => {
       const values = data.map(row => row[field]);
       const sampleValue = values[0];
@@ -66,11 +64,9 @@ const ChatDataPreview: React.FC<ChatDataPreviewProps> = ({
     };
   };
   
-  // Generate smart summary based on actual data
   const generateDataSummary = (data: any[], fieldInfo: any[]) => {
     const summary: any = {};
     
-    // Find the main identifier field
     const nameFields = fieldInfo.filter(f => 
       f.field.toLowerCase().includes('name') || 
       f.field.toLowerCase().includes('title') ||
@@ -79,7 +75,6 @@ const ChatDataPreview: React.FC<ChatDataPreviewProps> = ({
     
     const mainNameField = nameFields[0]?.field || fieldInfo[0]?.field;
     
-    // Count occurrences of each unique value
     const valueCounts: { [key: string]: number } = {};
     data.forEach(row => {
       const value = row[mainNameField];
@@ -88,7 +83,6 @@ const ChatDataPreview: React.FC<ChatDataPreviewProps> = ({
       }
     });
     
-    // Create distribution data
     const distribution = Object.entries(valueCounts)
       .sort((a, b) => b[1] - a[1])
       .map(([label, count]) => ({
@@ -100,7 +94,6 @@ const ChatDataPreview: React.FC<ChatDataPreviewProps> = ({
     summary.distribution = distribution;
     summary.mainField = mainNameField;
     
-    // Check for numeric aggregations
     const numericFields = fieldInfo.filter(f => f.fieldType === 'number' || f.fieldType === 'money');
     if (numericFields.length > 0) {
       summary.aggregates = {};
@@ -118,7 +111,6 @@ const ChatDataPreview: React.FC<ChatDataPreviewProps> = ({
     return summary;
   };
   
-  // Log the actual data we're receiving
   console.log('ChatDataPreview received data:', queryResult);
   console.log('Data length:', queryResult?.length);
   
@@ -132,14 +124,11 @@ const ChatDataPreview: React.FC<ChatDataPreviewProps> = ({
     );
   }
   
-  // Create charts based on actual data
   const charts = [];
   
-  // Main distribution chart (pie chart for categorical data)
   if (dataStructure.summary.distribution && dataStructure.summary.distribution.length > 0) {
     const dist = dataStructure.summary.distribution;
     
-    // If we have many unique values, show top items as bar chart
     if (dist.length > 8) {
       charts.push({
         title: `${dataStructure.summary.mainField} Distribution`,
@@ -151,7 +140,6 @@ const ChatDataPreview: React.FC<ChatDataPreviewProps> = ({
         icon: <ChartBarIcon className="w-4 h-4" />
       });
     } else {
-      // For fewer items, show as pie chart
       charts.push({
         title: `${dataStructure.summary.mainField} Breakdown`,
         type: 'pie' as const,
@@ -164,7 +152,6 @@ const ChatDataPreview: React.FC<ChatDataPreviewProps> = ({
     }
   }
   
-  // Add numeric aggregations as metrics
   if (dataStructure.summary.aggregates) {
     const metrics = Object.entries(dataStructure.summary.aggregates).slice(0, 4).map(([field, stats]: [string, any]) => ({
       label: field,
@@ -183,7 +170,6 @@ const ChatDataPreview: React.FC<ChatDataPreviewProps> = ({
     }
   }
   
-  // Helper function for colors
   function getColorForIndex(index: number): string {
     const colors = [
       'bg-blue-500', 'bg-green-500', 'bg-purple-500', 'bg-yellow-500', 
@@ -197,7 +183,6 @@ const ChatDataPreview: React.FC<ChatDataPreviewProps> = ({
   
   return (
     <div className="mt-4 space-y-4">
-      {/* Data Overview Header */}
       <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-4 border border-blue-200">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center space-x-2">
@@ -218,7 +203,6 @@ const ChatDataPreview: React.FC<ChatDataPreviewProps> = ({
           </div>
         </div>
         
-        {/* Field Information */}
         <div className="grid grid-cols-2 md:grid-cols-3 gap-2 mb-4">
           {dataStructure.fields.slice(0, 6).map((field, idx) => (
             <div key={idx} className={`px-3 py-2 rounded-lg text-sm ${
@@ -229,16 +213,15 @@ const ChatDataPreview: React.FC<ChatDataPreviewProps> = ({
             }`}>
               <div className="font-medium">{field.field}</div>
               <div className="text-xs opacity-75">
-                {field.fieldType === 'date' ? '📅 Date' :
-                 field.fieldType === 'money' ? '💰 Currency' :
-                 field.fieldType === 'number' ? '🔢 Number' :
-                 '📝 Text'} • {field.uniqueCount} unique
+                {field.fieldType === 'date' ? 'Date' :
+                 field.fieldType === 'money' ? 'Currency' :
+                 field.fieldType === 'number' ? 'Number' :
+                 'Text'} • {field.uniqueCount} unique
               </div>
             </div>
           ))}
         </div>
         
-        {/* Charts */}
         <div className={`grid ${charts.length > 1 ? 'md:grid-cols-2' : ''} gap-4`}>
           {charts.map((chart, index) => (
             <div key={index} className="bg-white rounded-lg p-4 border border-gray-200">
@@ -255,7 +238,6 @@ const ChatDataPreview: React.FC<ChatDataPreviewProps> = ({
           ))}
         </div>
         
-        {/* Sample Data Preview */}
         <div className="mt-4">
           <div className="text-sm font-medium text-gray-700 mb-2">Sample Records:</div>
           <div className="bg-white rounded-lg p-3 text-xs font-mono overflow-x-auto">
@@ -282,7 +264,6 @@ const ChatDataPreview: React.FC<ChatDataPreviewProps> = ({
           </div>
         </div>
         
-        {/* View Full Dashboard Button */}
         <button
           onClick={onViewFullInsights}
           className="mt-4 w-full bg-gradient-to-r from-indigo-600 to-blue-600 text-white px-4 py-3 rounded-lg font-medium hover:from-indigo-700 hover:to-blue-700 transition-all transform hover:scale-[1.02] shadow-lg flex items-center justify-center space-x-2"
@@ -295,7 +276,6 @@ const ChatDataPreview: React.FC<ChatDataPreviewProps> = ({
   );
 };
 
-// Format cell values based on type
 function formatCellValue(value: any, fieldType: string): string {
   if (value === null || value === undefined) return '-';
   

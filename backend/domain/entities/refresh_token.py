@@ -19,7 +19,7 @@ class RefreshToken:
     ):
         self.id = id or uuid4()
         self.user_id = user_id
-        self.jti = jti  # JWT ID for token identification
+        self.jti = jti
         self.expires_at = expires_at
         self.is_revoked = is_revoked
         self.revoked_at = revoked_at

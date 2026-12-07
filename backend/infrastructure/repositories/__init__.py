@@ -1,6 +1,4 @@
-"""
-Infrastructure Repository Implementations
-"""
+"""Infrastructure Repository Implementations"""
 
 from .tenant_repository import TenantRepository
 from .user_repository import UserRepository

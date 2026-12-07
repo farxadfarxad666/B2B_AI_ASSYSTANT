@@ -8,11 +8,9 @@ import structlog
 import sys
 import os
 
-# Add temporary path for prometheus_client if it exists
 if os.path.exists('/tmp/prometheus_extracted'):
     sys.path.insert(0, '/tmp/prometheus_extracted')
 
-# Try to import prometheus and psutil, but make them optional
 try:
     from prometheus_client import Counter, Histogram, Gauge, generate_latest, CONTENT_TYPE_LATEST
     from prometheus_client import REGISTRY
@@ -20,7 +18,6 @@ try:
     METRICS_AVAILABLE = True
 except ImportError:
     METRICS_AVAILABLE = False
-    # Create dummy classes to prevent errors
     class Counter:
         def __init__(self, *args, **kwargs): pass
         def labels(self, **kwargs): return self
@@ -40,9 +37,7 @@ except ImportError:
 
 logger = structlog.get_logger()
 
-# Initialize metrics with duplicate protection
 try:
-    # HTTP metrics
     http_requests_total = Counter(
         'http_requests_total',
         'Total HTTP requests',
@@ -69,7 +64,6 @@ try:
 except ValueError:
     http_requests_in_progress = REGISTRY._names_to_collectors['http_requests_in_progress']
 
-# Business metrics
 try:
     database_queries_total = Counter(
         'database_queries_total',
@@ -124,7 +118,6 @@ try:
 except ValueError:
     authentication_attempts = REGISTRY._names_to_collectors['authentication_attempts_total']
 
-# System metrics
 try:
     system_cpu_usage = Gauge('system_cpu_usage_percent', 'System CPU usage percentage')
 except ValueError:
@@ -140,7 +133,6 @@ try:
 except ValueError:
     system_disk_usage = REGISTRY._names_to_collectors['system_disk_usage_percent']
 
-# Error metrics
 try:
     application_errors_total = Counter(
         'application_errors_total',
@@ -150,7 +142,6 @@ try:
 except ValueError:
     application_errors_total = REGISTRY._names_to_collectors['application_errors_total']
 
-# Cache metrics
 try:
     cache_hits = Counter('cache_hits_total', 'Total cache hits', ['cache_type'])
 except ValueError:
@@ -173,7 +164,6 @@ class PrometheusMiddleware(BaseHTTPMiddleware):
             response = await call_next(request)
             duration = time.time() - start_time
             
-            # Record metrics
             http_requests_total.labels(
                 method=request.method,
                 endpoint=request.url.path,
@@ -190,7 +180,6 @@ class PrometheusMiddleware(BaseHTTPMiddleware):
         except Exception as e:
             duration = time.time() - start_time
             
-            # Record error metrics
             http_requests_total.labels(
                 method=request.method,
                 endpoint=request.url.path,
@@ -218,15 +207,12 @@ def update_system_metrics():
         return
     
     try:
-        # CPU usage
         cpu_percent = psutil.cpu_percent(interval=1)
         system_cpu_usage.set(cpu_percent)
         
-        # Memory usage
         memory = psutil.virtual_memory()
         system_memory_usage.set(memory.percent)
         
-        # Disk usage
         disk = psutil.disk_usage('/')
         system_disk_usage.set(disk.percent)
         
@@ -316,7 +302,6 @@ class AuthMetrics:
             type=auth_type,
             status=status
         ).inc()
-# Import custom metrics
 try:
     from monitoring.custom_metrics import *
     print("Custom metrics loaded")

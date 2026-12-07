@@ -118,14 +118,12 @@ const DataConnections: React.FC = () => {
       return;
     }
 
-    // If the connection is active, show confirmation dialog
     if (connection.is_active) {
       setDisconnectConfirmation({
         isOpen: true,
         connection: connection
       });
     } else {
-      // If the connection is inactive, enable it directly
       try {
         const updated = await connectionService.toggleConnectionStatus(
           connection.id, 
@@ -135,7 +133,6 @@ const DataConnections: React.FC = () => {
           conn.id === connection.id ? updated : conn
         ));
         
-        // Reload connections to get fresh data
         await loadConnections();
       } catch (error: any) {
         console.error('Failed to toggle connection status:', error);
@@ -156,7 +153,6 @@ const DataConnections: React.FC = () => {
         conn.id === disconnectConfirmation.connection!.id ? updated : conn
       ));
       
-      // Reload connections to get fresh data
       await loadConnections();
       setDisconnectConfirmation({ isOpen: false, connection: null });
     } catch (error: any) {
@@ -269,7 +265,6 @@ const DataConnections: React.FC = () => {
         ? 'bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900'
         : 'bg-gradient-to-br from-slate-50 to-blue-50'
     }`}>
-      {/* Cosmic Background Effects */}
       {resolvedTheme === 'cosmic' && (
         <>
           <div className="absolute inset-0 bg-gradient-to-r from-purple-500/5 via-transparent to-cyan-500/5 animate-pulse"></div>
@@ -278,7 +273,6 @@ const DataConnections: React.FC = () => {
           <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-indigo-500/5 rounded-full blur-2xl animate-pulse" style={{animationDelay: '4s'}}></div>
         </>
       )}
-      {/* Header */}
       <div className={`backdrop-blur-sm border-b shadow-sm px-8 py-6 relative z-10 ${
         resolvedTheme === 'cosmic'
           ? 'bg-black/30 border-cyan-500/30 cosmic-glow'
@@ -340,7 +334,6 @@ const DataConnections: React.FC = () => {
         </div>
       </div>
 
-      {/* Content */}
       <div className="flex-1 p-8 relative z-10">
         <div className="max-w-7xl mx-auto">
           {connections.length === 0 ? (
@@ -405,7 +398,6 @@ const DataConnections: React.FC = () => {
                     ? 'bg-gray-800/90 border-gray-700 hover:bg-gray-700/90'
                     : 'bg-white'
                 }`}>
-                  {/* Gradient Background */}
                   <div className={`absolute inset-0 ${
                     resolvedTheme === 'cosmic'
                       ? 'bg-gradient-to-br from-black/40 via-purple-900/20 to-cyan-900/20'
@@ -414,7 +406,6 @@ const DataConnections: React.FC = () => {
                       : 'bg-gradient-to-br from-white via-gray-50/50 to-transparent'
                   } opacity-90`} />
                   
-                  {/* Status indicator */}
                   <div className={`absolute top-0 left-0 right-0 h-1.5 ${
                     connection.is_active 
                       ? resolvedTheme === 'cosmic'
@@ -502,7 +493,6 @@ const DataConnections: React.FC = () => {
                   </CardHeader>
 
                   <CardContent className="pt-0 relative z-10 flex-grow flex flex-col">
-                    {/* Connection Details */}
                     <div className="bg-gradient-to-br from-gray-50/80 to-blue-50/30 backdrop-blur-sm rounded-xl p-4 mb-4 border border-gray-100/50 shadow-sm">
                       <div className="grid grid-cols-1 gap-3">
                         {connection.database_type === 'supabase' ? (
@@ -627,10 +617,8 @@ const DataConnections: React.FC = () => {
                       </div>
                     )}
 
-                    {/* Spacer to push buttons to bottom */}
                     <div className="flex-grow"></div>
 
-                    {/* Action Buttons */}
                     <div className="flex items-center justify-between gap-2 mt-4">
                       <div className="flex items-center gap-2">
                         <Button
@@ -736,7 +724,6 @@ const DataConnections: React.FC = () => {
         </div>
       </div>
 
-      {/* Create Connection Modal */}
       {showCreateModal && (
         <CreateConnectionModal
           onClose={() => setShowCreateModal(false)}
@@ -747,7 +734,6 @@ const DataConnections: React.FC = () => {
         />
       )}
 
-      {/* Delete Confirmation Dialog with AWS-style name confirmation */}
       <AlertDialog open={deleteConfirmation.isOpen} onOpenChange={(open) => !open && cancelDelete()}>
         <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
@@ -757,7 +743,7 @@ const DataConnections: React.FC = () => {
             <AlertDialogDescription className="space-y-3 pt-2">
               <div className="bg-red-50 border border-red-200 rounded-lg p-3">
                 <p className="text-sm font-medium text-red-900">
-                  ⚠️ {t('connections.warningCannotBeUndone')}
+                  {t('connections.warningCannotBeUndone')}
                 </p>
               </div>
               
@@ -818,7 +804,6 @@ const DataConnections: React.FC = () => {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Disconnect Confirmation Dialog */}
       <AlertDialog open={disconnectConfirmation.isOpen} onOpenChange={(open) => !open && cancelDisconnect()}>
         <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
@@ -836,7 +821,7 @@ const DataConnections: React.FC = () => {
               </div>
               <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 space-y-2">
                 <p className="text-sm text-gray-600">
-                  <span className="font-medium">⚠️ {t('connections.thisActionWill')}:</span>
+                  <span className="font-medium">{t('connections.thisActionWill')}:</span>
                 </p>
                 <ul className="text-sm text-gray-600 space-y-1 ml-4">
                   <li>• {t('connections.temporarilyDisableQueries')}</li>
@@ -866,7 +851,6 @@ const DataConnections: React.FC = () => {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Connection Test Modal */}
       <ConnectionTestModal
         isOpen={testModalOpen}
         onClose={closeTestModal}
@@ -874,7 +858,6 @@ const DataConnections: React.FC = () => {
         isLoading={testingConnection !== null}
       />
 
-      {/* Database Schema Viewer Modal */}
       {selectedConnectionForSchema && (
         <DatabaseSchemaViewer
           isOpen={schemaViewerOpen}
@@ -886,7 +869,6 @@ const DataConnections: React.FC = () => {
   );
 };
 
-// Create Connection Modal Component
 const CreateConnectionModal: React.FC<{
   onClose: () => void;
   onSuccess: (connection: DatabaseConnection) => void;
@@ -943,7 +925,6 @@ const CreateConnectionModal: React.FC<{
     e.preventDefault();
     setError('');
     
-    // Validate based on connection type
     if (!formData.name) {
       setError(t('connections.connectionNameRequired'));
       return;
@@ -980,7 +961,6 @@ const CreateConnectionModal: React.FC<{
     try {
       let connectionData = { ...formData };
       
-      // Both URL and key are required for Supabase
       
       const connection = await connectionService.createConnection(connectionData);
       onSuccess(connection);
@@ -1083,7 +1063,6 @@ const CreateConnectionModal: React.FC<{
               </select>
             </div>
 
-            {/* Supabase Connection Options */}
             {formData.database_type === 'supabase' && (
               <div className="space-y-4 p-4 bg-blue-50 rounded-lg">
                 <div>
@@ -1119,7 +1098,6 @@ const CreateConnectionModal: React.FC<{
               </div>
             )}
 
-            {/* Excel File Upload */}
             {formData.database_type === 'excel' && (
               <div className="space-y-4 p-4 bg-green-50 rounded-lg">
                 <div
@@ -1162,7 +1140,6 @@ const CreateConnectionModal: React.FC<{
               </div>
             )}
 
-            {/* MongoDB Connection Options */}
             {formData.database_type === 'mongodb' && (
               <div className="space-y-4 p-4 bg-emerald-50 rounded-lg">
                 <div>
@@ -1194,7 +1171,6 @@ const CreateConnectionModal: React.FC<{
               </div>
             )}
 
-            {/* Traditional Database Fields */}
             {!['supabase', 'excel', 'mongodb'].includes(formData.database_type) && (
               <>
             <div className="grid grid-cols-2 gap-4">

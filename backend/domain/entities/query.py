@@ -43,7 +43,7 @@ class Query:
         self.llm_cost = llm_cost
         self.cached = cached
         self.error_message = error_message
-        self.ai_metadata = ai_metadata  # Store AI Intelligence metadata
+        self.ai_metadata = ai_metadata
         self.created_at = created_at or datetime.now()
         self.completed_at = completed_at
     

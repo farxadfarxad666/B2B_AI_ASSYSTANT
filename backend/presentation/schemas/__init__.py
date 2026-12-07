@@ -1,6 +1,4 @@
-"""
-API Request/Response Schemas (DTOs)
-"""
+"""API Request/Response Schemas (DTOs)"""
 
 from .auth_schemas import LoginRequest, LoginResponse, RegisterRequest
 from .connection_schemas import ConnectionRequest, ConnectionResponse, TestConnectionRequest

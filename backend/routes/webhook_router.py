@@ -1,8 +1,4 @@
-"""
-Webhook Router for n8n Integration
-
-Provides API endpoints for managing webhooks and testing n8n integration.
-"""
+"""Webhook Router for n8n Integration"""
 
 from fastapi import APIRouter, HTTPException, Depends, BackgroundTasks
 from fastapi.security import HTTPBearer
@@ -30,22 +26,15 @@ async def send_webhook(
     background_tasks: BackgroundTasks,
     current_user: UserResponse = Depends(get_current_user)
 ):
-    """
-    Send a webhook to n8n
-    
-    This endpoint allows you to manually trigger webhooks to n8n.
-    In production, webhooks are typically sent automatically when events occur.
-    """
+    """Send a webhook to n8n"""
     try:
         logger.info("Manual webhook request", 
                    user_id=current_user.id,
                    tenant_id=payload.tenant_id, 
                    query_id=payload.query_id)
         
-        # Send webhook
         response = await webhook_service.send_webhook(payload)
         
-        # Log the result
         if response.ok:
             logger.info("Manual webhook sent successfully", 
                        user_id=current_user.id,
@@ -74,13 +63,8 @@ async def test_webhook(
     background_tasks: BackgroundTasks,
     current_user: UserResponse = Depends(get_current_user)
 ):
-    """
-    Test the n8n webhook integration with sample data
-    
-    This endpoint sends a test payload to verify the webhook is working correctly.
-    """
+    """Test the n8n webhook integration with sample data"""
     try:
-        # Create test payload
         test_payload = WebhookPayload(
             tenant_id="test_tenant",
             query_id="test_query_001",
@@ -97,10 +81,8 @@ async def test_webhook(
         
         logger.info("Testing webhook integration", user_id=current_user.id)
         
-        # Send test webhook
         response = await webhook_service.send_webhook(test_payload)
         
-        # Log the test result
         if response.ok:
             logger.info("Webhook test successful", 
                        user_id=current_user.id,
@@ -123,11 +105,7 @@ async def test_webhook(
 async def get_webhook_config(
     current_user: UserResponse = Depends(get_current_user)
 ):
-    """
-    Get the current webhook configuration
-    
-    Returns the current webhook settings including URL, retry count, etc.
-    """
+    """Get the current webhook configuration"""
     try:
         config = webhook_service.default_config
         logger.info("Webhook config retrieved", user_id=current_user.id)
@@ -145,13 +123,8 @@ async def update_webhook_config(
     config: WebhookConfig,
     current_user: UserResponse = Depends(get_current_user)
 ):
-    """
-    Update the webhook configuration
-    
-    Allows updating webhook settings like URL, retry count, timeout, etc.
-    """
+    """Update the webhook configuration"""
     try:
-        # Update the default config
         webhook_service.default_config = config
         
         logger.info("Webhook config updated", 
@@ -179,11 +152,7 @@ async def notify_query_completed(
     background_tasks: BackgroundTasks = None,
     current_user: UserResponse = Depends(get_current_user)
 ):
-    """
-    Notify n8n that a query has completed
-    
-    This is a convenience endpoint for sending query completion notifications.
-    """
+    """Notify n8n that a query has completed"""
     try:
         logger.info("Query completion notification", 
                    user_id=current_user.id,
@@ -191,7 +160,6 @@ async def notify_query_completed(
                    query_id=query_id,
                    status=status)
         
-        # Send the webhook
         response = await webhook_service.send_query_completed_webhook(
             tenant_id=tenant_id,
             query_id=query_id,
@@ -201,7 +169,6 @@ async def notify_query_completed(
             metadata=metadata
         )
         
-        # Log the result
         if response.ok:
             logger.info("Query completion webhook sent successfully", 
                        user_id=current_user.id,
@@ -229,13 +196,8 @@ async def notify_query_completed(
 async def webhook_health_check(
     current_user: UserResponse = Depends(get_current_user)
 ):
-    """
-    Check webhook service health
-    
-    Verifies that the webhook service is properly configured and can reach n8n.
-    """
+    """Check webhook service health"""
     try:
-        # Try to send a minimal test webhook
         test_payload = WebhookPayload(
             tenant_id="health_check",
             query_id="health_check_001",

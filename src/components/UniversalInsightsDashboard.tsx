@@ -41,7 +41,6 @@ const UniversalInsightsDashboard: React.FC<UniversalInsightsDashboardProps> = ({
       setIsLoading(true);
       setError(null);
 
-      // Get connection ID if not provided
       let connId = connectionId;
       if (!connId) {
         const connections = await connectionService.getConnections();
@@ -53,13 +52,11 @@ const UniversalInsightsDashboard: React.FC<UniversalInsightsDashboardProps> = ({
         }
       }
 
-      // Generate insights dynamically
       const response = await universalInsightsService.generateInsights(connId, queryResult);
       
       if (response.insights && response.insights.tabs) {
         setTabs(response.insights.tabs);
       } else {
-        // Fallback: create tabs from query result if no insights
         if (queryResult && queryResult.length > 0) {
           const dynamicTabs = createDynamicTabs(queryResult);
           setTabs(dynamicTabs);
@@ -69,7 +66,6 @@ const UniversalInsightsDashboard: React.FC<UniversalInsightsDashboardProps> = ({
       console.error('Failed to load insights:', err);
       setError(err.message || 'Failed to generate insights');
       
-      // Fallback to basic analysis
       if (queryResult) {
         const fallbackTabs = createDynamicTabs(queryResult);
         setTabs(fallbackTabs);
@@ -82,14 +78,11 @@ const UniversalInsightsDashboard: React.FC<UniversalInsightsDashboardProps> = ({
   const createDynamicTabs = (data: any[]): DynamicTab[] => {
     if (!data || data.length === 0) return [];
 
-    // Analyze data structure
     const firstRow = data[0];
     const columns = Object.keys(firstRow);
     
-    // Detect entity type
     const entityType = universalInsightsService.detectEntityType(columns);
     
-    // Create overview tab
     const overviewTab: DynamicTab = {
       id: 'overview',
       name: 'Data Overview',
@@ -107,10 +100,8 @@ const UniversalInsightsDashboard: React.FC<UniversalInsightsDashboardProps> = ({
       ]
     };
 
-    // Create charts for different data types
     const charts = universalInsightsService.generateChartConfig(data, columns);
     
-    // Add distribution charts
     charts.forEach((chartConfig: { type: 'bar' | 'pie' | 'donut' | 'line' | 'scatter' | 'heatmap'; title: string; dataKey: string; aggregation: string }) => {
       const chartData = universalInsightsService.formatDataForChart(
         data,
@@ -126,10 +117,8 @@ const UniversalInsightsDashboard: React.FC<UniversalInsightsDashboardProps> = ({
       });
     });
 
-    // Create entity-specific tabs
     const tabs: DynamicTab[] = [overviewTab];
 
-    // Add entity-specific analysis
     if (entityType === 'users' || entityType === 'customers') {
       tabs.push(createUserAnalysisTab(data, columns));
     } else if (entityType === 'products') {
@@ -312,7 +301,6 @@ const UniversalInsightsDashboard: React.FC<UniversalInsightsDashboardProps> = ({
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
       <div className="bg-white rounded-2xl shadow-2xl max-w-6xl w-full max-h-[90vh] overflow-hidden">
-        {/* Header */}
         <div className="bg-gradient-to-r from-purple-600 to-indigo-600 p-6 text-white">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
@@ -334,7 +322,6 @@ const UniversalInsightsDashboard: React.FC<UniversalInsightsDashboardProps> = ({
           </div>
         </div>
 
-        {/* Content */}
         <div className="p-6">
           {isLoading && (
             <div className="text-center py-12">
@@ -351,7 +338,6 @@ const UniversalInsightsDashboard: React.FC<UniversalInsightsDashboardProps> = ({
 
           {!isLoading && tabs.length > 0 && (
             <>
-              {/* Dynamic Tabs */}
               <div className="flex space-x-1 mb-6 border-b">
                 {tabs.map((tab, index) => (
                   <button
@@ -369,9 +355,7 @@ const UniversalInsightsDashboard: React.FC<UniversalInsightsDashboardProps> = ({
                 ))}
               </div>
 
-              {/* Tab Content */}
               <div className="space-y-6">
-                {/* KPIs */}
                 {tabs[activeTab].kpis.length > 0 && (
                   <div className="grid grid-cols-3 gap-4">
                     {tabs[activeTab].kpis.map((kpi, index) => (
@@ -388,7 +372,6 @@ const UniversalInsightsDashboard: React.FC<UniversalInsightsDashboardProps> = ({
                   </div>
                 )}
 
-                {/* Charts */}
                 {tabs[activeTab].charts.length > 0 && (
                   <div className="grid grid-cols-2 gap-4">
                     {tabs[activeTab].charts.map((chart, index) => (
@@ -403,7 +386,6 @@ const UniversalInsightsDashboard: React.FC<UniversalInsightsDashboardProps> = ({
                   </div>
                 )}
 
-                {/* Insights */}
                 {tabs[activeTab].insights.length > 0 && (
                   <div className="bg-purple-50 rounded-lg p-4">
                     <h3 className="font-medium text-purple-900 mb-2">Key Insights</h3>

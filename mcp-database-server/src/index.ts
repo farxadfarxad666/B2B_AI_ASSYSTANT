@@ -13,7 +13,6 @@ import { SchemaInspector } from './database/schema.js';
 import { QueryGenerator } from './database/query-generator.js';
 import { InteractiveAITeacher } from './ai-learning/interactive-teacher.js';
 
-// Connection configuration schema
 const ConnectionConfigSchema = z.object({
   type: z.enum(['postgresql', 'mysql', 'sqlite']),
   host: z.string().optional(),
@@ -53,7 +52,6 @@ class DatabaseMCPServer {
   }
 
   private setupHandlers() {
-    // List available tools
     this.server.setRequestHandler(ListToolsRequestSchema, async () => {
       return {
         tools: [
@@ -207,7 +205,6 @@ class DatabaseMCPServer {
       };
     });
 
-    // Handle tool calls
     this.server.setRequestHandler(CallToolRequestSchema, async (request) => {
       const { name, arguments: args } = request.params;
       
@@ -402,7 +399,6 @@ class DatabaseMCPServer {
       throw new Error(`Connection ${connectionId} not found`);
     }
 
-    // Safety check for destructive operations
     const destructiveKeywords = ['DROP', 'DELETE', 'TRUNCATE', 'ALTER', 'UPDATE'];
     const uppercaseQuery = query.toUpperCase();
     
@@ -508,7 +504,6 @@ class DatabaseMCPServer {
     console.error(`[AI Learning] Error: ${error}`);
     console.error(`[AI Learning] User intent: ${userIntent}`);
     
-    // Use the interactive teacher to analyze the failure
     const analysis = await this.aiTeacher.analyzeFailure({
       query: failedQuery,
       error: error,
@@ -518,7 +513,6 @@ class DatabaseMCPServer {
       }
     });
     
-    // Get interactive correction
     const correction = await this.aiTeacher.interactiveCorrection(
       failedQuery,
       error,
@@ -552,7 +546,6 @@ class DatabaseMCPServer {
     console.error(`[AI Learning] Corrected: ${correctedQuery}`);
     console.error(`[AI Learning] Explanation: ${explanation}`);
     
-    // Learn from the correction
     const feedback = await this.aiTeacher.learnFromCorrection(
       originalQuery,
       correctedQuery,

@@ -1,15 +1,11 @@
 #!/usr/bin/env python3
-"""
-Database initialization script for the AI Data Analyst Assistant.
-This script creates the database schema and initial data.
-"""
+"""Database initialization script for the AI Data Analyst Assistant."""
 
 import asyncio
 import sys
 import os
 from pathlib import Path
 
-# Add the backend directory to the Python path
 backend_dir = Path(__file__).parent.parent
 sys.path.insert(0, str(backend_dir))
 
@@ -21,12 +17,9 @@ from sqlalchemy import text
 async def init_database():
     """Initialize the database with schema and initial data."""
     try:
-        # Create all tables
         async with internal_db.engine.begin() as conn:
-            # Create tables
             await conn.run_sync(Base.metadata.create_all)
             
-            # Create initial tenant if it doesn't exist
             await conn.execute(text("""
                 INSERT INTO tenants (id, name, domain, is_active, created_at, updated_at)
                 VALUES (

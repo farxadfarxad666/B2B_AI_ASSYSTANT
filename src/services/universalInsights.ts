@@ -1,7 +1,3 @@
-/**
- * Universal Insights Service
- * Works with ANY database schema - completely dynamic
- */
 
 import api from './api';
 
@@ -69,9 +65,6 @@ export interface SchemaAnalysis {
 }
 
 class UniversalInsightsService {
-  /**
-   * Generate insights for ANY data structure dynamically
-   */
   async generateInsights(
     connectionId: string,
     queryResult?: any[]
@@ -86,17 +79,11 @@ class UniversalInsightsService {
     return response.data;
   }
 
-  /**
-   * Analyze database schema to understand structure
-   */
   async analyzeSchema(connectionId: string): Promise<SchemaAnalysis> {
     const response = await api.get(`/universal-insights/schema/${connectionId}`);
     return response.data;
   }
 
-  /**
-   * Generate appropriate visualizations for any data
-   */
   async generateVisualizations(
     connectionId: string,
     queryResult: any[]
@@ -110,9 +97,6 @@ class UniversalInsightsService {
     return response.data;
   }
 
-  /**
-   * Detect entity type from column names
-   */
   detectEntityType(columns: string[]): string {
     const columnLower = columns.map(c => c.toLowerCase()).join(' ');
     
@@ -132,19 +116,14 @@ class UniversalInsightsService {
     return 'general';
   }
 
-  /**
-   * Generate chart config based on data type
-   */
   generateChartConfig(data: any[], columns: string[]): any {
     if (!data || data.length === 0) return null;
 
     const firstRow = data[0];
     const charts = [];
 
-    // Analyze each column
     for (const [key, value] of Object.entries(firstRow)) {
       if (typeof value === 'number') {
-        // Numeric data - generate bar or line chart
         charts.push({
           type: 'bar',
           title: `${key} Distribution`,
@@ -152,7 +131,6 @@ class UniversalInsightsService {
           aggregation: 'sum'
         });
       } else if (typeof value === 'string') {
-        // Categorical data - generate pie chart if not too many unique values
         const uniqueValues = new Set(data.map(row => row[key])).size;
         if (uniqueValues <= 10) {
           charts.push({
@@ -168,9 +146,6 @@ class UniversalInsightsService {
     return charts;
   }
 
-  /**
-   * Format data for specific chart type
-   */
   formatDataForChart(
     data: any[],
     chartType: string,
@@ -178,7 +153,6 @@ class UniversalInsightsService {
     aggregation: string = 'count'
   ): any[] {
     if (chartType === 'pie' || chartType === 'donut') {
-      // Group and count
       const grouped = data.reduce((acc, row) => {
         const key = row[dataKey] || 'Unknown';
         acc[key] = (acc[key] || 0) + 1;
@@ -197,7 +171,6 @@ class UniversalInsightsService {
 
     if (chartType === 'bar') {
       if (aggregation === 'sum' || aggregation === 'avg') {
-        // Aggregate numeric values
         const grouped = data.reduce((acc, row) => {
           const key = row[dataKey];
           if (typeof key === 'number') {
@@ -210,7 +183,6 @@ class UniversalInsightsService {
       }
     }
 
-    // Default: return raw data
     return data.slice(0, 20);
   }
 }

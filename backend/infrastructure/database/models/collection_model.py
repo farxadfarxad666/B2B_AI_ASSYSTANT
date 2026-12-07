@@ -14,7 +14,6 @@ class CollectionModel(Base):
     is_personal = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     
-    # Relationships
     owner = relationship("UserModel", back_populates="collections")
     dashboards = relationship("DashboardModel", back_populates="collection", cascade="all, delete-orphan")
     cards = relationship("CardModel", back_populates="collection", cascade="all, delete-orphan")

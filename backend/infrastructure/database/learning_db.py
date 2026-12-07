@@ -7,7 +7,6 @@ import structlog
 
 logger = structlog.get_logger()
 
-# Learning database configuration
 LEARNING_DB_URL = os.getenv(
     'AI_LEARNING_DB_URL', 
     'postgresql+asyncpg://ai_learn:learn_secure_2024@ai-learning-postgres:5432/ai_learning'
@@ -48,7 +47,6 @@ class LearningDatabase:
         await self.engine.dispose()
         logger.info("Learning database connection closed")
 
-# Global instance
 learning_db = LearningDatabase()
 
 async def get_learning_db() -> AsyncGenerator[AsyncSession, None]:

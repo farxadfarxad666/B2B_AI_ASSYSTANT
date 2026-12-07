@@ -24,15 +24,12 @@ const Dashboard = () => {
 
   const fetchDashboards = async () => {
     try {
-      // Get user's personal collection
       const collectionResponse = await api.post('/collections/ensure-personal');
       const collectionId = collectionResponse.data.collection_id;
       
-      // Get dashboards in personal collection
       const dashboardsResponse = await api.get(`/dashboards?collection_id=${collectionId}`);
       setDashboards(dashboardsResponse.data);
       
-      // Select first dashboard by default if available
       if (dashboardsResponse.data.length > 0 && !selectedDashboard) {
         setSelectedDashboard(dashboardsResponse.data[0]);
       }
@@ -180,7 +177,6 @@ const Dashboard = () => {
         `}
       </style>
       <div className="flex-1 flex">
-        {/* Sidebar */}
         <div className={`w-80 flex flex-col ${
           resolvedTheme === 'cosmic'
             ? 'bg-black/30 border-r border-cyan-500/30 cosmic-glow'
@@ -188,7 +184,6 @@ const Dashboard = () => {
             ? 'bg-gray-900 border-r border-gray-700 dashboard-sidebar-dark'
             : 'bg-white border-r border-gray-200'
         }`}>
-          {/* Header */}
           <div className={`p-6 border-b ${
             resolvedTheme === 'cosmic'
               ? 'border-cyan-500/30'
@@ -220,7 +215,6 @@ const Dashboard = () => {
             </div>
           </div>
 
-        {/* Create Form */}
         {showCreateForm && (
           <div className={`p-4 border-b ${
             resolvedTheme === 'cosmic'
@@ -278,7 +272,6 @@ const Dashboard = () => {
           </div>
         )}
 
-        {/* Dashboard List */}
         <div className="flex-1 overflow-y-auto">
           <div className="p-4 space-y-2">
             {dashboards.map((dashboard) => (
@@ -342,7 +335,6 @@ const Dashboard = () => {
           </div>
         </div>
 
-        {/* Footer */}
         <div className={`p-4 border-t ${
           resolvedTheme === 'cosmic'
             ? 'border-cyan-500/30 bg-black/20'
@@ -363,7 +355,6 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {/* Main Content */}
       <div className={`flex-1 ${
         resolvedTheme === 'cosmic'
           ? 'bg-gradient-to-br from-black via-purple-900/20 to-cyan-900/20'

@@ -1,6 +1,4 @@
-"""
-MCP Client Service for integrating with MCP Database Server
-"""
+"""MCP Client Service for integrating with MCP Database Server"""
 import asyncio
 import json
 import subprocess
@@ -38,14 +36,12 @@ class MCPClientService:
     """Service for interacting with MCP Database Server via Node.js subprocess"""
     
     def __init__(self):
-        # Use /tmp for temporary files in Docker container
         self.mcp_server_path = "/tmp"
         self.connection_cache = {}
     
     async def connect_to_database(self, connection_id: str, db_config: Dict[str, Any]) -> bool:
         """Connect to database via MCP server"""
         try:
-            # Create Node.js script to connect to database
             connect_script = f"""
 import {{ DatabaseManager }} from './dist/database/manager.js';
 
@@ -80,12 +76,10 @@ async function connectDatabase() {{
 connectDatabase();
 """
             
-            # Write and execute the script
             script_path = f"{self.mcp_server_path}/temp_connect.mjs"
             with open(script_path, 'w') as f:
                 f.write(connect_script)
             
-            # Execute the script
             result = await asyncio.create_subprocess_exec(
                 'node', script_path,
                 cwd=self.mcp_server_path,
@@ -119,7 +113,6 @@ connectDatabase();
     async def get_schema_context(self, connection_id: str) -> List[Dict[str, Any]]:
         """Get database schema context for LLM"""
         try:
-            # Create Node.js script to inspect schema
             schema_script = r"""
 import { DatabaseManager } from './dist/database/manager.js';
 import { SchemaInspector } from './dist/database/schema.js';
@@ -168,7 +161,6 @@ async function getSchema() {
 getSchema();
 """
             
-            # Write and execute schema script
             script_path = f"{self.mcp_server_path}/temp_schema.mjs"
             with open(script_path, 'w') as f:
                 f.write(schema_script)
@@ -207,7 +199,6 @@ getSchema();
     async def execute_query(self, connection_id: str, sql: str, limit: int = 1000) -> MCPQueryResult:
         """Execute SQL query via MCP server"""
         try:
-            # Create Node.js script to execute query
             escaped_sql = sql.replace("`", "\\`")
             query_script = f"""
 import {{ DatabaseManager }} from './dist/database/manager.js';
@@ -248,7 +239,6 @@ async function executeQuery() {{
 executeQuery();
 """
             
-            # Write and execute query script
             script_path = f"{self.mcp_server_path}/temp_query.mjs"
             with open(script_path, 'w') as f:
                 f.write(query_script)
@@ -304,7 +294,6 @@ executeQuery();
     async def disconnect_database(self, connection_id: str) -> bool:
         """Disconnect from database"""
         try:
-            # Create Node.js script to disconnect
             disconnect_script = f"""
 import {{ DatabaseManager }} from './dist/database/manager.js';
 
@@ -351,5 +340,4 @@ disconnect();
             logger.error("Disconnect error", connection_id=connection_id, error=str(e))
             return False
 
-# Global instance
 mcp_client = MCPClientService()

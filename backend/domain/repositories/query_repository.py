@@ -1,6 +1,4 @@
-"""
-Query Repository Interface
-"""
+"""Query Repository Interface"""
 
 from abc import ABC, abstractmethod
 from typing import Optional, List

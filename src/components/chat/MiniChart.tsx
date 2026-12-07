@@ -20,7 +20,6 @@ interface MiniChartProps {
 const MiniChart: React.FC<MiniChartProps> = ({ type, data, title }) => {
   const { theme: resolvedTheme } = useTheme();
   
-  // Calculate total for pie charts
   const total = type === 'pie' || type === 'donut' 
     ? data.reduce((sum, item) => sum + (typeof item.value === 'number' ? item.value : parseFloat(item.value as string) || 0), 0)
     : 0;
@@ -30,7 +29,6 @@ const MiniChart: React.FC<MiniChartProps> = ({ type, data, title }) => {
       return (
         <div className="space-y-2">
           {data.map((item, index) => {
-            // Calculate max value for percentage
             const values = data.map(d => typeof d.value === 'number' ? d.value : parseFloat(d.value as string) || 0);
             const maxValue = Math.max(...values);
             const currentValue = typeof item.value === 'number' ? item.value : parseFloat(item.value as string) || 0;
@@ -68,7 +66,6 @@ const MiniChart: React.FC<MiniChartProps> = ({ type, data, title }) => {
       );
 
     case 'pie':
-      // Simple pie chart visualization using CSS
       const pieSegments = data.map((item, index) => {
         const value = typeof item.value === 'number' ? item.value : parseFloat(item.value as string) || 0;
         const percentage = total > 0 ? (value / total) * 100 : 0;
@@ -77,10 +74,8 @@ const MiniChart: React.FC<MiniChartProps> = ({ type, data, title }) => {
 
       return (
         <div className="space-y-3">
-          {/* Visual pie representation */}
           <div className="flex justify-center">
             <div className="relative w-32 h-32">
-              {/* SVG Pie Chart */}
               <svg className="w-full h-full transform -rotate-90">
                 {(() => {
                   let cumulativePercentage = 0;
@@ -89,7 +84,6 @@ const MiniChart: React.FC<MiniChartProps> = ({ type, data, title }) => {
                     const endAngle = ((cumulativePercentage + segment.percentage) / 100) * 360;
                     cumulativePercentage += segment.percentage;
                     
-                    // Create path for pie segment
                     const x1 = 50 + 40 * Math.cos((startAngle * Math.PI) / 180);
                     const y1 = 50 + 40 * Math.sin((startAngle * Math.PI) / 180);
                     const x2 = 50 + 40 * Math.cos((endAngle * Math.PI) / 180);
@@ -118,7 +112,6 @@ const MiniChart: React.FC<MiniChartProps> = ({ type, data, title }) => {
             </div>
           </div>
           
-          {/* Legend */}
           <div className="space-y-1">
             {pieSegments.slice(0, 5).map((item, index) => (
               <div key={index} className="flex items-center justify-between text-xs">
@@ -192,7 +185,6 @@ const MiniChart: React.FC<MiniChartProps> = ({ type, data, title }) => {
             </div>
           </div>
           
-          {/* Legend */}
           <div className="space-y-1">
             {data.slice(0, 3).map((item, index) => (
               <div key={index} className="flex items-center justify-between text-xs">

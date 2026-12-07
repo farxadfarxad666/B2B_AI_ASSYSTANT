@@ -55,7 +55,6 @@ class CacheService:
         try:
             cache_key = self._get_cache_key(card_id, params)
             
-            # Add timestamp and metadata to cached result
             cached_result = {
                 **result,
                 "_cached_at": datetime.utcnow().isoformat(),
@@ -82,11 +81,9 @@ class CacheService:
     async def invalidate_card_cache(self, card_id: int) -> bool:
         """Invalidate all cached results for a card."""
         try:
-            # Find all keys for this card
             pattern = f"card_result:{card_id}:*"
             keys = []
             
-            # Scan for keys with the pattern
             cursor = 0
             while True:
                 cursor, batch = await self.redis_client.scan(cursor, match=pattern, count=100)
@@ -164,7 +161,6 @@ class CacheService:
     async def get_cache_stats(self) -> Dict[str, Any]:
         """Get cache statistics."""
         try:
-            # Get all card result keys
             pattern = "card_result:*"
             keys = []
             
@@ -203,5 +199,4 @@ class CacheService:
             logger.error("Failed to close cache service Redis connection", error=str(e))
 
 
-# Singleton instance
 cache_service = CacheService()

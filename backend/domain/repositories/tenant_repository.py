@@ -1,6 +1,4 @@
-"""
-Tenant Repository Interface
-"""
+"""Tenant Repository Interface"""
 
 from abc import ABC, abstractmethod
 from typing import Optional, List

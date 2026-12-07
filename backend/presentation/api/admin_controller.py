@@ -38,12 +38,9 @@ async def get_admin_stats(
 ):
     """Get admin dashboard statistics."""
     
-    # Check if user is super_admin
     is_super_admin = current_user.role == UserRole.SUPER_ADMIN.value
     
-    # Get total counts based on user role
     if is_super_admin:
-        # Super admin sees all stats
         total_users = await db.scalar(select(func.count(UserModel.id)))
         active_users = await db.scalar(
             select(func.count(UserModel.id)).where(UserModel.is_active == True)
@@ -58,7 +55,6 @@ async def get_admin_stats(
         )
         total_queries = await db.scalar(select(func.count(QueryModel.id)))
     else:
-        # Regular admin sees only their tenant's stats
         total_users = await db.scalar(
             select(func.count(UserModel.id)).where(UserModel.tenant_id == current_user.tenant_id)
         )
@@ -68,9 +64,7 @@ async def get_admin_stats(
                 UserModel.is_active == True
             )
         )
-        # Regular admin sees only their own tenant
         total_tenants = 1
-        # Check if tenant is active by querying the database
         if current_user.tenant_id:
             tenant = await db.get(TenantModel, current_user.tenant_id)
             active_tenants = 1 if tenant and tenant.is_active else 0
@@ -101,7 +95,6 @@ async def get_admin_stats(
     )
 
 
-# User Management
 @router.get("/users", response_model=PaginatedResponse[AdminUserResponse])
 async def get_users(
     skip: int = Query(0, ge=0),
@@ -116,7 +109,6 @@ async def get_users(
     
     query = select(UserModel).options(selectinload(UserModel.tenant))
     
-    # Apply filters
     if search:
         search_filter = f"%{search}%"
         query = query.where(
@@ -124,22 +116,18 @@ async def get_users(
             UserModel.full_name.ilike(search_filter)
         )
     
-    # If not super_admin, restrict to own tenant
     from shared.constants import UserRole
     if current_user.role != UserRole.SUPER_ADMIN.value:
         query = query.where(UserModel.tenant_id == current_user.tenant_id)
     elif tenant_id:
-        # Super admin can filter by tenant if specified
         query = query.where(UserModel.tenant_id == tenant_id)
     
     if is_active is not None:
         query = query.where(UserModel.is_active == is_active)
     
-    # Get total count
     count_query = select(func.count()).select_from(query.subquery())
     total = await db.scalar(count_query)
     
-    # Apply pagination
     query = query.offset(skip).limit(limit).order_by(UserModel.created_at.desc())
     result = await db.execute(query)
     users = result.scalars().all()
@@ -180,19 +168,16 @@ async def create_user(
 ):
     """Create new user."""
     
-    # Check if user already exists
     existing_user = await db.scalar(
         select(UserModel).where(UserModel.email == user_data.email)
     )
     if existing_user:
         raise HTTPException(status_code=400, detail="User with this email already exists")
     
-    # Verify tenant exists
     tenant = await db.scalar(select(TenantModel).where(TenantModel.id == user_data.tenant_id))
     if not tenant:
         raise HTTPException(status_code=400, detail="Tenant not found")
     
-    # Create user
     from domain.value_objects.password import Password
     password_obj = Password.create_from_plain(user_data.password, "default_secret")
     
@@ -211,7 +196,6 @@ async def create_user(
     
     logger.info("User created by admin", user_id=str(new_user.id), admin_id=str(current_user.id))
     
-    # Log activity
     await activity_service.log_activity(
         activity_type=ActivityType.USER_REGISTERED,
         title="New user created by admin",
@@ -229,7 +213,6 @@ async def create_user(
         user_agent=request.headers.get("user-agent")
     )
     
-    # Load with tenant relationship
     query = select(UserModel).options(selectinload(UserModel.tenant)).where(UserModel.id == new_user.id)
     result = await db.execute(query)
     user = result.scalar_one()
@@ -252,11 +235,9 @@ async def update_user(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     
-    # Store old values for activity logging
     old_role = user.role
     old_is_active = user.is_active
     
-    # Update fields
     update_data = user_data.dict(exclude_unset=True)
     if "password" in update_data:
         from domain.value_objects.password import Password
@@ -264,7 +245,6 @@ async def update_user(
         update_data["hashed_password"] = password_obj.hashed_password
         del update_data["password"]
     
-    # Track what changed
     changes = []
     for field, value in update_data.items():
         old_value = getattr(user, field)
@@ -284,9 +264,7 @@ async def update_user(
     
     logger.info("User updated by admin", user_id=str(user_id), admin_id=str(current_user.id))
     
-    # Log activity based on what changed
     if changes:
-        # Determine the activity type based on changes
         activity_type = ActivityType.USER_UPDATED
         title = "User updated"
         
@@ -312,7 +290,6 @@ async def update_user(
             user_agent=request.headers.get("user-agent")
         )
     
-    # Load with tenant relationship
     query = select(UserModel).options(selectinload(UserModel.tenant)).where(UserModel.id == user_id)
     result = await db.execute(query)
     user = result.scalar_one()
@@ -337,7 +314,6 @@ async def delete_user(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     
-    # Store user info before deletion for activity logging
     deleted_user_email = user.email
     deleted_user_role = user.role
     deleted_user_tenant_id = user.tenant_id
@@ -347,7 +323,6 @@ async def delete_user(
     
     logger.info("User deleted by admin", user_id=str(user_id), admin_id=str(current_user.id))
     
-    # Log activity
     await activity_service.log_activity(
         activity_type=ActivityType.USER_DELETED,
         title="User deleted",
@@ -367,7 +342,6 @@ async def delete_user(
     return {"message": "User deleted successfully"}
 
 
-# Tenant Management
 @router.get("/tenants", response_model=PaginatedResponse[AdminTenantResponse])
 async def get_tenants(
     skip: int = Query(0, ge=0),
@@ -382,11 +356,9 @@ async def get_tenants(
     from shared.constants import UserRole
     query = select(TenantModel)
     
-    # If not super_admin, only show their own tenant
     if current_user.role != UserRole.SUPER_ADMIN.value:
         query = query.where(TenantModel.id == current_user.tenant_id)
     
-    # Apply filters
     if search:
         search_filter = f"%{search}%"
         query = query.where(TenantModel.name.ilike(search_filter))
@@ -394,11 +366,9 @@ async def get_tenants(
     if is_active is not None:
         query = query.where(TenantModel.is_active == is_active)
     
-    # Get total count
     count_query = select(func.count()).select_from(query.subquery())
     total = await db.scalar(count_query)
     
-    # Apply pagination
     query = query.offset(skip).limit(limit).order_by(TenantModel.created_at.desc())
     result = await db.execute(query)
     tenants = result.scalars().all()
@@ -422,7 +392,6 @@ async def create_tenant(
     from shared.constants import UserRole
     from fastapi import HTTPException
     
-    # Only super_admin can create tenants
     if current_user.role != UserRole.SUPER_ADMIN.value:
         raise HTTPException(status_code=403, detail="Only super admin can create organizations")
     
@@ -444,7 +413,6 @@ async def create_tenant(
     return AdminTenantResponse.from_orm(new_tenant)
 
 
-# Connection Management
 @router.get("/connections", response_model=PaginatedResponse[AdminConnectionResponse])
 async def get_connections(
     skip: int = Query(0, ge=0),
@@ -458,18 +426,14 @@ async def get_connections(
     from shared.constants import UserRole
     query = select(ConnectionModel).options(selectinload(ConnectionModel.tenant))
     
-    # If not super_admin, restrict to own tenant
     if current_user.role != UserRole.SUPER_ADMIN.value:
         query = query.where(ConnectionModel.tenant_id == current_user.tenant_id)
     elif tenant_id:
-        # Super admin can filter by tenant if specified
         query = query.where(ConnectionModel.tenant_id == tenant_id)
     
-    # Get total count
     count_query = select(func.count()).select_from(query.subquery())
     total = await db.scalar(count_query)
     
-    # Apply pagination
     query = query.offset(skip).limit(limit).order_by(ConnectionModel.created_at.desc())
     result = await db.execute(query)
     connections = result.scalars().all()
@@ -482,7 +446,6 @@ async def get_connections(
     )
 
 
-# Query History
 @router.get("/queries", response_model=PaginatedResponse[AdminQueryResponse])
 async def get_queries(
     skip: int = Query(0, ge=0),
@@ -500,7 +463,6 @@ async def get_queries(
         selectinload(QueryModel.tenant)
     )
     
-    # If not super_admin, restrict to own tenant
     if current_user.role != UserRole.SUPER_ADMIN.value:
         query = query.where(QueryModel.tenant_id == current_user.tenant_id)
     
@@ -510,11 +472,9 @@ async def get_queries(
     if user_id:
         query = query.where(QueryModel.user_id == user_id)
     
-    # Get total count
     count_query = select(func.count()).select_from(query.subquery())
     total = await db.scalar(count_query)
     
-    # Apply pagination
     query = query.offset(skip).limit(limit).order_by(QueryModel.created_at.desc())
     result = await db.execute(query)
     queries = result.scalars().all()

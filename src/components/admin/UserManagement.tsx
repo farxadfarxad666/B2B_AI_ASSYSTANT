@@ -153,7 +153,6 @@ export const UserManagement: React.FC = () => {
 
   const handleCreateUser = async () => {
     try {
-      // For regular admins, ensure tenant_id is set to their own
       const formData = {
         ...createForm,
         tenant_id: isSuperAdmin ? createForm.tenant_id : (user?.tenant_id || '')
@@ -237,7 +236,6 @@ export const UserManagement: React.FC = () => {
         ? 'bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 min-h-screen'
         : 'bg-gradient-to-br from-slate-50 to-blue-50 min-h-screen'
     }`}>
-      {/* Enhanced Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
           <div className={`w-12 h-12 rounded-xl flex items-center justify-center shadow-lg ${
@@ -271,7 +269,6 @@ export const UserManagement: React.FC = () => {
         <Dialog open={showCreateDialog} onOpenChange={(open) => {
           setShowCreateDialog(open);
           if (open) {
-            // Reset form when dialog opens
             setCreateForm({
               email: '',
               full_name: '',
@@ -492,7 +489,6 @@ export const UserManagement: React.FC = () => {
         </Dialog>
       </div>
 
-      {/* Enhanced Filters */}
       <Card className={`backdrop-blur-sm shadow-lg ${
         resolvedTheme === 'cosmic'
           ? 'bg-black/30 border-cyan-500/30 cosmic-glow'
@@ -557,7 +553,6 @@ export const UserManagement: React.FC = () => {
         </CardContent>
       </Card>
 
-      {/* Enhanced Users Table */}
       <Card className={`backdrop-blur-sm shadow-xl ${
         resolvedTheme === 'cosmic'
           ? 'bg-black/30 border-cyan-500/30 cosmic-glow'
@@ -815,7 +810,6 @@ export const UserManagement: React.FC = () => {
         </CardContent>
       </Card>
 
-      {/* Edit User Dialog */}
       <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
         <DialogContent className={`sm:max-w-[500px] ${
           resolvedTheme === 'cosmic'
@@ -1004,7 +998,6 @@ export const UserManagement: React.FC = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Enhanced Pagination */}
       {totalUsers > limit && (
         <Card className={`backdrop-blur-sm shadow-lg ${
           resolvedTheme === 'cosmic'

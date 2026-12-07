@@ -19,7 +19,6 @@ class CardModel(Base):
     nl_prompt = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     
-    # Relationships
     collection = relationship("CollectionModel", back_populates="cards")
     owner = relationship("UserModel", back_populates="cards")
     tiles = relationship("DashboardTileModel", back_populates="card")

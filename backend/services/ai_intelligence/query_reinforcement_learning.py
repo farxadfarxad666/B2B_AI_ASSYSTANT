@@ -1,7 +1,4 @@
-"""
-Query Reinforcement Learning System
-Implements continuous learning from query successes and failures
-"""
+"""Query Reinforcement Learning System"""
 
 import asyncio
 import json
@@ -32,7 +29,7 @@ class QueryState:
 @dataclass
 class QueryAction:
     """Represents an action taken on a query"""
-    action_type: str  # optimize, refine, decompose, cache, direct
+    action_type: str
     model_selected: str
     optimization_applied: List[str]
     parameters: Dict[str, Any]
@@ -60,41 +57,31 @@ class LearningEpisode:
 
 
 class QueryReinforcementLearning:
-    """
-    Reinforcement Learning system for query optimization
-    Learns from successes and failures to improve query handling
-    """
+    """Reinforcement Learning system for query optimization"""
     
     def __init__(self, pool: Optional[Pool] = None):
         self.pool = pool
         
-        # Q-table for state-action values
         self.q_table = defaultdict(lambda: defaultdict(float))
         
-        # Experience replay buffer
         self.experience_buffer = []
         self.buffer_size = 10000
         
-        # Learning parameters
         self.learning_rate = 0.1
         self.discount_factor = 0.95
         self.exploration_rate = 0.1
         self.min_exploration_rate = 0.01
         self.exploration_decay = 0.995
         
-        # Policy network (simplified)
         self.policy_weights = self._initialize_policy_weights()
         
-        # Performance tracking
         self.episode_rewards = []
         self.success_rate_history = []
         self.optimization_history = defaultdict(list)
         
-        # Automatic prompt engineering
         self.prompt_templates = self._initialize_prompt_templates()
         self.prompt_performance = defaultdict(lambda: {'success': 0, 'total': 0})
         
-        # Configuration
         self.config = {
             'enable_learning': True,
             'batch_size': 32,
@@ -221,17 +208,14 @@ class QueryReinforcementLearning:
                 
     def get_state_representation(self, query: str, context: Dict) -> QueryState:
         """Convert query and context to state representation"""
-        # Extract features
         intent = context.get('intent', 'unknown')
         complexity = context.get('complexity', 0.5)
         
-        # Extract entities and metrics
         entities = context.get('entities', [])
         metrics = context.get('metrics', [])
         
-        # Build context features
         context_features = {
-            'query_length': len(query) / 500,  # Normalize
+            'query_length': len(query) / 500,
             'has_joins': float('JOIN' in query.upper()),
             'has_aggregation': float(any(agg in query.upper() for agg in ['SUM', 'COUNT', 'AVG'])),
             'has_time_filter': float(any(time in query.lower() for time in ['date', 'time', 'year', 'month'])),
@@ -255,12 +239,9 @@ class QueryReinforcementLearning:
         """Select action using epsilon-greedy policy"""
         state_hash = self._hash_state(state)
         
-        # Exploration vs exploitation
         if not exploit and np.random.random() < self.exploration_rate:
-            # Explore: random action
             action = self._get_random_action(state)
         else:
-            # Exploit: best known action
             action = self._get_best_action(state, state_hash)
             
         return action
@@ -298,10 +279,8 @@ class QueryReinforcementLearning:
         if not q_values:
             return self._get_random_action(state)
             
-        # Find action with highest Q-value
         best_action_str = max(q_values.items(), key=lambda x: x[1])[0]
         
-        # Parse action string back to QueryAction
         action_dict = json.loads(best_action_str)
         return QueryAction(**action_dict)
         
@@ -312,23 +291,18 @@ class QueryReinforcementLearning:
         result: Dict[str, Any]
     ) -> QueryReward:
         """Calculate reward for an action"""
-        # Execution time component (lower is better)
         execution_time = result.get('execution_time', 1000)
-        time_reward = max(0, 1 - (execution_time / 5000))  # Normalize to 0-1
+        time_reward = max(0, 1 - (execution_time / 5000))
         
-        # Result accuracy component
         accuracy = result.get('accuracy', 0.5)
         accuracy_reward = accuracy
         
-        # User satisfaction component
         user_feedback = result.get('user_feedback', 0)
-        satisfaction_reward = (user_feedback + 1) / 2  # Convert from -1,1 to 0,1
+        satisfaction_reward = (user_feedback + 1) / 2
         
-        # Resource usage component (lower is better)
         resource_usage = result.get('resource_usage', 0.5)
         resource_reward = 1 - resource_usage
         
-        # Calculate total reward with weights
         total_reward = (
             0.3 * time_reward +
             0.4 * accuracy_reward +
@@ -336,7 +310,6 @@ class QueryReinforcementLearning:
             0.1 * resource_reward
         )
         
-        # Apply bonuses and penalties
         if result.get('success', False):
             total_reward += self.config['success_bonus']
         else:
@@ -347,7 +320,7 @@ class QueryReinforcementLearning:
             result_accuracy=accuracy_reward,
             user_satisfaction=satisfaction_reward,
             resource_usage=resource_reward,
-            total_reward=min(max(total_reward, -1), 1)  # Clip to [-1, 1]
+            total_reward=min(max(total_reward, -1), 1)
         )
         
     async def learn_from_episode(
@@ -361,7 +334,6 @@ class QueryReinforcementLearning:
         if not self.config['enable_learning']:
             return
             
-        # Create episode
         episode = LearningEpisode(
             episode_id=f"{datetime.now().timestamp()}",
             state=state,
@@ -371,12 +343,10 @@ class QueryReinforcementLearning:
             metadata={'timestamp': datetime.now().isoformat()}
         )
         
-        # Add to experience buffer
         self.experience_buffer.append(episode)
         if len(self.experience_buffer) > self.buffer_size:
             self.experience_buffer.pop(0)
             
-        # Update Q-table
         state_hash = self._hash_state(state)
         action_str = json.dumps({
             'action_type': action.action_type,
@@ -385,7 +355,6 @@ class QueryReinforcementLearning:
             'parameters': action.parameters
         }, sort_keys=True)
         
-        # Q-learning update
         current_q = self.q_table[state_hash].get(action_str, 0)
         
         if next_state:
@@ -400,16 +369,13 @@ class QueryReinforcementLearning:
         
         self.q_table[state_hash][action_str] = new_q
         
-        # Update exploration rate
         self.exploration_rate = max(
             self.min_exploration_rate,
             self.exploration_rate * self.exploration_decay
         )
         
-        # Track episode reward
         self.episode_rewards.append(reward.total_reward)
         
-        # Persist if needed
         if len(self.experience_buffer) % self.config['update_frequency'] == 0:
             await self._persist_learning()
             
@@ -426,7 +392,6 @@ class QueryReinforcementLearning:
             return
             
         async with self.pool.acquire() as conn:
-            # Persist Q-table updates
             for state_hash, action_values in self.q_table.items():
                 await conn.execute('''
                     INSERT INTO rl_q_table (state_hash, action_values, visit_count, last_updated)
@@ -438,7 +403,6 @@ class QueryReinforcementLearning:
                         last_updated = CURRENT_TIMESTAMP
                 ''', state_hash, json.dumps(action_values))
                 
-            # Persist recent episodes
             for episode in self.experience_buffer[-10:]:
                 await conn.execute('''
                     INSERT INTO rl_episodes (episode_id, state, action, reward, next_state, metadata)
@@ -459,7 +423,6 @@ class QueryReinforcementLearning:
         if not templates:
             return ""
             
-        # Score each template
         template_scores = []
         for template in templates:
             template_id = f"{category}_{templates.index(template)}"
@@ -468,12 +431,11 @@ class QueryReinforcementLearning:
             if perf['total'] > 0:
                 success_rate = perf['success'] / perf['total']
             else:
-                success_rate = 0.5  # Default score for unused templates
+                success_rate = 0.5
                 
             template_scores.append((template, success_rate))
             
-        # Use epsilon-greedy for template selection
-        if np.random.random() < 0.1:  # 10% exploration
+        if np.random.random() < 0.1:
             selected_template = np.random.choice(templates)
         else:
             selected_template = max(template_scores, key=lambda x: x[1])[0]
@@ -494,12 +456,10 @@ class QueryReinforcementLearning:
         if success:
             self.prompt_performance[template_id]['success'] += 1
             
-        # Update average reward
         current_avg = self.prompt_performance[template_id].get('avg_reward', 0)
         new_avg = (current_avg * (self.prompt_performance[template_id]['total'] - 1) + reward) / self.prompt_performance[template_id]['total']
         self.prompt_performance[template_id]['avg_reward'] = new_avg
         
-        # Persist to database
         if self.pool:
             async with self.pool.acquire() as conn:
                 await conn.execute('''
@@ -543,7 +503,6 @@ class QueryReinforcementLearning:
         if state_hash in self.q_table:
             q_values = self.q_table[state_hash]
             
-            # Sort actions by Q-value
             sorted_actions = sorted(q_values.items(), key=lambda x: x[1], reverse=True)[:3]
             
             for action_str, q_value in sorted_actions:

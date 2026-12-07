@@ -47,21 +47,18 @@ export const ShadcnMiniChart: React.FC<ShadcnMiniChartProps> = ({
 }) => {
   const { theme: resolvedTheme } = useTheme();
   
-  // Define color palette based on theme
   const colorPalette = resolvedTheme === 'cosmic' 
     ? ['#06b6d4', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#6366f1']
     : resolvedTheme === 'dark'
     ? ['#3b82f6', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#6366f1']
     : ['#3b82f6', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#6366f1'];
 
-  // Prepare data for Recharts
   const chartData = data.map((item, index) => ({
     name: item.label,
     value: typeof item.value === 'number' ? item.value : parseFloat(item.value as string) || 0,
     fill: colorPalette[index % colorPalette.length],
   }));
 
-  // Generate chart config
   const chartConfig: ChartConfig = data.reduce((acc, item, index) => {
     acc[item.label] = {
       label: item.label,
@@ -70,7 +67,6 @@ export const ShadcnMiniChart: React.FC<ShadcnMiniChartProps> = ({
     return acc;
   }, {} as ChartConfig);
 
-  // Calculate total for pie charts
   const total = type === 'pie' || type === 'donut' 
     ? chartData.reduce((sum, item) => sum + item.value, 0)
     : 0;
@@ -228,7 +224,6 @@ export const ShadcnMiniChart: React.FC<ShadcnMiniChartProps> = ({
         {renderChart()}
       </div>
       
-      {/* Legend for pie/donut charts */}
       {(type === 'pie' || type === 'donut') && (
         <div className="mt-3 space-y-1">
           {chartData.slice(0, 5).map((item, index) => (

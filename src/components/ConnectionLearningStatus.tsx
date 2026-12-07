@@ -41,7 +41,6 @@ const ConnectionLearningStatus: React.FC<LearningStatusProps> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Fetch learning status
   const fetchStatus = async () => {
     try {
       const token = localStorage.getItem('access_token');
@@ -56,7 +55,6 @@ const ConnectionLearningStatus: React.FC<LearningStatusProps> = ({
       if (response.data.session) {
         setSession(response.data.session);
         
-        // Check if learning is complete
         if (response.data.session.status === 'ready' && onComplete) {
           onComplete();
         }
@@ -70,7 +68,6 @@ const ConnectionLearningStatus: React.FC<LearningStatusProps> = ({
     }
   };
 
-  // Start learning manually
   const startLearning = async () => {
     try {
       setLoading(true);
@@ -83,7 +80,6 @@ const ConnectionLearningStatus: React.FC<LearningStatusProps> = ({
         }
       );
       
-      // Refresh status
       await fetchStatus();
     } catch (err) {
       console.error('Failed to start learning:', err);
@@ -93,7 +89,6 @@ const ConnectionLearningStatus: React.FC<LearningStatusProps> = ({
     }
   };
 
-  // Force ready (admin only)
   const forceReady = async () => {
     try {
       setLoading(true);
@@ -117,11 +112,9 @@ const ConnectionLearningStatus: React.FC<LearningStatusProps> = ({
     }
   };
 
-  // Poll for status updates
   useEffect(() => {
     fetchStatus();
     
-    // Poll every 5 seconds if learning is active
     const interval = setInterval(() => {
       if (learningActive) {
         fetchStatus();
@@ -131,20 +124,17 @@ const ConnectionLearningStatus: React.FC<LearningStatusProps> = ({
     return () => clearInterval(interval);
   }, [connectionId, learningActive]);
 
-  // Calculate progress percentage
   const calculateProgress = () => {
     if (!session) return 0;
     return Math.round(session.readiness_score * 100);
   };
 
-  // Format time remaining
   const formatTimeRemaining = (seconds: number) => {
     const minutes = Math.floor(seconds / 60);
     const secs = Math.floor(seconds % 60);
     return `${minutes}m ${secs}s`;
   };
 
-  // Render learning phases
   const renderLearningPhases = () => {
     if (!session) return null;
 
@@ -252,7 +242,6 @@ const ConnectionLearningStatus: React.FC<LearningStatusProps> = ({
   return (
     <Card>
       <div className="space-y-4">
-        {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <RobotOutlined style={{ fontSize: 24, color: '#1890ff' }} />
@@ -269,7 +258,6 @@ const ConnectionLearningStatus: React.FC<LearningStatusProps> = ({
           )}
         </div>
 
-        {/* Progress Bar */}
         <div>
           <div className="flex justify-between mb-1">
             <span>Readiness Score</span>
@@ -285,7 +273,6 @@ const ConnectionLearningStatus: React.FC<LearningStatusProps> = ({
           />
         </div>
 
-        {/* Statistics */}
         {session && (
           <div className="grid grid-cols-4 gap-4">
             <Statistic
@@ -316,7 +303,6 @@ const ConnectionLearningStatus: React.FC<LearningStatusProps> = ({
           </div>
         )}
 
-        {/* Learning Phases Timeline */}
         {session && (
           <div>
             <h4 className="text-sm font-semibold mb-2">Learning Phases</h4>
@@ -324,7 +310,6 @@ const ConnectionLearningStatus: React.FC<LearningStatusProps> = ({
           </div>
         )}
 
-        {/* Actions */}
         {session && session.status !== 'ready' && (
           <Alert
             message="AI is learning your database"

@@ -1,7 +1,4 @@
-"""
-Contextual Memory System for Session-based Learning and User Preference Tracking
-Maintains context across queries for improved understanding and personalization
-"""
+"""Contextual Memory System for Session-based Learning and User Preference Tracking"""
 
 import json
 import asyncio
@@ -54,48 +51,38 @@ class UserPreferences:
     """Tracks user preferences and patterns"""
     user_id: UUID
     tenant_id: UUID
-    preferred_query_style: str = "natural"  # natural, sql, structured
+    preferred_query_style: str = "natural"
     common_entities: Dict[str, int] = field(default_factory=dict)
     common_metrics: Dict[str, int] = field(default_factory=dict)
     time_preferences: Dict[str, Any] = field(default_factory=dict)
     complexity_preference: float = 0.5
-    response_format_preference: str = "detailed"  # detailed, summary, visual
+    response_format_preference: str = "detailed"
     domain_expertise: Dict[str, float] = field(default_factory=dict)
     query_patterns: List[Dict] = field(default_factory=list)
     last_updated: datetime = field(default_factory=datetime.now)
 
 
 class ContextualMemory:
-    """
-    Advanced contextual memory system for maintaining session state,
-    user preferences, and query context across interactions
-    """
+    """Advanced contextual memory system for maintaining session state,"""
     
     def __init__(self, pool: Optional[Pool] = None, redis_client=None):
         self.pool = pool
         self.redis = redis_client
         
-        # In-memory session storage
         self.active_sessions: Dict[str, SessionContext] = {}
         
-        # User preferences cache
         self.user_preferences: Dict[UUID, UserPreferences] = {}
         
-        # Conversation memory (sliding window)
         self.conversation_memory: Dict[str, deque] = defaultdict(
             lambda: deque(maxlen=10)
         )
         
-        # Entity resolution cache
         self.entity_cache: Dict[str, Dict] = {}
         
-        # Query pattern recognition
         self.pattern_memory: Dict[UUID, List[Dict]] = defaultdict(list)
         
-        # Business logic understanding
         self.business_rules: Dict[UUID, Dict] = {}
         
-        # Memory configuration
         self.config = {
             'session_timeout_minutes': 30,
             'max_history_size': 50,
@@ -105,7 +92,6 @@ class ContextualMemory:
             'pattern_recognition_threshold': 0.7
         }
         
-        # Initialize background tasks
         self._cleanup_task = None
         
     async def initialize(self):
@@ -115,7 +101,6 @@ class ContextualMemory:
                 await self._create_memory_tables()
                 await self._load_user_preferences()
                 
-            # Start background cleanup task
             self._cleanup_task = asyncio.create_task(self._cleanup_expired_sessions())
             
             logger.info("Contextual Memory System initialized")
@@ -203,7 +188,6 @@ class ContextualMemory:
         
         self.active_sessions[session_id] = session
         
-        # Load user preferences if available
         if user_id not in self.user_preferences:
             await self._load_user_preference(user_id, tenant_id)
             
@@ -230,7 +214,6 @@ class ContextualMemory:
         session = self.active_sessions[session_id]
         session.last_activity = datetime.now()
         
-        # Add to query history
         query_entry = {
             'query': query,
             'timestamp': datetime.now().isoformat(),
@@ -244,25 +227,20 @@ class ContextualMemory:
             
         session.query_history.append(query_entry)
         
-        # Extract and update entities
         entities = self._extract_entities(query)
         for entity_type, entity_list in entities.items():
             if entity_type not in session.entities_mentioned:
                 session.entities_mentioned[entity_type] = []
             session.entities_mentioned[entity_type].extend(entity_list)
             
-        # Update metrics used
         metrics = self._extract_metrics(query)
         session.metrics_used.extend(metrics)
         
-        # Update conversation flow
         intent = metadata.get('intent') if metadata else 'unknown'
         session.conversation_flow.append(intent)
         
-        # Update user preferences based on patterns
         await self._update_user_preferences(session, query, metadata)
         
-        # Store in conversation memory
         self.conversation_memory[session_id].append({
             'query': query,
             'timestamp': datetime.now().isoformat(),
@@ -326,20 +304,17 @@ class ContextualMemory:
             
         prefs = self.user_preferences[user_id]
         
-        # Update common entities
         for entity_type, entities in session.entities_mentioned.items():
             for entity in entities:
                 if entity not in prefs.common_entities:
                     prefs.common_entities[entity] = 0
                 prefs.common_entities[entity] += 1
                 
-        # Update common metrics
         for metric in session.metrics_used:
             if metric not in prefs.common_metrics:
                 prefs.common_metrics[metric] = 0
             prefs.common_metrics[metric] += 1
             
-        # Update query patterns
         if metadata and 'intent' in metadata:
             prefs.query_patterns.append({
                 'intent': metadata['intent'],
@@ -347,7 +322,6 @@ class ContextualMemory:
                 'complexity': metadata.get('complexity', 0.5)
             })
             
-        # Update complexity preference (moving average)
         if metadata and 'complexity' in metadata:
             prefs.complexity_preference = (
                 0.7 * prefs.complexity_preference + 
@@ -356,7 +330,6 @@ class ContextualMemory:
             
         prefs.last_updated = datetime.now()
         
-        # Persist if threshold reached
         if len(session.query_history) % self.config['preference_update_threshold'] == 0:
             await self._persist_user_preferences(prefs)
             
@@ -373,7 +346,7 @@ class ContextualMemory:
             'complexity_preference': preferences.complexity_preference,
             'response_format_preference': preferences.response_format_preference,
             'domain_expertise': preferences.domain_expertise,
-            'query_patterns': preferences.query_patterns[-20:]  # Keep last 20 patterns
+            'query_patterns': preferences.query_patterns[-20:]
         }
         
         async with self.pool.acquire() as conn:
@@ -395,16 +368,13 @@ class ContextualMemory:
             'dates': []
         }
         
-        # Simple extraction logic (can be enhanced with NLP)
         query_lower = query.lower()
         
-        # Extract table-like entities
         table_keywords = ['customer', 'product', 'order', 'employee', 'sales']
         for keyword in table_keywords:
             if keyword in query_lower:
                 entities['tables'].append(keyword)
                 
-        # Extract date references
         import re
         date_pattern = r'\d{4}-\d{2}-\d{2}|\d{2}/\d{2}/\d{4}'
         dates = re.findall(date_pattern, query)
@@ -459,13 +429,10 @@ class ContextualMemory:
             session = self.active_sessions[session_id]
             context['session_exists'] = True
             
-            # Get recent queries
             context['previous_queries'] = session.query_history[-window_size:]
             
-            # Get entities in context
             context['entities_in_context'] = session.entities_mentioned
             
-            # Get user preferences
             if session.user_id in self.user_preferences:
                 prefs = self.user_preferences[session.user_id]
                 context['user_preferences'] = {
@@ -475,7 +442,6 @@ class ContextualMemory:
                     'common_metrics': list(prefs.common_metrics.keys())[:5]
                 }
                 
-            # Generate suggested next steps
             context['suggested_next_steps'] = await self._generate_suggestions(
                 session, query
             )
@@ -490,7 +456,6 @@ class ContextualMemory:
         """Generate contextual suggestions for next steps"""
         suggestions = []
         
-        # Based on conversation flow
         if session.conversation_flow:
             last_intent = session.conversation_flow[-1]
             
@@ -504,7 +469,6 @@ class ContextualMemory:
             if last_intent in intent_suggestions:
                 suggestions.extend(intent_suggestions[last_intent])
                 
-        # Based on entities mentioned
         if session.entities_mentioned:
             recent_entities = list(session.entities_mentioned.keys())[:3]
             suggestions.append(f"Analyze relationships between {' and '.join(recent_entities)}")
@@ -515,7 +479,7 @@ class ContextualMemory:
         """Background task to cleanup expired sessions"""
         while True:
             try:
-                await asyncio.sleep(300)  # Check every 5 minutes
+                await asyncio.sleep(300)
                 
                 current_time = datetime.now()
                 expired_sessions = []
@@ -525,7 +489,6 @@ class ContextualMemory:
                     if time_since_activity.total_seconds() > self.config['session_timeout_minutes'] * 60:
                         expired_sessions.append(session_id)
                         
-                # Archive and remove expired sessions
                 for session_id in expired_sessions:
                     session = self.active_sessions[session_id]
                     await self._archive_session(session)
@@ -566,13 +529,11 @@ class ContextualMemory:
         if user_id in self.user_preferences:
             prefs = self.user_preferences[user_id]
             
-            # Analyze query patterns
             if prefs.query_patterns:
                 from collections import Counter
                 intent_counts = Counter(p['intent'] for p in prefs.query_patterns)
                 patterns['query_patterns'] = intent_counts.most_common(5)
                 
-            # Analyze entity patterns
             patterns['entity_patterns'] = dict(
                 sorted(prefs.common_entities.items(), 
                        key=lambda x: x[1], reverse=True)[:10]
@@ -586,7 +547,6 @@ class ContextualMemory:
             session = self.active_sessions[session_id]
             await self._archive_session(session)
             
-            # Create new session with same user
             new_session = SessionContext(
                 session_id=session_id,
                 user_id=session.user_id,
@@ -602,7 +562,6 @@ class ContextualMemory:
         if self._cleanup_task:
             self._cleanup_task.cancel()
             
-        # Archive all active sessions
         for session in self.active_sessions.values():
             await self._archive_session(session)
             

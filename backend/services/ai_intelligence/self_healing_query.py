@@ -21,10 +21,7 @@ class QueryError:
         self.timestamp = datetime.now()
 
 class SelfHealingQueryEngine:
-    """
-    Advanced self-healing query system with automatic error correction.
-    Learns from errors and automatically fixes common issues.
-    """
+    """Advanced self-healing query system with automatic error correction."""
     
     def __init__(self):
         self.error_patterns = self._initialize_error_patterns()
@@ -91,9 +88,7 @@ class SelfHealingQueryEngine:
         }
     
     async def heal_query(self, query: str, error: str, schema: Dict = None) -> Tuple[str, Dict]:
-        """
-        Main method to heal a broken query
-        """
+        """Main method to heal a broken query"""
         logger.info("🔧 Starting query self-healing", error_preview=error[:100])
         healing_result = {
             'original_query': query,
@@ -106,11 +101,9 @@ class SelfHealingQueryEngine:
             'iterations': 0
         }
         
-        # Update schema cache if provided
         if schema:
             self.schema_cache = schema
         
-        # Try to heal the query
         max_iterations = 5
         current_query = query
         current_error = error
@@ -118,19 +111,15 @@ class SelfHealingQueryEngine:
         for iteration in range(max_iterations):
             healing_result['iterations'] = iteration + 1
             
-            # Identify error type
             error_type = self._identify_error_type(current_error)
             
             if not error_type:
-                # Try generic healing strategies
                 current_query = await self._apply_generic_healing(current_query, current_error)
             else:
-                # Apply specific healing strategy
                 current_query = await self._apply_specific_healing(
                     current_query, current_error, error_type
                 )
             
-            # Validate the healed query
             validation_result = await self._validate_query(current_query)
             
             if validation_result['valid']:
@@ -146,10 +135,8 @@ class SelfHealingQueryEngine:
                     'details': validation_result.get('details', '')
                 })
         
-        # Learn from this healing attempt
         self._learn_from_healing(healing_result)
         
-        # Cache successful healing
         if healing_result['success']:
             cache_key = self._get_cache_key(query, error)
             self.success_cache[cache_key] = healing_result
@@ -189,7 +176,6 @@ class SelfHealingQueryEngine:
         for strategy in strategies:
             try:
                 healed_query = await strategy(healed_query, error)
-                # Test if the strategy improved the query
                 if healed_query != query:
                     return healed_query
             except:
@@ -199,34 +185,27 @@ class SelfHealingQueryEngine:
     
     async def _fix_syntax_error(self, query: str, error: str) -> str:
         """Fix common syntax errors"""
-        # Fix missing commas
         query = re.sub(r'SELECT\s+(\w+)\s+(\w+)\s+FROM', r'SELECT \1, \2 FROM', query)
         
-        # Fix missing quotes
         query = re.sub(r"WHERE\s+(\w+)\s*=\s*([a-zA-Z]+)(?!['\"])", r"WHERE \1 = '\2'", query)
         
-        # Fix extra commas
         query = re.sub(r',\s*FROM', ' FROM', query)
         query = re.sub(r',\s*WHERE', ' WHERE', query)
         query = re.sub(r',\s*$', '', query)
         
-        # Fix missing spaces
         query = re.sub(r'(\w)(SELECT|FROM|WHERE|GROUP|ORDER|HAVING)', r'\1 \2', query)
         
         return query
     
     async def _fix_missing_from(self, query: str, error: str) -> str:
         """Fix missing FROM clause"""
-        # Extract column references
         columns = re.findall(r'SELECT\s+(.*?)\s+WHERE', query, re.IGNORECASE)
         if not columns:
             columns = re.findall(r'SELECT\s+(.*?)$', query, re.IGNORECASE)
         
         if columns:
-            # Try to infer table from column names
             inferred_table = await self._infer_table_from_columns(columns[0])
             if inferred_table:
-                # Insert FROM clause
                 query = re.sub(
                     r'(SELECT\s+.*?)(\s+WHERE|$)',
                     rf'\1 FROM {inferred_table}\2',
@@ -238,29 +217,24 @@ class SelfHealingQueryEngine:
     
     async def _fix_column_not_found(self, query: str, error: str) -> str:
         """Fix column not found errors"""
-        # Extract the problematic column
         match = re.search(r'column "?([^"]*)"? does not exist', error, re.IGNORECASE)
         if match:
             bad_column = match.group(1)
             
-            # Find closest matching column
             closest_column = await self._find_closest_column(bad_column)
             if closest_column:
                 query = query.replace(bad_column, closest_column)
             else:
-                # Remove the column from query
                 query = re.sub(rf'\b{bad_column}\b,?\s*', '', query)
         
         return query
     
     async def _fix_table_not_found(self, query: str, error: str) -> str:
         """Fix table not found errors"""
-        # Extract the problematic table
         match = re.search(r'table "?([^"]*)"? does not exist', error, re.IGNORECASE)
         if match:
             bad_table = match.group(1)
             
-            # Find closest matching table
             closest_table = await self._find_closest_table(bad_table)
             if closest_table:
                 query = query.replace(bad_table, closest_table)
@@ -269,7 +243,6 @@ class SelfHealingQueryEngine:
     
     async def _fix_function_not_found(self, query: str, error: str) -> str:
         """Fix function not found errors"""
-        # Common function replacements
         replacements = {
             'GETDATE': 'CURRENT_DATE',
             'NOW': 'CURRENT_TIMESTAMP',
@@ -286,7 +259,6 @@ class SelfHealingQueryEngine:
     
     async def _fix_operator_error(self, query: str, error: str) -> str:
         """Fix operator errors"""
-        # Fix common operator issues
         query = re.sub(r'<>', '!=', query)
         query = re.sub(r'\|\|', 'CONCAT', query)
         query = re.sub(r'==', '=', query)
@@ -295,14 +267,12 @@ class SelfHealingQueryEngine:
     
     async def _fix_invalid_syntax(self, query: str, error: str) -> str:
         """Fix invalid syntax errors"""
-        # Fix date format issues
         query = re.sub(
             r"'(\d{4})/(\d{2})/(\d{2})'",
             r"'\1-\2-\3'",
             query
         )
         
-        # Fix boolean values
         query = re.sub(r'\btrue\b', "'true'", query, flags=re.IGNORECASE)
         query = re.sub(r'\bfalse\b', "'false'", query, flags=re.IGNORECASE)
         
@@ -310,22 +280,18 @@ class SelfHealingQueryEngine:
     
     async def _fix_groupby_error(self, query: str, error: str) -> str:
         """Fix GROUP BY errors"""
-        # Extract SELECT columns
         select_match = re.search(r'SELECT\s+(.*?)\s+FROM', query, re.IGNORECASE | re.DOTALL)
         if select_match:
             select_columns = select_match.group(1)
             
-            # Extract non-aggregate columns
             non_agg_columns = []
             for col in select_columns.split(','):
                 col = col.strip()
                 if not any(agg in col.upper() for agg in ['SUM', 'COUNT', 'AVG', 'MAX', 'MIN']):
-                    # Extract just the column name
                     col_name = re.sub(r'\s+AS\s+.*', '', col, flags=re.IGNORECASE)
                     non_agg_columns.append(col_name)
             
             if non_agg_columns:
-                # Add or update GROUP BY clause
                 if 'GROUP BY' in query.upper():
                     query = re.sub(
                         r'GROUP BY\s+.*?(?=ORDER|HAVING|LIMIT|$)',
@@ -334,7 +300,6 @@ class SelfHealingQueryEngine:
                         flags=re.IGNORECASE
                     )
                 else:
-                    # Insert GROUP BY before ORDER BY or at end
                     if 'ORDER BY' in query.upper():
                         query = re.sub(
                             r'(\s+ORDER BY)',
@@ -349,7 +314,6 @@ class SelfHealingQueryEngine:
     
     async def _fix_aggregate_error(self, query: str, error: str) -> str:
         """Fix aggregate function errors"""
-        # Wrap non-aggregate columns in MAX() or remove them
         query = re.sub(
             r'SELECT\s+(.*?)\s+FROM',
             lambda m: self._wrap_non_aggregates(m.group(0)),
@@ -361,7 +325,6 @@ class SelfHealingQueryEngine:
     
     async def _fix_subquery_error(self, query: str, error: str) -> str:
         """Fix subquery returning multiple rows"""
-        # Add LIMIT 1 to subqueries
         query = re.sub(
             r'(\(SELECT\s+.*?\))',
             lambda m: m.group(1)[:-1] + ' LIMIT 1)',
@@ -369,7 +332,6 @@ class SelfHealingQueryEngine:
             flags=re.IGNORECASE
         )
         
-        # Or change = to IN for subqueries
         query = re.sub(
             r'=\s*(\(SELECT\s+.*?\))',
             r'IN \1',
@@ -381,7 +343,6 @@ class SelfHealingQueryEngine:
     
     async def _fix_division_by_zero(self, query: str, error: str) -> str:
         """Fix division by zero errors"""
-        # Wrap divisions in NULLIF
         query = re.sub(
             r'(\w+)\s*/\s*(\w+)',
             r'\1 / NULLIF(\2, 0)',
@@ -392,15 +353,12 @@ class SelfHealingQueryEngine:
     
     async def _fix_type_mismatch(self, query: str, error: str) -> str:
         """Fix data type mismatch errors"""
-        # Add explicit casting
-        # Try to identify numeric comparisons with strings
         query = re.sub(
             r"(\w+)\s*=\s*'(\d+)'",
             r"\1 = \2",
             query
         )
         
-        # Add CAST for date comparisons
         query = re.sub(
             r"(\w+_date)\s*=\s*'([^']+)'",
             r"\1 = CAST('\2' AS DATE)",
@@ -411,28 +369,22 @@ class SelfHealingQueryEngine:
     
     async def _optimize_slow_query(self, query: str, error: str) -> str:
         """Optimize queries that timeout"""
-        # Add LIMIT if not present
         if 'LIMIT' not in query.upper():
             query += ' LIMIT 1000'
         
-        # Simplify complex JOINs
         join_count = query.upper().count('JOIN')
         if join_count > 3:
-            # Try to reduce JOINs by using subqueries
             query = await self._convert_joins_to_subqueries(query)
         
-        # Add hints for parallel execution
         query = f"/*+ PARALLEL(4) */\n{query}"
         
         return query
     
     async def _reduce_memory_usage(self, query: str, error: str) -> str:
         """Reduce memory usage for queries"""
-        # Reduce selected columns
         if 'SELECT *' in query.upper():
             query = await self._replace_star_with_columns(query)
         
-        # Add sampling
         if 'TABLESAMPLE' not in query.upper():
             query = re.sub(
                 r'FROM\s+(\w+)',
@@ -448,7 +400,6 @@ class SelfHealingQueryEngine:
         if 'LIMIT' not in query.upper():
             query += ' LIMIT 10000'
         else:
-            # Reduce existing limit
             query = re.sub(
                 r'LIMIT\s+(\d+)',
                 lambda m: f"LIMIT {min(10000, int(m.group(1)))}",
@@ -460,7 +411,6 @@ class SelfHealingQueryEngine:
     
     async def _handle_permission_error(self, query: str, error: str) -> str:
         """Handle permission errors"""
-        # Try to use a view instead
         table_match = re.search(r'FROM\s+(\w+)', query, re.IGNORECASE)
         if table_match:
             table = table_match.group(1)
@@ -471,7 +421,6 @@ class SelfHealingQueryEngine:
     
     async def _handle_access_denied(self, query: str, error: str) -> str:
         """Handle access denied errors"""
-        # Similar to permission error
         return await self._handle_permission_error(query, error)
     
     async def _fix_common_typos(self, query: str, error: str) -> str:
@@ -495,7 +444,6 @@ class SelfHealingQueryEngine:
     
     async def _normalize_query_structure(self, query: str, error: str) -> str:
         """Normalize query structure"""
-        # Parse and reformat query
         try:
             formatted = sqlparse.format(
                 query,
@@ -510,12 +458,10 @@ class SelfHealingQueryEngine:
     
     async def _infer_missing_elements(self, query: str, error: str) -> str:
         """Infer missing query elements"""
-        # Check if query is missing SELECT
         if not query.upper().startswith('SELECT'):
             if 'FROM' in query.upper():
                 query = 'SELECT * ' + query
         
-        # Check if missing semicolon
         if not query.rstrip().endswith(';'):
             query = query.rstrip() + ';'
         
@@ -523,7 +469,6 @@ class SelfHealingQueryEngine:
     
     async def _simplify_complex_query(self, query: str, error: str) -> str:
         """Simplify overly complex queries"""
-        # Convert complex nested queries to CTEs
         nested_count = query.count('(SELECT')
         if nested_count > 2:
             query = await self._convert_to_cte(query)
@@ -539,7 +484,6 @@ class SelfHealingQueryEngine:
             'warnings': []
         }
         
-        # Basic syntax validation
         try:
             parsed = sqlparse.parse(query)
             if not parsed:
@@ -551,19 +495,16 @@ class SelfHealingQueryEngine:
             validation_result['error'] = str(e)
             return validation_result
         
-        # Check for required clauses
         query_upper = query.upper()
         if 'SELECT' not in query_upper:
             validation_result['warnings'].append('Missing SELECT clause')
             validation_result['confidence'] -= 0.1
         
         if 'FROM' not in query_upper and 'SELECT' in query_upper:
-            # Some queries don't need FROM (e.g., SELECT 1)
             if not re.search(r'SELECT\s+\d+', query_upper):
                 validation_result['warnings'].append('Missing FROM clause')
                 validation_result['confidence'] -= 0.1
         
-        # Calculate confidence based on query structure
         validation_result['confidence'] = min(1.0, max(0.1, 
             1.0 - len(validation_result['warnings']) * 0.1))
         
@@ -576,7 +517,6 @@ class SelfHealingQueryEngine:
         
         column_list = [c.strip() for c in columns.split(',')]
         
-        # Find table that contains most of these columns
         best_match = None
         best_score = 0
         
@@ -603,13 +543,12 @@ class SelfHealingQueryEngine:
         if not all_columns:
             return None
         
-        # Find closest match using edit distance
         best_match = None
         best_score = 0
         
         for candidate in all_columns:
             score = SequenceMatcher(None, column.lower(), candidate.lower()).ratio()
-            if score > best_score and score > 0.8:  # 80% similarity threshold
+            if score > best_score and score > 0.8:
                 best_score = score
                 best_match = candidate
         
@@ -633,12 +572,10 @@ class SelfHealingQueryEngine:
     
     def _wrap_non_aggregates(self, select_clause: str) -> str:
         """Wrap non-aggregate columns in MAX()"""
-        # This is a simplified implementation
         return select_clause
     
     async def _convert_joins_to_subqueries(self, query: str) -> str:
         """Convert some JOINs to subqueries for performance"""
-        # This is a simplified implementation
         return query
     
     async def _replace_star_with_columns(self, query: str) -> str:
@@ -646,12 +583,11 @@ class SelfHealingQueryEngine:
         if not self.schema_cache:
             return query
         
-        # Find the table
         table_match = re.search(r'FROM\s+(\w+)', query, re.IGNORECASE)
         if table_match:
             table = table_match.group(1)
             if table in self.schema_cache and 'columns' in self.schema_cache[table]:
-                columns = self.schema_cache[table]['columns'][:10]  # Limit to 10 columns
+                columns = self.schema_cache[table]['columns'][:10]
                 column_list = ', '.join(columns)
                 query = re.sub(r'SELECT\s+\*', f'SELECT {column_list}', query, flags=re.IGNORECASE)
         
@@ -659,7 +595,6 @@ class SelfHealingQueryEngine:
     
     async def _convert_to_cte(self, query: str) -> str:
         """Convert nested queries to CTEs"""
-        # This is a simplified implementation
         cte_counter = 0
         ctes = []
         
@@ -670,7 +605,6 @@ class SelfHealingQueryEngine:
             ctes.append(f"{cte_name} AS {match.group(0)}")
             return cte_name
         
-        # Replace nested SELECT statements
         modified_query = re.sub(
             r'\(SELECT\s+.*?\)',
             replace_subquery,
@@ -686,8 +620,7 @@ class SelfHealingQueryEngine:
     def _learn_from_healing(self, result: Dict):
         """Learn from healing attempts to improve future performance"""
         if result['success']:
-            # Store successful correction
-            key = f"{result['error'][:50]}"  # Use first 50 chars of error as key
+            key = f"{result['error'][:50]}"
             self.learned_corrections[key].append({
                 'original': result['original_query'][:100],
                 'healed': result['healed_query'][:100],
@@ -695,11 +628,9 @@ class SelfHealingQueryEngine:
                 'timestamp': datetime.now()
             })
             
-            # Keep only recent corrections
             if len(self.learned_corrections[key]) > 10:
                 self.learned_corrections[key] = self.learned_corrections[key][-10:]
         else:
-            # Store failure pattern
             self.failure_patterns[result['error'][:50]].append({
                 'query': result['original_query'][:100],
                 'attempts': result['iterations'],
@@ -714,7 +645,6 @@ class SelfHealingQueryEngine:
         """Get proactive healing suggestions before query execution"""
         suggestions = []
         
-        # Check for common issues
         query_upper = query.upper()
         
         if 'SELECT *' in query_upper:

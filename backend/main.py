@@ -1,14 +1,5 @@
-"""
-AI Data Analyst Assistant - FastAPI Backend
+"""AI Data Analyst Assistant - FastAPI Backend"""
 
-DDD-based architecture with:
-- Domain: Entities and Value Objects
-- Infrastructure: Repositories, External Services, Database
-- Services: Business Logic
-- Presentation: API Controllers and Schemas
-"""
-
-# MUST BE FIRST - Configure logging before any other imports
 import logging_config
 
 from fastapi import FastAPI, Depends
@@ -26,7 +17,6 @@ from presentation.api.learning_controller import learning_router
 from presentation.api.activity_routes import router as activity_router
 from presentation.api.learning_backup_controller import router as learning_backup_router
 from presentation.api.health_controller import router as health_router
-# from presentation.api.enhanced_query_controller import router as enhanced_query_router  # Deprecated - features merged into v1
 from presentation.api.alerts_controller import router as alerts_router
 from presentation.api.settings_controller import router as settings_router
 from infrastructure.database.internal_db import get_internal_db
@@ -38,23 +28,18 @@ import time
 
 logger = structlog.get_logger()
 
-# Global variable for startup time (used in health checks)
 app_startup_time = None
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan with async context manager."""
-    # Startup
     logger.info("AI Data Analyst Assistant starting up", version=settings.app_version)
     
-    # Store startup time for health checks (use global variable instead of settings)
     global app_startup_time
     app_startup_time = time.time()
     
-    # Initialize database connection pool
     from infrastructure.database.internal_db import internal_db
     await internal_db.connect()
-    # Setup distributed tracing
     setup_tracing(
         service_name="b2b-ai-assistant",
         service_version=settings.app_version,
@@ -65,7 +50,6 @@ async def lifespan(app: FastAPI):
     
     yield
     
-    # Shutdown
     from infrastructure.database.customer_db import customer_db_manager
     from infrastructure.database.internal_db import internal_db
     
@@ -73,7 +57,6 @@ async def lifespan(app: FastAPI):
     await internal_db.disconnect()
     logger.info("AI Data Analyst Assistant shutting down")
 
-# Initialize FastAPI app
 app = FastAPI(
     title=settings.app_name,
     description="Backend API for AI-powered data analysis and insights",
@@ -82,22 +65,18 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# Configure CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:5174"],  # Vite dev server
+    allow_origins=["http://localhost:5173", "http://localhost:5174"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Add Prometheus metrics middleware
 app.add_middleware(PrometheusMiddleware)
 
-# Instrument app with OpenTelemetry
 instrument_app(app)
 
-# Include routers
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(connection_router, prefix="/api/v1")
 app.include_router(query_router, prefix="/api/v1")
@@ -113,11 +92,9 @@ app.include_router(learning_router, prefix="/api/v1")
 app.include_router(activity_router, prefix="/api/v1")
 app.include_router(learning_backup_router)
 app.include_router(health_router, prefix="/api/v1")
-# app.include_router(enhanced_query_router)  # Deprecated - Enhanced features now in v1 query API
-app.include_router(alerts_router)  # Prometheus AlertManager webhook endpoint
-app.include_router(settings_router, prefix="/api/v1")  # Settings management API
+app.include_router(alerts_router)
+app.include_router(settings_router, prefix="/api/v1")
 
-# Prometheus metrics endpoint
 @app.get("/metrics")
 async def get_metrics():
     """Expose Prometheus metrics."""

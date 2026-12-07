@@ -1,7 +1,4 @@
-"""
-Universal Insights Schemas
-Dynamic schemas that work with any database structure
-"""
+"""Universal Insights Schemas"""
 
 from pydantic import BaseModel, Field
 from typing import Dict, Any, List, Optional
@@ -34,7 +31,7 @@ class UniversalInsightsResponse(BaseModel):
 class SchemaEntity(BaseModel):
     """Represents a discovered entity in the database."""
     name: str
-    type: str  # user, product, transaction, etc.
+    type: str
     table_name: str
     schema_name: Optional[str] = None
     columns: List[Dict[str, Any]]
@@ -44,8 +41,8 @@ class SchemaEntity(BaseModel):
     
 class VisualizationConfig(BaseModel):
     """Dynamic visualization configuration."""
-    type: str  # bar, pie, donut, line, scatter, heatmap, etc.
+    type: str
     title: str
     data: List[Dict[str, Any]]
     options: Dict[str, Any] = {}
-    column_mappings: Dict[str, str] = {}  # Maps data columns to chart axes
+    column_mappings: Dict[str, str] = {}

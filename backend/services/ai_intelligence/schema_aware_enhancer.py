@@ -1,7 +1,4 @@
-"""
-Schema-Aware Query Enhancer - Dynamic query improvement for ANY database
-Works with any schema without hardcoding
-"""
+"""Schema-Aware Query Enhancer - Dynamic query improvement for ANY database"""
 
 import re
 from typing import Dict, List, Any, Optional, Tuple
@@ -11,14 +8,9 @@ logger = structlog.get_logger()
 
 
 class SchemaAwareEnhancer:
-    """
-    Enhances queries dynamically based on the ACTUAL database schema.
-    No hardcoded table names or assumptions about database structure.
-    """
+    """Enhances queries dynamically based on the ACTUAL database schema."""
     
     def __init__(self):
-        # Pattern recognition for common business concepts
-        # These map concepts to likely column patterns, NOT specific tables
         self.concept_patterns = {
             'temporal': {
                 'indicators': ['monthly', 'yearly', 'daily', 'weekly', 'quarterly', 'time', 'trend'],
@@ -56,10 +48,7 @@ class SchemaAwareEnhancer:
         base_sql: str,
         schema: Dict[str, Any]
     ) -> Tuple[str, Dict]:
-        """
-        Enhance a query based on the actual database schema
-        No hardcoded assumptions about table/column names
-        """
+        """Enhance a query based on the actual database schema"""
         enhancements = {
             'original_sql': base_sql,
             'enhanced_sql': base_sql,
@@ -70,13 +59,10 @@ class SchemaAwareEnhancer:
         if not base_sql or not schema:
             return base_sql, enhancements
         
-        # Analyze what the question needs
         requirements = self._analyze_requirements(question)
         
-        # Find relevant schema elements dynamically
         schema_elements = self._find_schema_elements(requirements, schema)
         
-        # Apply enhancements based on requirements and available schema
         enhanced_sql = base_sql
         
         for requirement in requirements:
@@ -112,7 +98,6 @@ class SchemaAwareEnhancer:
                 )
                 enhancements['improvements'].append('Added ranking')
         
-        # Add safety features
         enhanced_sql = self._add_safety_features(enhanced_sql)
         
         enhancements['enhanced_sql'] = enhanced_sql
@@ -129,7 +114,6 @@ class SchemaAwareEnhancer:
         requirements = []
         question_lower = question.lower()
         
-        # Check for temporal requirements
         for indicator in self.concept_patterns['temporal']['indicators']:
             if indicator in question_lower:
                 requirements.append({
@@ -139,7 +123,6 @@ class SchemaAwareEnhancer:
                 })
                 break
         
-        # Check for growth/trend requirements
         for indicator in self.concept_patterns['growth']['indicators']:
             if indicator in question_lower:
                 requirements.append({
@@ -149,7 +132,6 @@ class SchemaAwareEnhancer:
                 })
                 break
         
-        # Check for ranking requirements
         for indicator in self.concept_patterns['ranking']['indicators']:
             if indicator in question_lower:
                 requirements.append({
@@ -161,7 +143,6 @@ class SchemaAwareEnhancer:
                 })
                 break
         
-        # Check for percentage requirements
         for indicator in self.concept_patterns['percentage']['indicators']:
             if indicator in question_lower:
                 requirements.append({
@@ -177,10 +158,7 @@ class SchemaAwareEnhancer:
         requirements: List[Dict],
         schema: Dict
     ) -> Dict[str, Any]:
-        """
-        Dynamically find relevant schema elements based on requirements
-        Works with ANY database schema
-        """
+        """Dynamically find relevant schema elements based on requirements"""
         elements = {
             'date_columns': [],
             'numeric_columns': [],
@@ -188,7 +166,6 @@ class SchemaAwareEnhancer:
             'tables': []
         }
         
-        # Extract tables from schema
         tables = schema.get('tables', [])
         
         for table in tables:
@@ -201,7 +178,6 @@ class SchemaAwareEnhancer:
                 col_name = column.get('name', '')
                 col_type = column.get('type', '').lower()
                 
-                # Find date/time columns dynamically
                 if any(pattern in col_name.lower() 
                        for pattern in self.concept_patterns['temporal']['column_patterns']):
                     elements['date_columns'].append({
@@ -210,7 +186,6 @@ class SchemaAwareEnhancer:
                         'full_name': f"{table_name}.{col_name}"
                     })
                 
-                # Find numeric columns dynamically
                 if any(pattern in col_name.lower() 
                        for pattern in self.concept_patterns['financial']['column_patterns']):
                     elements['numeric_columns'].append({
@@ -225,7 +200,6 @@ class SchemaAwareEnhancer:
                         'full_name': f"{table_name}.{col_name}"
                     })
                 
-                # Find ID columns
                 if 'id' in col_name.lower() or column.get('is_primary_key'):
                     elements['id_columns'].append({
                         'table': table_name,
@@ -246,29 +220,22 @@ class SchemaAwareEnhancer:
             logger.warning("No date columns found in schema for temporal aggregation")
             return sql
         
-        # Use the first date column found (in real query it should be detected from SQL)
         date_col = schema_elements['date_columns'][0]['column']
         granularity = requirement.get('granularity', 'month')
         
-        # Check if DATE_TRUNC is already present
         if 'DATE_TRUNC' in sql.upper():
             return sql
         
-        # Try to intelligently add DATE_TRUNC to existing date column references
-        # This is database-agnostic and works with any schema
         pattern = rf'(\b{date_col}\b)'
         replacement = f"DATE_TRUNC('{granularity}', {date_col})"
         
-        # Only replace in SELECT and GROUP BY clauses
         sql_parts = sql.split('FROM')
         if len(sql_parts) > 1:
             select_part = sql_parts[0]
             rest = 'FROM'.join(sql_parts[1:])
             
-            # Replace in SELECT
             select_part = re.sub(pattern, replacement, select_part, count=1)
             
-            # Also add to GROUP BY if present
             if 'GROUP BY' in rest.upper():
                 rest = re.sub(f'GROUP BY(.*)({date_col})', 
                              f"GROUP BY\\1DATE_TRUNC('{granularity}', {date_col})", 
@@ -286,28 +253,22 @@ class SchemaAwareEnhancer:
     ) -> str:
         """Add growth calculation using window functions - schema agnostic"""
         if 'LAG' in sql.upper():
-            return sql  # Already has growth calculation
+            return sql
         
-        # Wrap in CTE to add growth calculation
-        # This works with ANY schema and ANY columns
         if 'WITH' not in sql.upper():
-            # Find what's being aggregated (works with any column)
             agg_pattern = r'(SUM|AVG|COUNT|MAX|MIN)\(([^)]+)\)\s+(?:as\s+)?(\w+)?'
             agg_match = re.search(agg_pattern, sql, re.IGNORECASE)
             
             if agg_match:
                 metric_alias = agg_match.group(3) or 'metric_value'
                 
-                # Find ordering column (date column if available)
-                order_col = 'period'  # default
+                order_col = 'period'
                 if schema_elements['date_columns']:
-                    # Try to find which date column is used in the query
                     for date_info in schema_elements['date_columns']:
                         if date_info['column'] in sql:
                             order_col = date_info['column']
                             break
                 
-                # Wrap original query and add growth calculation
                 enhanced = f"""WITH base_data AS (
     {sql}
 )
@@ -332,9 +293,8 @@ ORDER BY {order_col}"""
     ) -> str:
         """Add percentage calculation - works with any schema"""
         if '* 100' in sql or 'percentage' in sql.lower():
-            return sql  # Already has percentage
+            return sql
         
-        # Find aggregated metrics
         agg_pattern = r'(SUM|COUNT)\(([^)]+)\)\s+(?:as\s+)?(\w+)?'
         agg_match = re.search(agg_pattern, sql, re.IGNORECASE)
         
@@ -343,7 +303,6 @@ ORDER BY {order_col}"""
             agg_col = agg_match.group(2)
             alias = agg_match.group(3) or 'value'
             
-            # Add percentage calculation using window function
             percentage_calc = f"""
     ROUND(
         ({agg_func}({agg_col}) * 100.0 / 
@@ -351,7 +310,6 @@ ORDER BY {order_col}"""
         2
     ) as {alias}_percentage"""
             
-            # Insert after the original aggregation
             insert_pos = agg_match.end()
             sql = sql[:insert_pos] + ',' + percentage_calc + sql[insert_pos:]
         
@@ -367,7 +325,6 @@ ORDER BY {order_col}"""
         if 'RANK()' in sql.upper() or 'ROW_NUMBER()' in sql.upper():
             return sql
         
-        # Find what to rank by (any numeric column in SELECT)
         numeric_pattern = r'(SUM|AVG|COUNT|MAX|MIN)\(([^)]+)\)\s+(?:as\s+)?(\w+)?'
         numeric_match = re.search(numeric_pattern, sql, re.IGNORECASE)
         
@@ -375,15 +332,12 @@ ORDER BY {order_col}"""
             metric_alias = numeric_match.group(3) or 'metric'
             direction = requirement.get('direction', 'DESC')
             
-            # Add ranking
             ranking = f",\n    RANK() OVER (ORDER BY {metric_alias} {direction}) as rank"
             
-            # Find where to insert (after SELECT clause)
             from_pos = sql.upper().find('FROM')
             if from_pos > 0:
                 sql = sql[:from_pos].rstrip() + ranking + '\n' + sql[from_pos:]
             
-            # Add LIMIT if specified
             limit = requirement.get('limit')
             if limit and 'LIMIT' not in sql.upper():
                 sql += f'\nLIMIT {limit}'
@@ -392,20 +346,17 @@ ORDER BY {order_col}"""
     
     def _add_safety_features(self, sql: str) -> str:
         """Add safety features that work with any database"""
-        # Add NULLIF for division operations (universal SQL)
         division_pattern = r'(\w+)\s*/\s*(\w+)(?![\s)]*\))'
         
         def add_nullif(match):
             numerator = match.group(1)
             denominator = match.group(2)
-            # Only add NULLIF if not already present
             if 'NULLIF' not in match.group(0):
                 return f"{numerator} / NULLIF({denominator}, 0)"
             return match.group(0)
         
         sql = re.sub(division_pattern, add_nullif, sql)
         
-        # Add LIMIT if missing (safety feature)
         if 'LIMIT' not in sql.upper():
             sql += '\nLIMIT 1000'
         
@@ -423,20 +374,19 @@ ORDER BY {order_col}"""
             return 'quarter'
         elif 'yearly' in question or 'year' in question:
             return 'year'
-        return 'month'  # default
+        return 'month'
     
     def _extract_limit(self, question: str) -> Optional[int]:
         """Extract limit from question"""
         limit_match = re.search(r'top\s+(\d+)|bottom\s+(\d+)', question, re.IGNORECASE)
         if limit_match:
             return int(limit_match.group(1) or limit_match.group(2))
-        return 10  # default
+        return 10
     
     def _calculate_confidence(self, question: str, sql: str, improvements: int) -> float:
         """Calculate confidence in the enhancement"""
-        confidence = 0.5  # base
+        confidence = 0.5
         
-        # Check if key requirements are met
         question_lower = question.lower()
         sql_upper = sql.upper()
         
@@ -449,7 +399,6 @@ ORDER BY {order_col}"""
         if 'percentage' in question_lower and '* 100' in sql:
             confidence += 0.15
         
-        # Boost for improvements made
         confidence += min(0.15, improvements * 0.05)
         
         return min(1.0, confidence)

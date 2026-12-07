@@ -1,7 +1,4 @@
-"""
-User Feedback API Controller
-Handles user feedback for query improvement and learning
-"""
+"""User Feedback API Controller"""
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
@@ -47,7 +44,6 @@ class SuggestionResponse(BaseModel):
     estimated_time_ms: float
 
 
-# Initialize learning system
 learning_system = TenantLearningSystem()
 
 
@@ -57,13 +53,8 @@ async def submit_feedback(
     current_user: dict = Depends(get_current_user),
     db=Depends(get_internal_db)
 ):
-    """
-    Submit feedback for a completed query.
-    
-    This helps the AI learn and improve future query generation.
-    """
+    """Submit feedback for a completed query."""
     try:
-        # Create feedback object
         feedback = QueryFeedback(
             query_id=request.query_id,
             tenant_id=current_user["tenant_id"],
@@ -73,7 +64,6 @@ async def submit_feedback(
             comment=request.comment
         )
         
-        # Process feedback
         await learning_system.process_user_feedback(feedback)
         
         logger.info(
@@ -86,7 +76,7 @@ async def submit_feedback(
         return FeedbackResponse(
             success=True,
             message="Thank you for your feedback! It helps us improve.",
-            feedback_id=UUID(request.query_id)  # Return query ID as feedback reference
+            feedback_id=UUID(request.query_id)
         )
         
     except Exception as e:
@@ -103,17 +93,11 @@ async def get_query_suggestions(
     current_user: dict = Depends(get_current_user),
     db=Depends(get_internal_db)
 ):
-    """
-    Get AI-powered query suggestions based on partial input.
-    
-    Returns suggestions based on the tenant's query history and patterns.
-    """
+    """Get AI-powered query suggestions based on partial input."""
     try:
-        # Ensure learning system is initialized
         if not learning_system.pool:
             await learning_system.initialize()
         
-        # Get suggestions
         suggestions = await learning_system.get_query_suggestions(
             tenant_id=current_user["tenant_id"],
             partial_query=partial_query
@@ -130,7 +114,7 @@ async def get_query_suggestions(
         
     except Exception as e:
         logger.error(f"Failed to get suggestions: {str(e)}")
-        return []  # Return empty list on error
+        return []
 
 
 @router.post("/mark-helpful/{query_id}")
@@ -140,16 +124,13 @@ async def mark_query_helpful(
     current_user: dict = Depends(get_current_user),
     db=Depends(get_internal_db)
 ):
-    """
-    Quick feedback to mark a query result as helpful or not.
-    """
+    """Quick feedback to mark a query result as helpful or not."""
     try:
-        # Create simple feedback
         feedback = QueryFeedback(
             query_id=query_id,
             tenant_id=current_user["tenant_id"],
             user_id=current_user["user_id"],
-            rating=5 if helpful else 2,  # 5 for helpful, 2 for not helpful
+            rating=5 if helpful else 2,
             corrected_sql=None,
             comment="Quick feedback: " + ("Helpful" if helpful else "Not helpful")
         )
@@ -171,17 +152,11 @@ async def get_learning_stats(
     current_user: dict = Depends(get_current_user),
     db=Depends(get_internal_db)
 ):
-    """
-    Get learning statistics for the current tenant.
-    
-    Shows how the AI has improved over time.
-    """
+    """Get learning statistics for the current tenant."""
     try:
-        # Ensure learning system is initialized
         if not learning_system.pool:
             await learning_system.initialize()
         
-        # Get tenant context
         context = await learning_system.get_tenant_context(
             tenant_id=current_user["tenant_id"]
         )

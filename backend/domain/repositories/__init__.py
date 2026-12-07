@@ -1,6 +1,4 @@
-"""
-Domain Repository Interfaces
-"""
+"""Domain Repository Interfaces"""
 
 from .tenant_repository import TenantRepository
 from .user_repository import UserRepository

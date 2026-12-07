@@ -1,6 +1,4 @@
-"""
-Dashboard Router - API endpoints for business intelligence dashboards
-"""
+"""Dashboard Router - API endpoints for business intelligence dashboards"""
 from fastapi import APIRouter, Depends, HTTPException, status
 from typing import Dict, Any
 from uuid import UUID
@@ -185,12 +183,10 @@ async def get_all_dashboards(
                    connection_id=str(connection_id), 
                    user_id=str(current_user.user_id))
         
-        # Generate all three dashboard types
         sales_dashboard = await dashboard_service.generate_sales_dashboard(connection_id)
         customer_dashboard = await dashboard_service.generate_customer_dashboard(connection_id)
         operations_dashboard = await dashboard_service.generate_operations_dashboard(connection_id)
         
-        # Convert to schema format
         all_dashboards_data = AllDashboardsData(
             sales=convert_dashboard_to_schema(sales_dashboard),
             customer=convert_dashboard_to_schema(customer_dashboard),
@@ -224,7 +220,6 @@ async def list_dashboards(
 ) -> Dict[str, Any]:
     """List all dashboards for the current user"""
     try:
-        # For now, return mock data - you can implement actual database queries later
         dashboards = [
             {
                 "id": "dashboard-1",
@@ -264,7 +259,6 @@ async def create_dashboard(
 ) -> Dict[str, Any]:
     """Create a new dashboard"""
     try:
-        # Create new dashboard (mock implementation)
         new_dashboard = {
             "id": f"dashboard-{datetime.now().timestamp()}",
             "name": dashboard_data.get("name", "New Dashboard"),
@@ -294,7 +288,6 @@ async def add_tile_to_dashboard(
 ) -> Dict[str, Any]:
     """Add a tile to a dashboard"""
     try:
-        # Add tile to dashboard (mock implementation)
         new_tile = {
             "id": f"tile-{datetime.now().timestamp()}",
             "dashboard_id": dashboard_id,
@@ -344,14 +337,12 @@ async def get_dynamic_insights(
                 detail="Query is required"
             )
         
-        # Generate comprehensive insights
         insights = await insights_service.generate_comprehensive_insights(
             connection_id=connection_id,
             user_query=user_query,
             base_data=query_results
         )
         
-        # Convert to response format
         response = {
             "success": True,
             "message": "Dynamic insights generated successfully",

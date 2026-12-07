@@ -59,13 +59,11 @@ interface IntelligentChartRendererProps {
   onChartTypeChange?: (type: string) => void;
 }
 
-// Color palette for charts
 const CHART_COLORS = [
   '#8b5cf6', '#ec4899', '#10b981', '#f59e0b', 
   '#3b82f6', '#ef4444', '#14b8a6', '#6366f1'
 ];
 
-// Chart type icons mapping
 const CHART_ICONS: Record<string, React.ComponentType<any>> = {
   bar: BarChart3,
   line: LineChartIcon,
@@ -96,7 +94,6 @@ export const IntelligentChartRenderer: React.FC<IntelligentChartRendererProps> =
 }) => {
   const { t } = useLanguage();
   
-  // All available chart types with descriptions
   const CHART_TYPES = [
     { 
       type: 'bar', 
@@ -177,7 +174,6 @@ export const IntelligentChartRenderer: React.FC<IntelligentChartRendererProps> =
     }
   ];
   
-  // Handle cases where visualization or visualization.primary might be undefined
   const primaryVisualization = visualization?.primary || { type: 'bar', data: null };
   
   const [selectedChartType, setSelectedChartType] = useState(primaryVisualization.type || 'bar');
@@ -186,10 +182,8 @@ export const IntelligentChartRenderer: React.FC<IntelligentChartRendererProps> =
   const [filterValue, setFilterValue] = useState('');
   const chartRef = useRef<HTMLDivElement>(null);
 
-  // Use visualization data if provided, otherwise fall back to props data
   const chartData = primaryVisualization.data || data || [];
 
-  // Get data keys for axes
   const dataKeys = chartData.length > 0 ? Object.keys(chartData[0]).filter(key => key !== 'name' && key !== 'label') : [];
   const numericKeys = dataKeys.filter(key => 
     chartData.some(item => typeof item[key] === 'number')
@@ -198,7 +192,6 @@ export const IntelligentChartRenderer: React.FC<IntelligentChartRendererProps> =
     chartData.some(item => typeof item[key] === 'string')
   ) || 'name';
 
-  // Handle chart type change
   const handleChartTypeChange = (type: string) => {
     setSelectedChartType(type);
     if (onChartTypeChange) {
@@ -206,7 +199,6 @@ export const IntelligentChartRenderer: React.FC<IntelligentChartRendererProps> =
     }
   };
 
-  // Export functions
   const exportAsPNG = async () => {
     if (chartRef.current) {
       try {
@@ -244,7 +236,6 @@ export const IntelligentChartRenderer: React.FC<IntelligentChartRendererProps> =
     saveAs(blob, `data-${Date.now()}.csv`);
   };
 
-  // Render chart based on type
   const renderChart = () => {
     if (!chartData || chartData.length === 0) {
       return (
@@ -261,7 +252,6 @@ export const IntelligentChartRenderer: React.FC<IntelligentChartRendererProps> =
 
     switch (selectedChartType) {
       case 'metric':
-        // Render metrics as cards
         return (
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {chartData.slice(0, 4).map((metric: any, index: number) => (
@@ -281,7 +271,6 @@ export const IntelligentChartRenderer: React.FC<IntelligentChartRendererProps> =
         );
 
       case 'table':
-        // Render as a simple table
         if (!chartData || chartData.length === 0) return null;
         const tableKeys = Object.keys(chartData[0] || {});
         return (
@@ -512,7 +501,6 @@ export const IntelligentChartRenderer: React.FC<IntelligentChartRendererProps> =
         );
 
       default:
-        // Default to bar chart
         return (
           <ResponsiveContainer width="100%" height={chartHeight}>
             <BarChart data={chartData}>
@@ -550,14 +538,12 @@ export const IntelligentChartRenderer: React.FC<IntelligentChartRendererProps> =
           </div>
           
           <div className="flex items-center gap-2">
-            {/* Confidence Badge */}
             {visualization?.confidence && (
               <Badge variant="secondary">
                 {(visualization.confidence * 100).toFixed(0)}% {t('charts.confidence')}
               </Badge>
             )}
             
-            {/* Chart Type Selector */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="sm">
@@ -567,7 +553,6 @@ export const IntelligentChartRenderer: React.FC<IntelligentChartRendererProps> =
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-72 max-h-96 overflow-y-auto">
-                {/* Recommended option */}
                 {primaryVisualization.type && (
                   <>
                     <div className="px-2 py-1.5 text-xs font-semibold text-gray-600 dark:text-gray-400">
@@ -593,7 +578,6 @@ export const IntelligentChartRenderer: React.FC<IntelligentChartRendererProps> =
                   </>
                 )}
                 
-                {/* Alternative suggestions if available */}
                 {visualization?.alternatives && visualization.alternatives.length > 0 && (
                   <>
                     <div className="px-2 py-1.5 text-xs font-semibold text-gray-600 dark:text-gray-400">
@@ -625,7 +609,6 @@ export const IntelligentChartRenderer: React.FC<IntelligentChartRendererProps> =
                   </>
                 )}
                 
-                {/* All available chart types */}
                 <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">
                   All Chart Types
                 </div>
@@ -666,7 +649,6 @@ export const IntelligentChartRenderer: React.FC<IntelligentChartRendererProps> =
               </DropdownMenuContent>
             </DropdownMenu>
             
-            {/* Export Menu */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="sm">
@@ -686,7 +668,6 @@ export const IntelligentChartRenderer: React.FC<IntelligentChartRendererProps> =
               </DropdownMenuContent>
             </DropdownMenu>
             
-            {/* Fullscreen Toggle */}
             <Button
               variant="outline"
               size="sm"
@@ -699,12 +680,10 @@ export const IntelligentChartRenderer: React.FC<IntelligentChartRendererProps> =
       </CardHeader>
       
       <CardContent>
-        {/* Chart Container */}
         <div ref={chartRef} className="w-full">
           {renderChart()}
         </div>
         
-        {/* Data Insights */}
         {visualization?.insights && visualization.insights.length > 0 && showInsights && (
           <Alert className="mt-4">
             <Info className="h-4 w-4" />
@@ -721,17 +700,14 @@ export const IntelligentChartRenderer: React.FC<IntelligentChartRendererProps> =
           </Alert>
         )}
         
-        {/* Chart Type Reasoning */}
         <div className="mt-4 p-3 bg-muted rounded-lg">
           <div className="text-sm">
             <div className="font-semibold mb-2 text-foreground">
               {t('charts.whyChart').replace('{{chartName}}', CHART_TYPES.find(t => t.type === selectedChartType)?.name || selectedChartType)}
             </div>
-            {/* Show AI reasoning if available */}
             <div className="text-muted-foreground mb-2">
               {visualization?.alternatives?.find(alt => alt.type === selectedChartType)?.reasoning ||
                 (primaryVisualization.type === selectedChartType && visualization?.primary?.reasoning) ||
-                /* Otherwise show default description */
                 CHART_TYPES.find(t => t.type === selectedChartType)?.description ||
                 t('charts.chartSuitableForData').replace('{{chartType}}', selectedChartType)}
             </div>

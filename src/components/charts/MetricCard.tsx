@@ -82,13 +82,11 @@ const MetricCard: React.FC<MetricCardProps> = ({
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
-      {/* Animated background gradient */}
       <div className={`
         absolute inset-0 bg-gradient-to-br ${color} opacity-0 group-hover:opacity-10 
         transition-all duration-500 scale-110
       `}></div>
       
-      {/* Floating particles effect */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         {[...Array(8)].map((_, i) => (
           <div
@@ -107,7 +105,6 @@ const MetricCard: React.FC<MetricCardProps> = ({
         ))}
       </div>
       
-      {/* Header */}
       <div className="flex items-center justify-between mb-6 relative z-10">
         <div className="flex items-center space-x-4">
           {icon && (
@@ -119,7 +116,6 @@ const MetricCard: React.FC<MetricCardProps> = ({
               <div className="text-white [&>svg]:w-7 [&>svg]:h-7 relative z-10">
                 {icon}
               </div>
-              {/* Icon glow */}
               <div className="absolute inset-0 bg-white/20 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
             </div>
           )}
@@ -147,7 +143,6 @@ const MetricCard: React.FC<MetricCardProps> = ({
         )}
       </div>
       
-      {/* Main value with enhanced effects */}
       <div className="mb-6 relative z-10">
         <div className={`
           text-5xl font-black text-gray-900 transition-all duration-700 leading-none mb-2
@@ -158,7 +153,6 @@ const MetricCard: React.FC<MetricCardProps> = ({
           {formatDisplayValue()}
         </div>
         
-        {/* Enhanced animated underline */}
         <div className="relative">
           <div className={`
             h-2 bg-gray-200 rounded-full transition-all duration-700 overflow-hidden
@@ -168,13 +162,11 @@ const MetricCard: React.FC<MetricCardProps> = ({
               className={`h-full bg-gradient-to-r ${color} rounded-full transition-all duration-1000 ease-out relative overflow-hidden`}
               style={{ width: '100%' }}
             >
-              {/* Multiple shimmer effects */}
               <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent transform -skew-x-12 animate-pulse"></div>
               <div className="absolute inset-0 bg-gradient-to-r from-white/20 to-transparent opacity-60"></div>
             </div>
           </div>
           
-          {/* Glow effect under the bar */}
           <div className={`
             absolute inset-0 bg-gradient-to-r ${color} opacity-0 group-hover:opacity-40 
             transition-opacity duration-500 rounded-full blur-md scale-110
@@ -182,7 +174,6 @@ const MetricCard: React.FC<MetricCardProps> = ({
         </div>
       </div>
       
-      {/* Description with enhanced styling */}
       {description && (
         <div className="relative z-10">
           <p className="text-sm text-gray-600 leading-relaxed bg-gray-50/70 backdrop-blur-sm rounded-xl p-4 border border-gray-200/50 group-hover:bg-gray-50 transition-all duration-300">
@@ -192,13 +183,11 @@ const MetricCard: React.FC<MetricCardProps> = ({
         </div>
       )}
       
-      {/* Hover effect overlay with gradient */}
       <div className={`
         absolute inset-0 bg-gradient-to-br ${color} opacity-0 group-hover:opacity-5 
         transition-all duration-500 pointer-events-none rounded-2xl
       `}></div>
       
-      {/* Border glow effect */}
       <div className={`
         absolute inset-0 rounded-2xl border-2 border-transparent bg-gradient-to-r ${color} opacity-0 
         group-hover:opacity-20 transition-opacity duration-500 pointer-events-none

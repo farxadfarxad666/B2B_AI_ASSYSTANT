@@ -1,6 +1,4 @@
-"""
-Database Models - SQLAlchemy ORM Models for persistence
-"""
+"""Database Models - SQLAlchemy ORM Models for persistence"""
 
 from .tenant_model import TenantModel
 from .user_model import UserModel

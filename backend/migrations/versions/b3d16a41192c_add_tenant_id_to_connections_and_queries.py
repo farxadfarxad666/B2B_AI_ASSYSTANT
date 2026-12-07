@@ -1,17 +1,10 @@
-"""add_tenant_id_to_connections_and_queries
-
-Revision ID: b3d16a41192c
-Revises: ed777442d2dc
-Create Date: 2025-08-26 02:58:27.710572
-
-"""
+"""add_tenant_id_to_connections_and_queries"""
 from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
 
 
-# revision identifiers, used by Alembic.
 revision: str = 'b3d16a41192c'
 down_revision: Union[str, None] = 'ed777442d2dc'
 branch_labels: Union[str, Sequence[str], None] = None
@@ -19,7 +12,6 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # Add tenant_id to database_connections if it doesn't exist
     op.execute("""
         DO $$
         BEGIN
@@ -47,7 +39,6 @@ def upgrade() -> None:
         END $$;
     """)
     
-    # Add tenant_id to queries table
     op.execute("""
         DO $$
         BEGIN
@@ -77,7 +68,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # Remove tenant_id from queries
     op.execute("""
         DO $$
         BEGIN
@@ -93,7 +83,6 @@ def downgrade() -> None:
         END $$;
     """)
     
-    # Remove tenant_id from database_connections
     op.execute("""
         DO $$
         BEGIN

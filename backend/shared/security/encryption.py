@@ -11,18 +11,15 @@ class PasswordEncryption:
     """Simple password encryption using Fernet."""
     
     def __init__(self):
-        # In production, this should come from environment variables or secure key management
         self._key = self._get_or_create_key()
         self._cipher = Fernet(self._key)
     
     def _get_or_create_key(self) -> bytes:
         """Get encryption key from environment or generate one."""
-        # Try to get from environment first
         key_str = os.getenv('ENCRYPTION_KEY')
         if key_str:
             return key_str.encode()
         
-        # Generate a key from a password (this should be configurable in production)
         password = os.getenv('ENCRYPTION_PASSWORD', 'default-password-change-in-production').encode()
         salt = os.getenv('ENCRYPTION_SALT', 'default-salt-change-in-production').encode()
         
@@ -51,9 +48,7 @@ class PasswordEncryption:
             decrypted = self._cipher.decrypt(encrypted_bytes)
             return decrypted.decode()
         except Exception:
-            # Return empty string if decryption fails
             return ""
 
 
-# Global instance
 password_encryptor = PasswordEncryption()

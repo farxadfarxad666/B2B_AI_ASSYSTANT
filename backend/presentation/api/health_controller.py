@@ -8,7 +8,6 @@ from typing import Dict, Any, List
 import asyncio
 import time
 
-# Make psutil optional
 try:
     import psutil
     PSUTIL_AVAILABLE = True
@@ -23,7 +22,6 @@ from config import settings
 
 logger = structlog.get_logger()
 
-# Module-level variable to store startup time
 _startup_time = time.time()
 
 router = APIRouter(prefix="/health", tags=["Health"])
@@ -42,10 +40,7 @@ async def health_check() -> Dict[str, Any]:
 
 @router.get("/live")
 async def liveness_probe() -> Dict[str, Any]:
-    """
-    Kubernetes liveness probe.
-    Returns 200 if the service is alive.
-    """
+    """Kubernetes liveness probe."""
     return {
         "status": "alive",
         "timestamp": datetime.now(timezone.utc).isoformat()
@@ -54,14 +49,10 @@ async def liveness_probe() -> Dict[str, Any]:
 
 @router.get("/ready")
 async def readiness_probe(db: AsyncSession = Depends(get_internal_db)) -> Dict[str, Any]:
-    """
-    Kubernetes readiness probe.
-    Checks if the service is ready to handle requests.
-    """
+    """Kubernetes readiness probe."""
     checks = []
     is_ready = True
     
-    # Check database connection
     try:
         result = await db.execute(text("SELECT 1"))
         checks.append({
@@ -77,7 +68,6 @@ async def readiness_probe(db: AsyncSession = Depends(get_internal_db)) -> Dict[s
             "message": f"Database connection failed: {str(e)}"
         })
     
-    # Check Redis if configured
     if hasattr(settings, 'redis_url') and settings.redis_url:
         try:
             redis_client = redis.from_url(settings.redis_url)
@@ -111,10 +101,7 @@ async def readiness_probe(db: AsyncSession = Depends(get_internal_db)) -> Dict[s
 
 @router.get("/startup")
 async def startup_probe() -> Dict[str, Any]:
-    """
-    Kubernetes startup probe.
-    Used during application startup.
-    """
+    """Kubernetes startup probe."""
     return {
         "status": "started",
         "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -124,9 +111,7 @@ async def startup_probe() -> Dict[str, Any]:
 
 @router.get("/detailed")
 async def detailed_health(db: AsyncSession = Depends(get_internal_db)) -> Dict[str, Any]:
-    """
-    Detailed health check with comprehensive system information.
-    """
+    """Detailed health check with comprehensive system information."""
     health_data = {
         "status": "healthy",
         "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -139,7 +124,6 @@ async def detailed_health(db: AsyncSession = Depends(get_internal_db)) -> Dict[s
         "metrics": {}
     }
     
-    # Database health
     try:
         start = time.time()
         result = await db.execute(text("SELECT COUNT(*) FROM users"))
@@ -163,7 +147,6 @@ async def detailed_health(db: AsyncSession = Depends(get_internal_db)) -> Dict[s
             "error": str(e)
         })
     
-    # Customer database connections
     try:
         active_connections = len(customer_db_manager.connections)
         health_data["checks"].append({
@@ -181,7 +164,6 @@ async def detailed_health(db: AsyncSession = Depends(get_internal_db)) -> Dict[s
             "error": str(e)
         })
     
-    # Redis health
     if hasattr(settings, 'redis_url') and settings.redis_url:
         try:
             redis_client = redis.from_url(settings.redis_url)
@@ -210,7 +192,6 @@ async def detailed_health(db: AsyncSession = Depends(get_internal_db)) -> Dict[s
                 "error": str(e)
             })
     
-    # System resources
     if PSUTIL_AVAILABLE:
         try:
             cpu_percent = psutil.cpu_percent(interval=0.1)
@@ -234,7 +215,6 @@ async def detailed_health(db: AsyncSession = Depends(get_internal_db)) -> Dict[s
                 }
             }
             
-            # Add warning if resources are high
             if cpu_percent > 80 or memory.percent > 85 or disk.percent > 90:
                 health_data["status"] = "degraded"
                 health_data["checks"].append({
@@ -256,12 +236,10 @@ async def detailed_health(db: AsyncSession = Depends(get_internal_db)) -> Dict[s
                 "error": str(e)
             })
     else:
-        # psutil not available
         health_data["metrics"]["system"] = {
             "message": "System metrics unavailable (psutil not installed)"
         }
     
-    # Network connectivity (optional external service check)
     try:
         import httpx
         async with httpx.AsyncClient() as client:
@@ -281,7 +259,6 @@ async def detailed_health(db: AsyncSession = Depends(get_internal_db)) -> Dict[s
             "error": "External connectivity check failed"
         })
     
-    # Determine overall status
     unhealthy_checks = [c for c in health_data["checks"] if c["status"] == "unhealthy"]
     warning_checks = [c for c in health_data["checks"] if c["status"] == "warning"]
     
@@ -296,13 +273,10 @@ async def detailed_health(db: AsyncSession = Depends(get_internal_db)) -> Dict[s
 
 @router.get("/dependencies")
 async def check_dependencies() -> Dict[str, Any]:
-    """
-    Check the health of all external dependencies.
-    """
+    """Check the health of all external dependencies."""
     dependencies = []
     all_healthy = True
     
-    # Check main database
     try:
         db = await anext(get_internal_db())
         await db.execute(text("SELECT 1"))
@@ -322,7 +296,6 @@ async def check_dependencies() -> Dict[str, Any]:
             "error": str(e)
         })
     
-    # Check Redis
     if hasattr(settings, 'redis_url') and settings.redis_url:
         try:
             redis_client = redis.from_url(settings.redis_url)
@@ -343,7 +316,6 @@ async def check_dependencies() -> Dict[str, Any]:
                 "error": str(e)
             })
     
-    # Check AI service endpoints (if configured)
     if hasattr(settings, 'openai_api_key') and settings.openai_api_key:
         dependencies.append({
             "name": "openai",

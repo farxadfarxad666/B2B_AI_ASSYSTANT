@@ -38,7 +38,6 @@ export interface QueryResponse {
     suggestions?: string[];
     confidence?: number;
   };
-  // Advanced visualization data from backend
   visualizations?: Array<{
     primary: {
       type: string;
@@ -56,7 +55,6 @@ export interface QueryResponse {
     interactive_features?: any;
     confidence?: number;
   }>;
-  // Query intent and context
   query_intent?: {
     type: string;
     confidence: number;
@@ -105,7 +103,6 @@ export class QueryService {
     await api.post(`/queries/${queryId}/cancel`);
   }
 
-  // Real-time query status polling
   async pollQueryStatus(
     queryId: string, 
     onStatusUpdate: (status: QueryResponse) => void,

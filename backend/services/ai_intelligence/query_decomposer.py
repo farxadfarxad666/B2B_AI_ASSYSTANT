@@ -1,7 +1,4 @@
-"""
-Query Decomposer - Breaks complex queries into manageable sub-queries
-For business-critical accuracy in data analysis
-"""
+"""Query Decomposer - Breaks complex queries into manageable sub-queries"""
 
 import re
 from typing import List, Dict, Any, Tuple, Optional
@@ -11,10 +8,7 @@ logger = structlog.get_logger()
 
 
 class QueryDecomposer:
-    """
-    Decomposes complex queries into smaller, manageable sub-queries
-    that can be processed individually and then combined.
-    """
+    """Decomposes complex queries into smaller, manageable sub-queries"""
     
     def __init__(self):
         self.decomposition_patterns = {
@@ -34,33 +28,25 @@ class QueryDecomposer:
         }
     
     def should_decompose(self, question: str) -> bool:
-        """
-        Determine if a query is complex enough to require decomposition
-        """
+        """Determine if a query is complex enough to require decomposition"""
         question_lower = question.lower()
         
-        # Count complexity indicators
         complexity_score = 0
         
-        # Check for multiple time-based requirements
         if re.search(r'month.*month|year.*year', question_lower):
             complexity_score += 2
             
-        # Check for multiple metrics
         metrics_found = sum(1 for metric in self.metric_keywords.values() 
                           for keyword in metric if keyword in question_lower)
         if metrics_found >= 3:
             complexity_score += 2
             
-        # Check for calculations
         if any(calc in question_lower for calc in ['percentage', 'growth', 'rate']):
             complexity_score += 1
             
-        # Check for comparisons
         if any(comp in question_lower for comp in ['compare', 'best', 'worst']):
             complexity_score += 1
             
-        # Check query length
         if len(question.split()) > 20:
             complexity_score += 1
             
@@ -68,28 +54,19 @@ class QueryDecomposer:
         return complexity_score >= 3
     
     def decompose_query(self, question: str) -> List[Dict[str, Any]]:
-        """
-        Break down a complex query into sub-queries
-        Returns a list of sub-query specifications
-        """
+        """Break down a complex query into sub-queries"""
         question_lower = question.lower()
         sub_queries = []
         
-        # Extract time period
         time_period = self._extract_time_period(question_lower)
         
-        # Extract metrics requested
         metrics = self._extract_metrics(question_lower)
         
-        # Check if comparison is needed
         needs_comparison = self._needs_comparison(question_lower)
         
-        # Check if ranking is needed
         needs_ranking = self._needs_ranking(question_lower)
         
-        # Create base data query
         if metrics:
-            # Query 1: Get base data with all metrics
             base_query = {
                 'id': 'base_data',
                 'type': 'data_retrieval',
@@ -100,7 +77,6 @@ class QueryDecomposer:
             }
             sub_queries.append(base_query)
             
-            # Query 2: If growth/percentage calculation needed
             if any(calc in question_lower for calc in ['growth', 'percentage', 'change']):
                 calc_query = {
                     'id': 'calculations',
@@ -111,7 +87,6 @@ class QueryDecomposer:
                 }
                 sub_queries.append(calc_query)
             
-            # Query 3: If ranking needed
             if needs_ranking:
                 ranking_query = {
                     'id': 'ranking',
@@ -127,11 +102,9 @@ class QueryDecomposer:
     
     def _extract_time_period(self, question: str) -> str:
         """Extract time period from question"""
-        # Look for year
         year_match = re.search(r'(20\d{2}|19\d{2})', question)
         year = year_match.group(1) if year_match else 'current year'
         
-        # Look for granularity
         if 'monthly' in question or 'month' in question:
             return f"monthly data for {year}"
         elif 'yearly' in question or 'year' in question:
@@ -175,10 +148,7 @@ class QueryDecomposer:
         return any(word in question for word in ranking_words)
     
     def generate_sub_query_prompt(self, sub_query: Dict[str, Any], schema: Any) -> str:
-        """
-        Generate a specific prompt for a sub-query
-        This creates smaller, focused prompts that won't overwhelm the LLM
-        """
+        """Generate a specific prompt for a sub-query"""
         query_type = sub_query['type']
         
         if query_type == 'data_retrieval':

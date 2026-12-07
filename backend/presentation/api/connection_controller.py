@@ -99,7 +99,6 @@ async def test_existing_connection(
         import time
         start_time = time.time()
         
-        # Get connection details for response
         connection = await connection_service.get_connection_by_id(connection_id)
         if not connection:
             return TestConnectionResponse(
@@ -107,14 +106,11 @@ async def test_existing_connection(
                 message="Connection not found"
             )
         
-        # Test the connection
         is_valid = await connection_service.test_existing_connection(connection_id)
         
-        # Calculate response time
         end_time = time.time()
         connection_time_ms = int((end_time - start_time) * 1000)
         
-        # Build database info
         database_info = {
             "host": f"{connection.host}:{connection.port}",
             "database": connection.database_name,
@@ -193,12 +189,10 @@ async def create_connection(
     try:
         tenant_id = current_user.tenant_id
         
-        # For super_admin users with no tenant_id, use a special system UUID
         if tenant_id is None and current_user.role == "super_admin":
             from uuid import uuid4
-            tenant_id = uuid4()  # Generate a unique tenant_id for system connections
+            tenant_id = uuid4()
         
-        # Create appropriate connection based on database type
         connection_data = {
             "database_type": request.database_type,
             "mongodb_connection_string": request.mongodb_connection_string,
@@ -207,7 +201,6 @@ async def create_connection(
             "supabase_key": request.supabase_key,
         }
         
-        # For traditional databases
         if request.database_type not in ['mongodb', 'supabase', 'excel']:
             connection_data.update({
                 "host": request.host,
@@ -269,7 +262,6 @@ async def list_connections(
     try:
         tenant_id = current_user.tenant_id
         
-        # Super admin users (tenant_id is None) can see all connections
         if tenant_id is None and current_user.role == "super_admin":
             connections = await connection_service.get_all_connections()
         else:
@@ -338,7 +330,6 @@ async def scan_connection_schema(
 ):
     """Trigger schema scan for a connection."""
     try:
-        # This would typically trigger a background job
         await connection_service.scan_schema(connection_id)
         
         return {"message": "Schema scan initiated", "connection_id": connection_id}

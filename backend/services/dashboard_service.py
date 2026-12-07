@@ -1,6 +1,4 @@
-"""
-Dashboard Service - Generate real business intelligence dashboards from connected databases
-"""
+"""Dashboard Service - Generate real business intelligence dashboards from connected databases"""
 from typing import Dict, List, Any, Optional
 from uuid import UUID
 from dataclasses import dataclass
@@ -19,14 +17,14 @@ class DashboardMetric:
     title: str
     value: str
     change: str
-    trend: str  # 'up', 'down', 'stable'
+    trend: str
     color: str
 
 
 @dataclass  
 class DashboardChart:
     """Dashboard chart configuration and data"""
-    type: str  # 'bar', 'line', 'pie', 'metric'
+    type: str
     title: str
     data: List[Dict[str, Any]]
     insight: str
@@ -54,12 +52,10 @@ class DashboardService:
     async def generate_sales_dashboard(self, connection_id: UUID) -> BusinessDashboard:
         """Generate sales performance dashboard from real data"""
         try:
-            # Get database connection
             connection = await self.connection_repository.get_by_id(connection_id)
             if not connection:
                 raise Exception(f"Connection {connection_id} not found")
             
-            # Connect via MCP
             db_config = {
                 'database_type': connection.database_type.value,
                 'host': connection.host,
@@ -76,10 +72,8 @@ class DashboardService:
                 logger.warning("MCP connection failed, using sample data")
                 return self._get_sample_sales_dashboard()
             
-            # Get schema context
             schema_context = await mcp_bridge.get_schema_context(connection_id_str)
             
-            # Execute queries for sales metrics
             metrics = await self._get_sales_metrics(connection_id_str, schema_context)
             charts = await self._get_sales_charts(connection_id_str, schema_context)
             insights = await self._generate_sales_insights(metrics, charts)
@@ -183,14 +177,11 @@ class DashboardService:
         """Get real sales metrics from database"""
         metrics = []
         
-        # Check if we have AdventureWorks or similar e-commerce schema
         table_names = [table.get('table_name', '').lower() for table in schema_context]
         
         try:
             if any('salesorderheader' in name or 'orders' in name for name in table_names):
-                # AdventureWorks or similar schema detected
                 
-                # Total Revenue Query
                 revenue_sql = """
                 SELECT 
                     COALESCE(SUM(TotalDue), 0) as total_revenue,
@@ -210,7 +201,6 @@ class DashboardService:
                         color="text-green-600"
                     ))
                 
-                # Customer Count Query
                 customer_sql = """
                 SELECT COUNT(DISTINCT CustomerID) as active_customers
                 FROM Sales.SalesOrderHeader 
@@ -228,7 +218,6 @@ class DashboardService:
                         color="text-green-600"
                     ))
                 
-                # Average Order Value
                 aov_sql = """
                 SELECT AVG(TotalDue) as avg_order_value
                 FROM Sales.SalesOrderHeader 
@@ -249,7 +238,6 @@ class DashboardService:
         except Exception as e:
             logger.warning("Failed to fetch sales metrics", error=str(e))
         
-        # Fallback to sample data if no metrics found
         if not metrics:
             metrics = self._get_sample_sales_metrics()
         
@@ -263,7 +251,6 @@ class DashboardService:
             table_names = [table.get('table_name', '').lower() for table in schema_context]
             
             if any('salesorderheader' in name for name in table_names):
-                # Monthly Revenue Chart
                 monthly_sql = """
                 SELECT 
                     FORMAT(OrderDate, 'yyyy-MM') as month,
@@ -289,7 +276,6 @@ class DashboardService:
                         color="bg-gradient-to-r from-blue-500 to-blue-600"
                     ))
                 
-                # Product Category Sales (if exists)
                 if any('product' in name for name in table_names):
                     category_sql = """
                     SELECT TOP 5
@@ -324,7 +310,6 @@ class DashboardService:
         except Exception as e:
             logger.warning("Failed to fetch sales charts", error=str(e))
         
-        # Fallback to sample data if no charts found
         if not charts:
             charts = self._get_sample_sales_charts()
         
@@ -332,7 +317,6 @@ class DashboardService:
     
     async def _get_customer_metrics(self, connection_id: str, schema_context: List[Dict]) -> List[DashboardMetric]:
         """Get real customer metrics"""
-        # Similar implementation for customer metrics
         return self._get_sample_customer_metrics()
     
     async def _get_customer_charts(self, connection_id: str, schema_context: List[Dict]) -> List[DashboardChart]:
@@ -355,7 +339,6 @@ class DashboardService:
             "Customer acquisition is accelerating with improved retention rates"
         ]
         
-        # TODO: Use LLM to generate insights from real metrics and chart data
         return insights
     
     async def _generate_customer_insights(self, metrics: List[DashboardMetric], charts: List[DashboardChart]) -> List[str]:
@@ -374,7 +357,6 @@ class DashboardService:
             "Quality metrics are trending upward across all departments"
         ]
     
-    # Sample data methods for fallback
     def _get_sample_sales_dashboard(self) -> BusinessDashboard:
         """Fallback sample sales dashboard"""
         return BusinessDashboard(
@@ -477,7 +459,6 @@ class DashboardService:
         from infrastructure.repositories.dashboard_repository import DashboardRepository
         from infrastructure.database.internal_db import get_internal_db
         
-        # Get database session
         async for db in get_internal_db():
             dashboard_repo = DashboardRepository(db)
             dashboard = await dashboard_repo.create(
@@ -485,7 +466,6 @@ class DashboardService:
                 collection_id=collection_id,
                 owner_user_id=user_id
             )
-            # Commit is already done in repository
             return dashboard
     
     async def create_card(self, user_id: UUID, name: str, collection_id: int, 
@@ -508,7 +488,6 @@ class DashboardService:
                 viz_spec_json=viz_spec or {},
                 nl_prompt=nl_prompt
             )
-            # Commit is already done in repository
             return card
     
     async def add_tile_to_dashboard(self, user_id: UUID, dashboard_id: int, card_id: int,
@@ -521,7 +500,6 @@ class DashboardService:
         async for db in get_internal_db():
             tile_repo = DashboardTileRepository(db)
             
-            # Get next available position if not specified
             if layout_x is None or layout_y is None:
                 existing_tiles = await tile_repo.get_by_dashboard(dashboard_id)
                 if existing_tiles:
@@ -540,7 +518,6 @@ class DashboardService:
                 layout_w=layout_w,
                 layout_h=layout_h
             )
-            # Commit is already done in repository
             return tile
     
     async def run_card(self, user_id: UUID, card_id: int, params: Optional[Dict] = None) -> Dict[str, Any]:
@@ -555,7 +532,6 @@ class DashboardService:
             if not card:
                 raise Exception(f"Card {card_id} not found")
             
-            # For now, return mock data - implement actual query execution later
             return {
                 "columns": ["name", "value"],
                 "rows": [["Revenue", 125000], ["Orders", 342]],
@@ -570,10 +546,8 @@ class DashboardService:
         async for db in get_internal_db():
             collection_repo = CollectionRepository(db)
             
-            # Ensure personal collection exists
             collection = await collection_repo.ensure_personal_collection(user_id, tenant_id)
             
-            # Create card with viz spec
             return await self.create_card(
                 user_id=user_id,
                 name=viz_spec.get('title', 'Untitled Chart'),
@@ -615,19 +589,15 @@ class DashboardService:
             collection_repo = CollectionRepository(db)
             dashboard_repo = DashboardRepository(db)
             
-            # Ensure personal collection exists
             collection = await collection_repo.ensure_personal_collection(user_id, tenant_id)
             
-            # Create or get dashboard
             if dashboard_id:
                 dashboard = await dashboard_repo.get_by_id(dashboard_id)
             elif dashboard_name:
                 dashboard = await self.create_dashboard(user_id, dashboard_name, collection.id)
             else:
-                # Create default dashboard
                 dashboard = await self.create_dashboard(user_id, "My Dashboard", collection.id)
             
-            # Create card
             card = await self.create_card(
                 user_id=user_id,
                 name=viz_spec.get('title', 'Untitled Chart'),
@@ -635,7 +605,6 @@ class DashboardService:
                 viz_spec=viz_spec
             )
             
-            # Add tile to dashboard
             tile = await self.add_tile_to_dashboard(
                 user_id=user_id,
                 dashboard_id=dashboard.id,
@@ -654,12 +623,10 @@ class DashboardService:
             dashboard_repo = DashboardRepository(db)
             tile_repo = DashboardTileRepository(db)
             
-            # Verify dashboard ownership
             dashboard = await dashboard_repo.get_by_id(dashboard_id)
             if not dashboard or dashboard.owner_user_id != user_id:
                 return False
             
-            # Delete the tile
             tile = await tile_repo.get_by_id(tile_id)
             if not tile or tile.dashboard_id != dashboard_id:
                 return False
@@ -669,4 +636,3 @@ class DashboardService:
             return True
 
 
-# No global instance needed - use dependency injection

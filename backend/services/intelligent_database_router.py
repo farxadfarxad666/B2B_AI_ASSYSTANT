@@ -1,7 +1,4 @@
-"""
-Intelligent Database Router Service
-Automatically determines which database(s) to query based on question content analysis
-"""
+"""Intelligent Database Router Service"""
 
 import re
 from typing import List, Dict, Any, Optional, Tuple, Set
@@ -33,24 +30,24 @@ class RoutingStrategy(Enum):
 
 class ConfidenceLevel(Enum):
     """Confidence levels for database selection"""
-    VERY_HIGH = 0.9  # Exact table/column match
-    HIGH = 0.75      # Strong entity match
-    MEDIUM = 0.5     # Partial match or pattern
-    LOW = 0.25       # Weak signals
-    NONE = 0.0       # No match
+    VERY_HIGH = 0.9
+    HIGH = 0.75
+    MEDIUM = 0.5
+    LOW = 0.25
+    NONE = 0.0
 
 
 @dataclass
 class EntityMatch:
     """Represents an entity matched in the query"""
     entity_text: str
-    entity_type: str  # TABLE, COLUMN, BUSINESS_ENTITY, METRIC
+    entity_type: str
     database_id: UUID
     database_name: str
     table_name: Optional[str] = None
     column_name: Optional[str] = None
     confidence: float = 0.0
-    match_type: str = "exact"  # exact, fuzzy, pattern, semantic
+    match_type: str = "exact"
 
 
 @dataclass
@@ -76,44 +73,32 @@ class RoutingDecision:
     confidence: float
     reasoning: str
     cross_database_joins: List[Dict[str, Any]] = field(default_factory=list)
-    estimated_complexity: str = "simple"  # simple, moderate, complex
+    estimated_complexity: str = "simple"
     fallback_database: Optional[DatabaseSelection] = None
 
 
 class IntelligentDatabaseRouter:
-    """
-    Intelligently routes queries to appropriate database(s) based on:
-    - Query content analysis
-    - Entity recognition
-    - Schema matching
-    - Historical patterns
-    - Intent classification
-    """
+    """Intelligently routes queries to appropriate database(s) based on:"""
     
     def __init__(self, schema_cache_service: SchemaCacheService = None):
         self.schema_cache_service = schema_cache_service or SchemaCacheService()
         self.intent_classifier = QueryIntentClassifier()
         
-        # Initialize NLP model for entity recognition
         try:
             self.nlp = spacy.load("en_core_web_sm")
         except:
             logger.warning("SpaCy model not found, using basic entity recognition")
             self.nlp = None
         
-        # Entity mappings (can be configured or learned)
         self.entity_mappings = self._initialize_entity_mappings()
         
-        # Common business terms to database mappings
         self.business_terms = self._initialize_business_terms()
         
-        # Table name patterns
         self.table_patterns = self._initialize_table_patterns()
     
     def _initialize_entity_mappings(self) -> Dict[str, List[str]]:
         """Initialize common entity to database mappings"""
         return {
-            # E-commerce entities (likely in Supabase)
             'customer': ['customers', 'users', 'clients', 'buyers'],
             'order': ['orders', 'purchases', 'transactions', 'sales'],
             'product': ['products', 'items', 'goods', 'merchandise'],
@@ -123,13 +108,11 @@ class IntelligentDatabaseRouter:
             'review': ['reviews', 'ratings', 'feedback'],
             'supplier': ['suppliers', 'vendors', 'providers'],
             
-            # Business/HR entities (likely in AdventureWorks)
             'employee': ['employees', 'staff', 'workers', 'personnel'],
             'department': ['departments', 'divisions', 'teams'],
             'salary': ['salaries', 'compensation', 'payroll'],
             'manager': ['managers', 'supervisors', 'leads'],
             
-            # Analytics entities
             'revenue': ['revenue', 'income', 'earnings'],
             'metric': ['metrics', 'kpis', 'measures'],
             'performance': ['performance', 'efficiency', 'productivity']
@@ -152,10 +135,10 @@ class IntelligentDatabaseRouter:
         """Initialize regex patterns for table detection"""
         return [
             re.compile(r'\b(?:from|join|table)\s+(\w+)', re.IGNORECASE),
-            re.compile(r'(\w+)\.(\w+)', re.IGNORECASE),  # schema.table format
-            re.compile(r'`(\w+)`', re.IGNORECASE),  # backtick quoted
-            re.compile(r'"(\w+)"', re.IGNORECASE),  # double quoted
-            re.compile(r'\[(\w+)\]', re.IGNORECASE),  # bracket quoted
+            re.compile(r'(\w+)\.(\w+)', re.IGNORECASE),
+            re.compile(r'`(\w+)`', re.IGNORECASE),
+            re.compile(r'"(\w+)"', re.IGNORECASE),
+            re.compile(r'\[(\w+)\]', re.IGNORECASE),
         ]
     
     async def determine_target_databases(
@@ -165,53 +148,36 @@ class IntelligentDatabaseRouter:
         intent: Optional[QueryIntent] = None,
         user_hint: Optional[str] = None
     ) -> RoutingDecision:
-        """
-        Main method to determine which database(s) should be queried
-        
-        Args:
-            question: The user's natural language question
-            multi_db_context: Context of all available databases
-            intent: Pre-classified query intent (optional)
-            user_hint: Optional hint about which database to use
-            
-        Returns:
-            RoutingDecision with selected database(s) and strategy
-        """
+        """Main method to determine which database(s) should be queried"""
         
         logger.info("🧠 Starting intelligent database routing",
                    question_preview=question[:100],
                    available_dbs=len(multi_db_context.database_contexts))
         
-        # Step 1: Classify intent if not provided
         if not intent:
             intent_result = self.intent_classifier.classify_intent(question)
             intent = intent_result.primary_intent
         
-        # Step 2: Extract entities and patterns from question
         entities = await self._extract_entities(question, multi_db_context)
         
-        # Step 3: Match entities to databases using schemas
         database_matches = await self._match_entities_to_databases(
             entities, 
             multi_db_context,
             question
         )
         
-        # Step 4: Score and rank databases
         scored_databases = self._score_database_matches(
             database_matches,
             intent,
             question
         )
         
-        # Step 5: Determine routing strategy
         strategy = self._determine_routing_strategy(
             scored_databases,
             intent,
             question
         )
         
-        # Step 6: Build final routing decision
         routing_decision = await self._build_routing_decision(
             scored_databases,
             strategy,
@@ -236,7 +202,6 @@ class IntelligentDatabaseRouter:
         entities = []
         question_lower = question.lower()
         
-        # 1. Extract table names using patterns
         for pattern in self.table_patterns:
             matches = pattern.findall(question)
             for match in matches:
@@ -244,14 +209,13 @@ class IntelligentDatabaseRouter:
                 entities.append(EntityMatch(
                     entity_text=table_name,
                     entity_type="TABLE",
-                    database_id=UUID('00000000-0000-0000-0000-000000000000'),  # Placeholder
+                    database_id=UUID('00000000-0000-0000-0000-000000000000'),
                     database_name="",
                     table_name=table_name,
                     confidence=ConfidenceLevel.VERY_HIGH.value,
                     match_type="pattern"
                 ))
         
-        # 2. Extract business entities
         for entity_type, variations in self.entity_mappings.items():
             for variation in variations:
                 if variation in question_lower:
@@ -265,7 +229,6 @@ class IntelligentDatabaseRouter:
                         match_type="entity"
                     ))
         
-        # 3. Use NLP for named entity recognition if available
         if self.nlp:
             doc = self.nlp(question)
             for ent in doc.ents:
@@ -279,7 +242,6 @@ class IntelligentDatabaseRouter:
                         match_type="nlp"
                     ))
         
-        # 4. Extract potential column names (words before operators)
         column_patterns = [
             r'(\w+)\s*(?:=|>|<|>=|<=|!=|like|in)\s*',
             r'(?:sum|avg|count|max|min)\s*\(\s*(\w+)\s*\)',
@@ -317,14 +279,12 @@ class IntelligentDatabaseRouter:
             if not db_ctx.is_active:
                 continue
             
-            # Get cached schema for this database
             try:
                 schema = await self.schema_cache_service.get_or_discover_schema(db_ctx.connection_id)
                 if not schema:
                     logger.warning(f"No schema found for {db_ctx.database_name}")
                     continue
                 
-                # Match entities against this database's schema
                 for entity in entities:
                     match_score = await self._match_entity_to_schema(
                         entity,
@@ -333,7 +293,6 @@ class IntelligentDatabaseRouter:
                     )
                     
                     if match_score > 0:
-                        # Create a new entity match with database info
                         matched_entity = EntityMatch(
                             entity_text=entity.entity_text,
                             entity_type=entity.entity_type,
@@ -362,26 +321,21 @@ class IntelligentDatabaseRouter:
         
         best_score = 0.0
         
-        # Check all schemas and tables
         for schema_name, tables in schema.schemas.items():
             for table in tables:
-                # Direct table name match
                 if entity.entity_type in ["TABLE", "BUSINESS_ENTITY"]:
                     if entity.entity_text.lower() == table.table_name.lower():
                         return ConfidenceLevel.VERY_HIGH.value
                     
-                    # Fuzzy match table names
                     similarity = fuzz.ratio(entity.entity_text.lower(), table.table_name.lower())
                     if similarity > 80:
                         best_score = max(best_score, similarity / 100 * ConfidenceLevel.HIGH.value)
                 
-                # Column name match
                 if entity.entity_type == "COLUMN":
                     for column in table.columns:
                         if entity.entity_text.lower() == column.name.lower():
                             return ConfidenceLevel.HIGH.value
                         
-                        # Fuzzy match column names
                         similarity = fuzz.ratio(entity.entity_text.lower(), column.name.lower())
                         if similarity > 70:
                             best_score = max(best_score, similarity / 100 * ConfidenceLevel.MEDIUM.value)
@@ -402,15 +356,12 @@ class IntelligentDatabaseRouter:
             if not matches:
                 continue
             
-            # Calculate aggregate confidence
             total_confidence = sum(m.confidence for m in matches)
             avg_confidence = total_confidence / len(matches)
             
-            # Boost score based on match count
             match_bonus = min(len(matches) * 0.1, 0.5)
             final_confidence = min(avg_confidence + match_bonus, 1.0)
             
-            # Build reasoning
             reasoning = []
             for match in matches:
                 reasoning.append(
@@ -418,12 +369,10 @@ class IntelligentDatabaseRouter:
                     f"(confidence: {match.confidence:.2f})"
                 )
             
-            # Create database selection
-            # Need to get database info from context
             selection = DatabaseSelection(
                 connection_id=db_id,
-                database_name="",  # Will be filled from context
-                database_type=DatabaseType.POSTGRESQL,  # Will be filled from context
+                database_name="",
+                database_type=DatabaseType.POSTGRESQL,
                 confidence=final_confidence,
                 reasoning=reasoning,
                 matched_entities=matches
@@ -431,7 +380,6 @@ class IntelligentDatabaseRouter:
             
             scored_databases.append(selection)
         
-        # Sort by confidence
         scored_databases.sort(key=lambda x: x.confidence, reverse=True)
         
         return scored_databases
@@ -445,9 +393,8 @@ class IntelligentDatabaseRouter:
         """Determine the appropriate routing strategy"""
         
         if not scored_databases:
-            return RoutingStrategy.SINGLE_DATABASE  # Default to first available
+            return RoutingStrategy.SINGLE_DATABASE
         
-        # Single high-confidence match
         if len(scored_databases) == 1 or (
             len(scored_databases) > 1 and 
             scored_databases[0].confidence > 0.8 and
@@ -455,23 +402,18 @@ class IntelligentDatabaseRouter:
         ):
             return RoutingStrategy.SINGLE_DATABASE
         
-        # Multiple databases with similar confidence
         if len(scored_databases) > 1:
-            # Check for join keywords
             join_keywords = ['compare', 'between', 'across', 'combine', 'merge', 'together']
             if any(keyword in question.lower() for keyword in join_keywords):
                 return RoutingStrategy.MULTI_DATABASE_JOIN
             
-            # Check for aggregation across databases
             if intent in [QueryIntent.AGGREGATION, QueryIntent.REPORTING]:
                 return RoutingStrategy.FEDERATED_AGGREGATION
             
-            # Union-type queries
             union_keywords = ['all', 'total', 'combined', 'overall']
             if any(keyword in question.lower() for keyword in union_keywords):
                 return RoutingStrategy.MULTI_DATABASE_UNION
         
-        # Default to single database
         return RoutingStrategy.SINGLE_DATABASE
     
     async def _build_routing_decision(
@@ -483,7 +425,6 @@ class IntelligentDatabaseRouter:
     ) -> RoutingDecision:
         """Build the final routing decision"""
         
-        # Fill in database details from context
         for selection in scored_databases:
             for db_ctx in context.database_contexts:
                 if db_ctx.connection_id == selection.connection_id:
@@ -491,14 +432,12 @@ class IntelligentDatabaseRouter:
                     selection.database_type = db_ctx.database_type
                     break
         
-        # Determine which databases to use based on strategy
         selected_databases = []
         
         if strategy == RoutingStrategy.SINGLE_DATABASE:
             if scored_databases:
                 selected_databases = [scored_databases[0]]
             else:
-                # No matches found, use first active database as fallback
                 for db_ctx in context.database_contexts:
                     if db_ctx.is_active:
                         selected_databases = [DatabaseSelection(
@@ -514,15 +453,12 @@ class IntelligentDatabaseRouter:
         elif strategy in [RoutingStrategy.MULTI_DATABASE_JOIN, 
                          RoutingStrategy.MULTI_DATABASE_UNION,
                          RoutingStrategy.FEDERATED_AGGREGATION]:
-            # Use all databases with reasonable confidence
             selected_databases = [db for db in scored_databases if db.confidence > 0.3]
             
-            # Identify join keys if needed
             if strategy == RoutingStrategy.MULTI_DATABASE_JOIN:
                 selected_databases = await self._identify_join_keys(selected_databases, context)
         
         elif strategy == RoutingStrategy.BROADCAST_TO_ALL:
-            # Query all active databases
             selected_databases = []
             for db_ctx in context.database_contexts:
                 if db_ctx.is_active:
@@ -535,21 +471,17 @@ class IntelligentDatabaseRouter:
                         matched_entities=[]
                     ))
         
-        # Build final decision
         requires_federation = len(selected_databases) > 1
         
-        # Calculate overall confidence
         if selected_databases:
             overall_confidence = max(db.confidence for db in selected_databases)
         else:
             overall_confidence = ConfidenceLevel.NONE.value
         
-        # Determine complexity
         complexity = "simple"
         if requires_federation:
             complexity = "complex" if strategy == RoutingStrategy.MULTI_DATABASE_JOIN else "moderate"
         
-        # Build reasoning message
         reasoning_parts = []
         if selected_databases:
             reasoning_parts.append(f"Selected {len(selected_databases)} database(s)")
@@ -577,7 +509,6 @@ class IntelligentDatabaseRouter:
     ) -> List[DatabaseSelection]:
         """Identify potential join keys between databases"""
         
-        # Look for common column names that could be join keys
         common_join_columns = [
             'id', 'user_id', 'customer_id', 'product_id', 'order_id',
             'employee_id', 'department_id', 'account_id', 'tenant_id'
@@ -586,21 +517,18 @@ class IntelligentDatabaseRouter:
         for i, db1 in enumerate(databases):
             potential_joins = []
             
-            # Get schema for this database
             schema1 = await self.schema_cache_service.get_or_discover_schema(db1.connection_id)
             if not schema1:
                 continue
             
-            # Check for common columns with other databases
             for j, db2 in enumerate(databases):
-                if i >= j:  # Skip self and already processed pairs
+                if i >= j:
                     continue
                 
                 schema2 = await self.schema_cache_service.get_or_discover_schema(db2.connection_id)
                 if not schema2:
                     continue
                 
-                # Find common columns
                 for schema_name1, tables1 in schema1.schemas.items():
                     for table1 in tables1:
                         columns1 = {col.name.lower() for col in table1.columns}
@@ -609,7 +537,6 @@ class IntelligentDatabaseRouter:
                             for table2 in tables2:
                                 columns2 = {col.name.lower() for col in table2.columns}
                                 
-                                # Find intersection
                                 common_cols = columns1.intersection(columns2)
                                 join_candidates = [col for col in common_cols 
                                                  if col in common_join_columns]
@@ -617,7 +544,6 @@ class IntelligentDatabaseRouter:
                                 if join_candidates:
                                     potential_joins.extend(join_candidates)
             
-            # Add unique join keys to the database selection
             db1.join_keys = list(set(potential_joins))
         
         return databases
@@ -628,15 +554,10 @@ class IntelligentDatabaseRouter:
     ) -> Optional[DatabaseSelection]:
         """Get a fallback database when no matches are found"""
         
-        # Prefer databases in this order:
-        # 1. Database with most tables
-        # 2. Most recently used
-        # 3. First active database
         
         if not context.database_contexts:
             return None
         
-        # Sort by table count
         sorted_dbs = sorted(
             [db for db in context.database_contexts if db.is_active],
             key=lambda x: x.table_count,

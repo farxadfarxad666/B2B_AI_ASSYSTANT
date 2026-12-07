@@ -41,7 +41,6 @@ export class QueryGenerator {
   ): Promise<GeneratedQuery[]> {
     const queries: GeneratedQuery[] = [];
     
-    // Analyze the description to understand intent
     const intent = this.analyzeIntent(description);
     const relevantTables = this.findRelevantTables(description, schema);
     
@@ -65,7 +64,6 @@ export class QueryGenerator {
         queries.push(...this.generateGenericQueries(description, relevantTables, schema));
     }
 
-    // Sort by complexity and relevance
     return queries
       .filter(q => complexity === 'simple' ? q.complexity !== 'complex' : true)
       .slice(0, complexity === 'simple' ? 3 : 5);
@@ -75,27 +73,22 @@ export class QueryGenerator {
     const lowerDesc = description.toLowerCase();
     const keywords = lowerDesc.split(/\s+/);
 
-    // Count intentions
     if (keywords.some(k => ['count', 'how many', 'number of', 'total'].includes(k))) {
       return { type: 'COUNT', keywords };
     }
 
-    // Aggregate intentions
     if (keywords.some(k => ['sum', 'average', 'avg', 'max', 'min', 'total', 'revenue', 'sales'].includes(k))) {
       return { type: 'AGGREGATE', keywords };
     }
 
-    // Filter intentions
     if (keywords.some(k => ['where', 'filter', 'show', 'get', 'find', 'with'].includes(k))) {
       return { type: 'FILTER', keywords };
     }
 
-    // Join intentions
     if (keywords.some(k => ['join', 'combine', 'with', 'and', 'related', 'associated'].includes(k))) {
       return { type: 'JOIN', keywords };
     }
 
-    // Trend intentions
     if (keywords.some(k => ['trend', 'over time', 'monthly', 'daily', 'yearly', 'growth', 'change'].includes(k))) {
       return { type: 'TREND', keywords };
     }
@@ -110,20 +103,17 @@ export class QueryGenerator {
     for (const table of schema.tables) {
       const tableName = table.name.toLowerCase();
       
-      // Direct table name match
       if (lowerDesc.includes(tableName)) {
         relevantTables.push(table);
         continue;
       }
 
-      // Business entity matching
       const businessTerms = this.getBusinessTerms(tableName);
       if (businessTerms.some(term => lowerDesc.includes(term))) {
         relevantTables.push(table);
         continue;
       }
 
-      // Column name matching
       const hasRelevantColumns = table.columns.some(col => 
         lowerDesc.includes(col.name.toLowerCase())
       );
@@ -139,7 +129,6 @@ export class QueryGenerator {
   private getBusinessTerms(tableName: string): string[] {
     const terms = [tableName];
     
-    // Common business term mappings
     const businessMappings: { [key: string]: string[] } = {
       'users': ['user', 'customer', 'client', 'person', 'people'],
       'orders': ['order', 'purchase', 'transaction', 'sale'],
@@ -172,7 +161,6 @@ export class QueryGenerator {
         estimatedRows: '1'
       });
 
-      // Count by status/type columns
       const statusColumns = table.columns.filter(col => 
         ['status', 'type', 'category', 'state'].some(term => 
           col.name.toLowerCase().includes(term)
@@ -204,7 +192,6 @@ export class QueryGenerator {
       );
 
       for (const col of numericColumns.slice(0, 2)) {
-        // Sum query
         queries.push({
           sql: `SELECT SUM(${col.name}) as total_${col.name} FROM ${table.name};`,
           description: `Total sum of ${col.name} from ${table.name}`,
@@ -214,7 +201,6 @@ export class QueryGenerator {
           estimatedRows: '1'
         });
 
-        // Average query
         queries.push({
           sql: `SELECT AVG(${col.name}) as avg_${col.name} FROM ${table.name};`,
           description: `Average ${col.name} from ${table.name}`,
@@ -233,7 +219,6 @@ export class QueryGenerator {
     const queries: GeneratedQuery[] = [];
 
     for (const table of tables.slice(0, 2)) {
-      // Basic SELECT
       queries.push({
         sql: `SELECT * FROM ${table.name} LIMIT 100;`,
         description: `Get first 100 records from ${table.name}`,
@@ -243,7 +228,6 @@ export class QueryGenerator {
         estimatedRows: '100'
       });
 
-      // Date-based filters
       const dateColumns = table.columns.filter(col => 
         ['date', 'time', 'created', 'updated', 'modified'].some(term =>
           col.name.toLowerCase().includes(term)
@@ -267,7 +251,6 @@ export class QueryGenerator {
   private generateJoinQueries(intent: any, tables: Table[], schema: DatabaseSchema): GeneratedQuery[] {
     const queries: GeneratedQuery[] = [];
 
-    // Find relationships between tables
     const relationships = schema.relationships.filter(rel =>
       tables.some(t => t.name === rel.fromTable) && 
       tables.some(t => t.name === rel.toTable)
@@ -316,7 +299,6 @@ export class QueryGenerator {
   private generateGenericQueries(description: string, tables: Table[], schema: DatabaseSchema): GeneratedQuery[] {
     const queries: GeneratedQuery[] = [];
 
-    // Generate basic exploration queries
     for (const table of tables.slice(0, 2)) {
       queries.push({
         sql: `SELECT * FROM ${table.name} LIMIT 10;`,
@@ -360,7 +342,6 @@ export class QueryGenerator {
   private analyzeTableForBusinessEntity(table: Table): BusinessEntity {
     const tableName = table.name.toLowerCase();
     
-    // Identify category
     let category: 'transaction' | 'master' | 'reference' | 'audit' | 'configuration' = 'master';
     
     if (['orders', 'transactions', 'sales', 'payments', 'invoices'].some(t => tableName.includes(t))) {
@@ -373,7 +354,6 @@ export class QueryGenerator {
       category = 'reference';
     }
 
-    // Identify key fields
     const keyFields = table.columns
       .filter(col => col.primaryKey || 
         ['id', 'name', 'title', 'code', 'status', 'type'].some(term => 

@@ -48,23 +48,18 @@ const AIAssistant: React.FC = () => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  // Chat persistence functions
   const CHAT_STORAGE_KEY = `ai-chat-history-${user?.user_id || 'default'}`;
   const CHAT_DATA_STORAGE_KEY = `ai-chat-data-${user?.user_id || 'default'}`;
   
   const saveChatToStorage = (messages: Message[]) => {
     try {
-      // Don't save if no messages or only welcome message
       if (messages.length <= 1) return;
       
-      // Separate data storage for query results
       const dataStore: Record<string, any> = {};
       
-      // Serialize messages and extract data
       const messagesToSave = messages.map(msg => {
         const cleanedMsg = { ...msg };
         
-        // Store data separately if it exists
         if (msg.queryId && (msg.queryResult || msg.cachedData || msg.visualizations)) {
           dataStore[msg.queryId] = {
             queryResult: msg.queryResult,
@@ -74,7 +69,6 @@ const AIAssistant: React.FC = () => {
             showDataPreview: msg.showDataPreview
           };
           
-          // Mark that data exists but store separately
           cleanedMsg.queryResult = msg.queryResult ? 'STORED_SEPARATELY' : undefined;
           cleanedMsg.cachedData = msg.cachedData ? 'STORED_SEPARATELY' : undefined;
           cleanedMsg.visualizations = msg.visualizations ? 'STORED_SEPARATELY' : undefined;
@@ -84,15 +78,12 @@ const AIAssistant: React.FC = () => {
         return cleanedMsg;
       });
       
-      // Save messages
       localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messagesToSave));
       
-      // Save data separately with size check
       const dataString = JSON.stringify(dataStore);
       if (dataString.length < 5 * 1024 * 1024) { // 5MB limit
         localStorage.setItem(CHAT_DATA_STORAGE_KEY, dataString);
       } else {
-        // If data is too large, only save the most recent queries
         const recentDataStore: Record<string, any> = {};
         const sortedMessages = [...messages].reverse();
         let currentSize = 0;
@@ -113,7 +104,6 @@ const AIAssistant: React.FC = () => {
       }
     } catch (error) {
       console.error('Failed to save chat history:', error);
-      // If storage is full, try to save just messages without data
       try {
         const minimalMessages = messages.map(msg => ({
           id: msg.id,
@@ -141,14 +131,12 @@ const AIAssistant: React.FC = () => {
         const parsedMessages = JSON.parse(saved);
         const parsedData = savedData ? JSON.parse(savedData) : {};
         
-        // Convert timestamps back to Date objects and restore data
         return parsedMessages.map((msg: any) => {
           const restoredMsg: Message = {
             ...msg,
             timestamp: new Date(msg.timestamp)
           };
           
-          // Restore data if it was stored separately
           if (msg.queryId && parsedData[msg.queryId]) {
             const storedData = parsedData[msg.queryId];
             restoredMsg.queryResult = storedData.queryResult;
@@ -189,7 +177,6 @@ const AIAssistant: React.FC = () => {
     scrollToBottom();
   }, [messages]);
 
-  // Save messages to localStorage whenever they change
   useEffect(() => {
     if (messages.length > 0) {
       saveChatToStorage(messages);
@@ -197,7 +184,6 @@ const AIAssistant: React.FC = () => {
   }, [messages]);
 
   useEffect(() => {
-    // Check if there's a continue conversation context
     const continueData = sessionStorage.getItem('continueConversation');
     const regenerateData = sessionStorage.getItem('regenerateQuery');
     
@@ -205,20 +191,16 @@ const AIAssistant: React.FC = () => {
       const conversationContext = JSON.parse(continueData);
       sessionStorage.removeItem('continueConversation'); // Clear after reading
       
-      // Restore the complete conversation history
       setMessages(conversationContext.messages);
       
-      // Auto-focus the input for user to continue
       setTimeout(() => {
         inputRef.current?.focus();
       }, 100);
       
     } else if (regenerateData) {
-      // Fallback to old regenerate behavior
       const queryContext = JSON.parse(regenerateData);
       sessionStorage.removeItem('regenerateQuery'); // Clear after reading
       
-      // Set up messages with context
       const contextMessages: Message[] = [
         {
           id: '1',
@@ -256,20 +238,16 @@ const AIAssistant: React.FC = () => {
       
       setMessages(contextMessages);
       
-      // Auto-focus the input for user to continue
       setTimeout(() => {
         inputRef.current?.focus();
       }, 100);
       
     } else {
-      // Try to load saved chat history first
       const savedMessages = loadChatFromStorage();
       
       if (savedMessages.length > 0) {
-        // Restore saved chat history
         setMessages(savedMessages);
       } else {
-        // Default welcome message
         const defaultUserName = t('ai.defaultUserName');
         const userName = user?.full_name || defaultUserName;
         setMessages([
@@ -330,7 +308,6 @@ const AIAssistant: React.FC = () => {
     setIsLoading(true);
 
     try {
-      // Submit query to backend with intelligent visualization
       const sessionId = `session_${user?.user_id}_${Date.now()}`;
       const queryResponse = await queryService.submitQuery({
         question: currentQuestion,
@@ -339,7 +316,6 @@ const AIAssistant: React.FC = () => {
         session_id: sessionId  // For conversation context
       });
 
-      // Add assistant message with human-friendly response
       const assistantMessage: Message = {
         id: (Date.now() + 1).toString(),
         type: 'assistant',
@@ -352,19 +328,15 @@ const AIAssistant: React.FC = () => {
 
       setMessages(prev => [...prev, assistantMessage]);
 
-      // Poll for query status updates
       await queryService.pollQueryStatus(
         queryResponse.id || queryResponse.query_id || '',  // Use 'id' from backend
         async (status) => {
           const queryId = queryResponse.id || queryResponse.query_id;
           
-          // Check if this is a schema discovery in progress
           if (status.status === 'discovering_schema' || 
               (status.processing_details && status.processing_details.stage === 'schema_discovery')) {
-            // Show schema discovery progress modal
             setShowSchemaDiscovery(true);
             
-            // Update the message to indicate schema discovery
             setMessages(prev => prev.map(msg => 
               msg.queryId === queryId 
                 ? { 
@@ -377,18 +349,14 @@ const AIAssistant: React.FC = () => {
             return; // Continue polling
           }
           
-          // Hide schema discovery modal if it was showing
           if (showSchemaDiscovery && status.message !== 'discovering_schema') {
             setShowSchemaDiscovery(false);
           }
           
-          // If query completed, use the data from status response (no separate API call needed)
           if (status.status === 'completed') {
-            // Check if this is a conversational response first
             if (status.conversational_response && status.conversational_response.conversational) {
               console.log('Received conversational response:', status.conversational_response);
               
-              // Update message with conversational response
               setMessages(prev => prev.map(msg => 
                 msg.queryId === queryId 
                   ? { 
@@ -405,7 +373,6 @@ const AIAssistant: React.FC = () => {
               return; // Exit early for conversational responses
             }
             
-            // The status response already contains all the data we need
             const queryData = status.data || status.result || [];
             
             console.log('Query completed with data:', queryData);
@@ -414,7 +381,6 @@ const AIAssistant: React.FC = () => {
             console.log('All department names:', queryData.map((d: Record<string, unknown>) => d.name || d.Name));
             
             if (queryData && queryData.length > 0) {
-              // Store result in cache
               queryCache.storeResult(queryId!, {
                 question: currentQuestion,
                 result: queryData,
@@ -424,7 +390,6 @@ const AIAssistant: React.FC = () => {
                 status: 'completed'
               });
 
-              // Update message with data preview and visualizations
               setMessages(prev => prev.map(msg => 
                 msg.queryId === queryId 
                   ? { 
@@ -440,7 +405,6 @@ const AIAssistant: React.FC = () => {
                   : msg
               ));
             } else {
-              // No data returned, show text response
               console.log('No data in query result, showing text response');
               setMessages(prev => prev.map(msg => 
                 msg.queryId === queryId 
@@ -454,7 +418,6 @@ const AIAssistant: React.FC = () => {
               ));
             }
           } else {
-            // For processing/failed states, use regular text response
             setMessages(prev => prev.map(msg => 
               msg.queryId === queryId 
                 ? { 
@@ -472,7 +435,6 @@ const AIAssistant: React.FC = () => {
     } catch (error) {
       console.error('Error submitting query:', error);
       
-      // Add error message
       const errorMsg = error instanceof Error ? error.message : 'Unknown error';
       const errorDetail = (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail || errorMsg;
       
@@ -493,12 +455,10 @@ const AIAssistant: React.FC = () => {
   const formatQueryResponse = (queryResponse: QueryResponse): string => {
     const { status, row_count, error_message, question, processing_details, conversational_response } = queryResponse;
     
-    // Check if this is a conversational response
     if (conversational_response && conversational_response.conversational) {
       return conversational_response.response || 'I understand your question. How can I help you with your data?';
     }
     
-    // Handle learning status with professional message
     if (status === 'learning' && processing_details) {
       return processing_details.professional_message || 
         'System Intelligence Enhancement in Progress\n\n' +
@@ -506,7 +466,6 @@ const AIAssistant: React.FC = () => {
         'Our AI is analyzing your database structure to optimize this query. This one-time learning process will enhance all future queries.');
     }
     
-    // Handle retry after learning
     if (status === 'processing' && processing_details?.stage === 'retry_with_learning') {
       return processing_details.professional_message || 
         'Executing Enhanced Query\n\n' +
@@ -518,27 +477,25 @@ const AIAssistant: React.FC = () => {
     }
     
     if (status === 'failed') {
-      // Check if this is a learning-related failure with professional message
       if (error_message?.includes("continuously improving") || 
           error_message?.includes("enhanced our understanding")) {
         return error_message;
       }
-      return `I apologize, but I ran into some trouble analyzing your data. 😔\n\nThe issue seems to be: ${error_message || 'Unknown error'}\n\nLet me try a different approach, or you can rephrase your question to help me understand better. I'm here to help! 💪`;
+      return `I apologize, but I ran into some trouble analyzing your data. \n\nThe issue seems to be: ${error_message || 'Unknown error'}\n\nLet me try a different approach, or you can rephrase your question to help me understand better. I'm here to help! `;
     }
     
     if (status === 'completed') {
-      // Generate human-friendly responses based on the question context
       const questionLower = (question || '').toLowerCase();
       const rowText = row_count === 1 ? 'record' : 'records';
       
       if (questionLower.includes('sales') || questionLower.includes('revenue')) {
-        return `Fantastic! 📊 I've successfully analyzed your sales data and found some interesting insights!\n\nI discovered ${row_count || 0} ${rowText} that match your criteria. The data shows valuable patterns in your sales performance that could help drive your business decisions.\n\n🚀 Ready to dive deeper? I can help you create interactive dashboards, identify trends, or explore specific metrics that matter most to your business!`;
+        return `Fantastic! I've successfully analyzed your sales data and found some interesting insights!\n\nI discovered ${row_count || 0} ${rowText} that match your criteria. The data shows valuable patterns in your sales performance that could help drive your business decisions.\n\nReady to dive deeper? I can help you create interactive dashboards, identify trends, or explore specific metrics that matter most to your business!`;
       } else if (questionLower.includes('customer') || questionLower.includes('client')) {
-        return `Excellent! 👥 I've completed the customer data analysis successfully!\n\nFound ${row_count || 0} customer ${rowText} with valuable insights about your customer base. This data reveals important patterns in customer behavior, preferences, and engagement that can help you build stronger relationships.\n\n💡 Want to explore further? I can help you segment customers, analyze their journey, or create personalized strategies based on these insights!`;
+        return `Excellent! I've completed the customer data analysis successfully!\n\nFound ${row_count || 0} customer ${rowText} with valuable insights about your customer base. This data reveals important patterns in customer behavior, preferences, and engagement that can help you build stronger relationships.\n\nWant to explore further? I can help you segment customers, analyze their journey, or create personalized strategies based on these insights!`;
       } else if (questionLower.includes('product') || questionLower.includes('inventory')) {
-        return `Perfect! 📦 Your product analysis is complete and the results are impressive!\n\nI analyzed ${row_count || 0} product ${rowText} and uncovered key insights about your inventory performance, popular items, and market trends. This information can help optimize your product strategy and inventory management.\n\n🎯 Let's take this further! I can help you identify top performers, seasonal trends, or create product recommendations based on this data.`;
+        return `Perfect! Your product analysis is complete and the results are impressive!\n\nI analyzed ${row_count || 0} product ${rowText} and uncovered key insights about your inventory performance, popular items, and market trends. This information can help optimize your product strategy and inventory management.\n\nLet's take this further! I can help you identify top performers, seasonal trends, or create product recommendations based on this data.`;
       } else {
-        return `Amazing! ✅ I've successfully processed your request and the analysis is complete!\n\nI found ${row_count || 0} relevant ${rowText} that provide valuable insights into your data. The analysis reveals important patterns and trends that can support your business decisions.\n\n🔍 Ready for more insights? I can help you visualize this data, explore specific aspects, or answer follow-up questions to get even deeper insights!`;
+        return `Amazing! I've successfully processed your request and the analysis is complete!\n\nI found ${row_count || 0} relevant ${rowText} that provide valuable insights into your data. The analysis reveals important patterns and trends that can support your business decisions.\n\nReady for more insights? I can help you visualize this data, explore specific aspects, or answer follow-up questions to get even deeper insights!`;
       }
     }
     
@@ -596,7 +553,6 @@ const AIAssistant: React.FC = () => {
           ? 'bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900'
           : 'bg-gradient-to-br from-slate-50 to-blue-50'
       }`}>
-        {/* Cosmic Background Effects */}
         {resolvedTheme === 'cosmic' && (
           <>
             <div className="absolute inset-0 overflow-hidden pointer-events-none">
@@ -607,13 +563,11 @@ const AIAssistant: React.FC = () => {
           </>
         )}
         
-        {/* Schema Discovery Progress Modal */}
         <SchemaDiscoveryProgress 
           isVisible={showSchemaDiscovery}
           onComplete={() => setShowSchemaDiscovery(false)}
         />
         
-        {/* Header */}
         <div className={`backdrop-blur-xl border-b shadow-sm px-6 py-4 relative z-10 ${
           resolvedTheme === 'cosmic'
             ? 'bg-black/30 border-cyan-500/30 cosmic-glow'
@@ -678,7 +632,6 @@ const AIAssistant: React.FC = () => {
           </div>
         </div>
 
-      {/* Messages Area */}
       <div className="flex-1 overflow-y-auto px-6 py-4 relative z-10">
         <div className="max-w-4xl mx-auto space-y-6">
           {messages.map((message) => (
@@ -736,7 +689,6 @@ const AIAssistant: React.FC = () => {
                   </p>
                 </div>
 
-                {/* Chat Data Preview - Show mini-charts with real data */}
                 {message.type === 'assistant' && message.showDataPreview && message.cachedData && (
                   <div className="mt-4">
                     <ChatDataPreview
@@ -751,14 +703,12 @@ const AIAssistant: React.FC = () => {
                   </div>
                 )}
                 
-                {/* Intelligent Visualization - Show when available */}
                 {message.type === 'assistant' && message.visualizations && message.visualizations.length > 0 && (
                   <div className="mt-4">
                     <MiniChartRenderer
                       data={message.cachedData || message.queryResponse?.data || []}
                       visualization={message.visualizations[0]}
                       onExpand={() => {
-                        // Navigate to query detail page or open full visualization
                         if (message.queryId) {
                           window.location.href = `/query/${message.queryId}`;
                         }
@@ -767,7 +717,6 @@ const AIAssistant: React.FC = () => {
                   </div>
                 )}
 
-                {/* Clickable suggestions for conversational responses */}
                 {message.type === 'assistant' && message.suggestions && message.suggestions.length > 0 && (
                   <div className="mt-4">
                     <p className={`text-sm mb-2 ${
@@ -797,7 +746,6 @@ const AIAssistant: React.FC = () => {
                   </div>
                 )}
 
-                {/* Business Dashboard Button - Only show if no ChatDataPreview and not conversational */}
                 {message.type === 'assistant' && message.queryId && !message.showDataPreview && !message.isConversational && (
                   <div className="mt-4 space-y-3">
                     {message.status === 'learning' && (
@@ -889,7 +837,6 @@ const AIAssistant: React.FC = () => {
                           }`}>{t('ai.analysisCompleteStatus')}</span>
                         </div>
                         
-                        {/* Dashboard Access Button */}
                         <div className={`border rounded-xl p-4 ${
                           resolvedTheme === 'cosmic'
                             ? 'bg-gradient-to-r from-blue-900/30 to-indigo-900/30 border-blue-500/30 cosmic-glow'
@@ -980,7 +927,6 @@ const AIAssistant: React.FC = () => {
             </div>
           ))}
 
-          {/* Loading indicator */}
           {isLoading && (
             <div className="flex justify-start">
               <div className={`rounded-2xl px-6 py-4 shadow-sm ${
@@ -1048,7 +994,6 @@ const AIAssistant: React.FC = () => {
         </div>
       </div>
 
-      {/* Suggested Queries (show when no messages) */}
       {messages.length <= 1 && (
         <div className="px-6 pb-4 relative z-10">
           <div className="max-w-4xl mx-auto">
@@ -1080,7 +1025,6 @@ const AIAssistant: React.FC = () => {
         </div>
       )}
 
-      {/* Input Area */}
       <div className={`backdrop-blur-xl border-t px-6 py-4 relative z-10 ${
         resolvedTheme === 'cosmic'
           ? 'bg-black/30 border-cyan-500/30 cosmic-glow'
@@ -1103,12 +1047,10 @@ const AIAssistant: React.FC = () => {
                   value={inputValue}
                   onChange={(e) => {
                     setInputValue(e.target.value);
-                    // Auto-resize textarea
                     e.target.style.height = 'auto';
                     e.target.style.height = Math.min(e.target.scrollHeight, 150) + 'px';
                   }}
                   onKeyPress={(e) => {
-                    // Send on Enter (without Shift)
                     if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault();
                       handleSubmit(e as any);
@@ -1183,27 +1125,23 @@ const AIAssistant: React.FC = () => {
         </div>
       </div>
       
-      {/* Dynamic Insights Dashboard */}
       <DynamicInsightsDashboard 
         isOpen={showDashboard} 
         onClose={() => setShowDashboard(false)}
         userQuery={currentUserQuery}
         cachedData={(() => {
-          // Get cached data for the most recent completed query
           const latestMessage = messages
             .filter(msg => msg.type === 'assistant' && msg.cachedData && msg.showDataPreview)
             .pop();
           return latestMessage?.cachedData;
         })()}
         queryId={(() => {
-          // Get queryId for the most recent completed query
           const latestMessage = messages
             .filter(msg => msg.type === 'assistant' && msg.queryId && msg.showDataPreview)
             .pop();
           return latestMessage?.queryId;
         })()}
         visualizationData={(() => {
-          // Get visualization data for the most recent completed query
           const latestMessage = messages
             .filter(msg => msg.type === 'assistant' && msg.visualizations && msg.showDataPreview)
             .pop();

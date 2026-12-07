@@ -1,9 +1,4 @@
-"""
-Intelligent Multi-Layer Caching System
-L1: Redis (Hot data - 5 min TTL)
-L2: PostgreSQL (Warm data - 1 hour TTL)
-L3: S3/MinIO (Cold data - 24 hours TTL)
-"""
+"""Intelligent Multi-Layer Caching System"""
 
 import json
 import hashlib
@@ -27,17 +22,17 @@ logger = structlog.get_logger()
 
 class CacheLayer(Enum):
     """Cache layer levels"""
-    L1_HOT = "l1_hot"      # Redis - 5 minutes
-    L2_WARM = "l2_warm"     # PostgreSQL - 1 hour
-    L3_COLD = "l3_cold"     # S3 - 24 hours
+    L1_HOT = "l1_hot"
+    L2_WARM = "l2_warm"
+    L3_COLD = "l3_cold"
 
 
 class DataTemperature(Enum):
     """Data temperature classification"""
-    HOT = "hot"           # Accessed in last 5 minutes
-    WARM = "warm"         # Accessed in last hour
-    COLD = "cold"         # Accessed in last 24 hours
-    FROZEN = "frozen"     # Older than 24 hours
+    HOT = "hot"
+    WARM = "warm"
+    COLD = "cold"
+    FROZEN = "frozen"
 
 
 @dataclass
@@ -65,11 +60,11 @@ class CacheEntry:
         now = datetime.utcnow()
         time_diff = (now - self.last_accessed).total_seconds()
         
-        if time_diff < 300:  # 5 minutes
+        if time_diff < 300:
             self.temperature = DataTemperature.HOT
-        elif time_diff < 3600:  # 1 hour
+        elif time_diff < 3600:
             self.temperature = DataTemperature.WARM
-        elif time_diff < 86400:  # 24 hours
+        elif time_diff < 86400:
             self.temperature = DataTemperature.COLD
         else:
             self.temperature = DataTemperature.FROZEN
@@ -104,10 +99,7 @@ class CacheStatistics:
 
 
 class IntelligentCache:
-    """
-    Multi-layer intelligent caching system with automatic data movement
-    between layers based on access patterns and data temperature
-    """
+    """Multi-layer intelligent caching system with automatic data movement"""
     
     def __init__(
         self,
@@ -117,44 +109,35 @@ class IntelligentCache:
         max_memory_mb: int = 512,
         enable_compression: bool = True
     ):
-        # Cache layers
-        self.redis_client = None  # Will be initialized in init()
-        self.s3_session = None    # Will be initialized in init()
+        self.redis_client = None
+        self.s3_session = None
         self.s3_bucket = s3_bucket
         self.s3_endpoint = s3_endpoint
         
-        # Configuration
         self.redis_url = redis_url
         self.max_memory_mb = max_memory_mb
         self.enable_compression = enable_compression
         
-        # TTL configuration (in seconds)
         self.ttl_config = {
-            CacheLayer.L1_HOT: 300,     # 5 minutes
-            CacheLayer.L2_WARM: 3600,    # 1 hour
-            CacheLayer.L3_COLD: 86400    # 24 hours
+            CacheLayer.L1_HOT: 300,
+            CacheLayer.L2_WARM: 3600,
+            CacheLayer.L3_COLD: 86400
         }
         
-        # Memory management
-        self.memory_usage = defaultdict(int)  # layer -> bytes
-        self.lru_tracker = OrderedDict()      # LRU tracking
+        self.memory_usage = defaultdict(int)
+        self.lru_tracker = OrderedDict()
         
-        # Statistics
         self.stats = CacheStatistics()
-        self.access_patterns = defaultdict(list)  # key -> access times
+        self.access_patterns = defaultdict(list)
         
-        # Predictive caching
         self.prediction_model = CachePredictionModel()
         
     async def init(self):
         """Initialize cache connections"""
-        # Initialize Redis
         self.redis_client = redis.from_url(self.redis_url, decode_responses=False)
         
-        # Initialize S3/MinIO
         self.s3_session = aioboto3.Session()
         
-        # Create S3 bucket if not exists
         async with self.s3_session.client(
             's3',
             endpoint_url=self.s3_endpoint
@@ -162,7 +145,7 @@ class IntelligentCache:
             try:
                 await s3.create_bucket(Bucket=self.s3_bucket)
             except:
-                pass  # Bucket might already exist
+                pass
         
         logger.info("Intelligent cache initialized")
     
@@ -173,22 +156,16 @@ class IntelligentCache:
         ttl_seconds: Optional[int] = None,
         force_recompute: bool = False
     ) -> Tuple[Any, Dict]:
-        """
-        Get value from cache or compute if not found
-        Returns (value, metadata)
-        """
+        """Get value from cache or compute if not found"""
         start_time = datetime.utcnow()
         self.stats.total_requests += 1
         
         if not force_recompute:
-            # Check cache layers in order
             result, layer = await self._get_from_cache(key)
             if result is not None:
-                # Update statistics and access patterns
                 self._update_statistics(layer, start_time)
                 self._track_access_pattern(key)
                 
-                # Promote data if accessed frequently
                 await self._promote_if_hot(key, result, layer)
                 
                 return result, {
@@ -197,7 +174,6 @@ class IntelligentCache:
                     'response_time_ms': (datetime.utcnow() - start_time).total_seconds() * 1000
                 }
         
-        # Cache miss - compute value
         self.stats.misses += 1
         logger.info(f"Cache miss for key: {key}")
         
@@ -207,14 +183,11 @@ class IntelligentCache:
             logger.error(f"Compute function failed: {e}")
             raise
         
-        # Store in cache
         ttl = ttl_seconds or self.ttl_config[CacheLayer.L1_HOT]
         await self._store_in_cache(key, result, CacheLayer.L1_HOT, ttl)
         
-        # Predict future access patterns
         self.prediction_model.update(key, datetime.utcnow())
         
-        # Preemptively cache related data if predicted
         await self._predictive_caching(key)
         
         return result, {
@@ -226,7 +199,6 @@ class IntelligentCache:
     async def _get_from_cache(self, key: str) -> Tuple[Optional[Any], Optional[CacheLayer]]:
         """Get value from cache layers"""
         
-        # L1: Redis (Hot)
         try:
             value = await self.redis_client.get(f"l1:{key}")
             if value:
@@ -236,10 +208,7 @@ class IntelligentCache:
         except Exception as e:
             logger.error(f"L1 get error: {e}")
         
-        # L2: PostgreSQL (Warm) - would need DB session passed
-        # For now, skip L2 as it needs database integration
         
-        # L3: S3 (Cold)
         try:
             async with self.s3_session.client(
                 's3',
@@ -251,7 +220,6 @@ class IntelligentCache:
                 )
                 data = await response['Body'].read()
                 
-                # Decompress if needed
                 if self.enable_compression:
                     data = gzip.decompress(data)
                 
@@ -275,16 +243,13 @@ class IntelligentCache:
     ):
         """Store value in specified cache layer"""
         
-        # Serialize value
         serialized = pickle.dumps(value)
         size_bytes = len(serialized)
         
-        # Check memory limits
         if await self._should_evict(layer, size_bytes):
             await self._evict_lru(layer, size_bytes)
         
         if layer == CacheLayer.L1_HOT:
-            # Store in Redis
             try:
                 await self.redis_client.setex(
                     f"l1:{key}",
@@ -297,7 +262,6 @@ class IntelligentCache:
                 logger.error(f"L1 store error: {e}")
         
         elif layer == CacheLayer.L3_COLD:
-            # Store in S3
             try:
                 data = serialized
                 if self.enable_compression:
@@ -321,25 +285,21 @@ class IntelligentCache:
             except Exception as e:
                 logger.error(f"L3 store error: {e}")
         
-        # Update LRU tracker
         self.lru_tracker[key] = datetime.utcnow()
-        if len(self.lru_tracker) > 10000:  # Limit tracker size
+        if len(self.lru_tracker) > 10000:
             self.lru_tracker.popitem(last=False)
     
     async def _promote_if_hot(self, key: str, value: Any, current_layer: CacheLayer):
         """Promote data to faster layer if frequently accessed"""
         
-        # Check access frequency
         access_times = self.access_patterns[key]
         if len(access_times) < 3:
             return
         
-        # Calculate access frequency (accesses per minute)
         recent_accesses = [t for t in access_times if 
                           (datetime.utcnow() - t).total_seconds() < 300]
         
-        if len(recent_accesses) >= 5:  # 5+ accesses in 5 minutes
-            # Promote to L1 if not already there
+        if len(recent_accesses) >= 5:
             if current_layer != CacheLayer.L1_HOT:
                 logger.info(f"Promoting {key} from {current_layer} to L1")
                 await self._store_in_cache(
@@ -350,7 +310,6 @@ class IntelligentCache:
     async def _demote_cold_data(self):
         """Demote cold data to slower layers"""
         
-        # Check Redis for cold data
         try:
             cursor = 0
             while True:
@@ -362,13 +321,11 @@ class IntelligentCache:
                     key = key_bytes.decode() if isinstance(key_bytes, bytes) else key_bytes
                     clean_key = key.replace("l1:", "")
                     
-                    # Check last access time
                     if clean_key in self.lru_tracker:
                         last_access = self.lru_tracker[clean_key]
                         age_seconds = (datetime.utcnow() - last_access).total_seconds()
                         
-                        if age_seconds > 600:  # Not accessed in 10 minutes
-                            # Move to L3
+                        if age_seconds > 600:
                             value = await self.redis_client.get(key)
                             if value:
                                 await self._store_in_cache(
@@ -389,7 +346,6 @@ class IntelligentCache:
     async def _should_evict(self, layer: CacheLayer, new_size: int) -> bool:
         """Check if eviction is needed"""
         if layer == CacheLayer.L1_HOT:
-            # Check Redis memory
             current_mb = self.memory_usage[layer] / (1024 * 1024)
             new_mb = new_size / (1024 * 1024)
             return (current_mb + new_mb) > self.max_memory_mb
@@ -404,14 +360,12 @@ class IntelligentCache:
             if evicted_bytes >= needed_bytes:
                 break
             
-            # Remove from cache
             if layer == CacheLayer.L1_HOT:
                 size = await self._get_entry_size(f"l1:{key}")
                 await self.redis_client.delete(f"l1:{key}")
                 evicted_bytes += size
                 evicted_count += 1
             
-            # Remove from tracker
             del self.lru_tracker[key]
         
         self.stats.evictions += evicted_count
@@ -429,11 +383,9 @@ class IntelligentCache:
         """Update cache statistics"""
         response_time = (datetime.utcnow() - start_time).total_seconds() * 1000
         
-        # Update average response time
         if self.stats.avg_response_time_ms == 0:
             self.stats.avg_response_time_ms = response_time
         else:
-            # Exponential moving average
             alpha = 0.1
             self.stats.avg_response_time_ms = (
                 alpha * response_time +
@@ -445,7 +397,6 @@ class IntelligentCache:
         now = datetime.utcnow()
         self.access_patterns[key].append(now)
         
-        # Keep only recent accesses (last hour)
         cutoff = now - timedelta(hours=1)
         self.access_patterns[key] = [
             t for t in self.access_patterns[key] if t > cutoff
@@ -454,25 +405,19 @@ class IntelligentCache:
     async def _predictive_caching(self, key: str):
         """Preemptively cache related data based on predictions"""
         
-        # Get predicted keys that might be accessed next
         related_keys = self.prediction_model.predict_next_access(key)
         
         for predicted_key, probability in related_keys:
-            if probability > 0.7:  # High probability threshold
-                # Check if already cached
+            if probability > 0.7:
                 exists = await self.redis_client.exists(f"l1:{predicted_key}")
                 if not exists:
                     logger.info(f"Predictive caching: {predicted_key} (prob: {probability:.2f})")
-                    # Would need to compute and cache the predicted key's value
-                    # This requires integration with the compute function
     
     async def get_statistics(self) -> Dict[str, Any]:
         """Get comprehensive cache statistics"""
         
-        # Calculate layer sizes
         l1_size_mb = self.memory_usage[CacheLayer.L1_HOT] / (1024 * 1024)
         
-        # Count S3 objects
         l3_count = 0
         try:
             async with self.s3_session.client(
@@ -508,7 +453,6 @@ class IntelligentCache:
         """Clear cache (all layers or specific layer)"""
         
         if layer is None or layer == CacheLayer.L1_HOT:
-            # Clear Redis
             try:
                 await self.redis_client.flushdb()
                 self.memory_usage[CacheLayer.L1_HOT] = 0
@@ -517,13 +461,11 @@ class IntelligentCache:
                 logger.error(f"Failed to clear L1: {e}")
         
         if layer is None or layer == CacheLayer.L3_COLD:
-            # Clear S3
             try:
                 async with self.s3_session.client(
                     's3',
                     endpoint_url=self.s3_endpoint
                 ) as s3:
-                    # List and delete all objects
                     paginator = s3.get_paginator('list_objects_v2')
                     async for page in paginator.paginate(
                         Bucket=self.s3_bucket,
@@ -539,7 +481,6 @@ class IntelligentCache:
             except Exception as e:
                 logger.error(f"Failed to clear L3: {e}")
         
-        # Clear tracking data
         self.lru_tracker.clear()
         self.access_patterns.clear()
         
@@ -561,14 +502,10 @@ class IntelligentCache:
         """Close all connections"""
         if self.redis_client:
             await self.redis_client.close()
-        # S3 session doesn't need explicit closing
 
 
 class CachePredictionModel:
-    """
-    Simple prediction model for cache access patterns
-    Uses Markov chain to predict next likely cache access
-    """
+    """Simple prediction model for cache access patterns"""
     
     def __init__(self):
         self.transition_matrix = defaultdict(lambda: defaultdict(int))
@@ -578,15 +515,12 @@ class CachePredictionModel:
     def update(self, key: str, timestamp: datetime):
         """Update model with new access"""
         
-        # Add to history
         self.access_history.append((key, timestamp))
         
-        # Update transition matrix
         if len(self.access_history) > 1:
             prev_key = self.access_history[-2][0]
             self.transition_matrix[prev_key][key] += 1
         
-        # Keep history bounded
         if len(self.access_history) > 10000:
             self.access_history = self.access_history[-5000:]
     
@@ -604,13 +538,11 @@ class CachePredictionModel:
                     probability = count / total
                     predictions.append((next_key, probability))
         
-        # Sort by probability
         predictions.sort(key=lambda x: x[1], reverse=True)
         
-        return predictions[:5]  # Top 5 predictions
+        return predictions[:5]
 
 
-# Global instance
 intelligent_cache = None
 
 async def get_intelligent_cache() -> IntelligentCache:

@@ -158,7 +158,6 @@ class ActivityLogRepositoryImpl(ActivityLogRepository):
         if conditions:
             base_query = base_query.where(and_(*conditions))
         
-        # Count by activity type
         type_counts_query = select(
             ActivityLogModel.activity_type,
             func.count(ActivityLogModel.id).label('count')
@@ -170,14 +169,12 @@ class ActivityLogRepositoryImpl(ActivityLogRepository):
         type_counts_result = await self.session.execute(type_counts_query)
         type_counts = {row[0].value: row[1] for row in type_counts_result}
         
-        # Total count
         total_query = select(func.count(ActivityLogModel.id))
         if conditions:
             total_query = total_query.where(and_(*conditions))
         total_result = await self.session.execute(total_query)
         total_count = total_result.scalar() or 0
         
-        # Most active users
         user_activity_query = select(
             ActivityLogModel.user_id,
             func.count(ActivityLogModel.id).label('count')

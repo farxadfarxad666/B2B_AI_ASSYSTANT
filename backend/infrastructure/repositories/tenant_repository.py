@@ -118,7 +118,6 @@ class TenantRepository:
     async def update(self, tenant: Tenant) -> Tenant:
         """Update an existing tenant."""
         try:
-            # Find existing model and update it
             result = await self.session.execute(
                 select(TenantModel).where(TenantModel.id == tenant.id)
             )

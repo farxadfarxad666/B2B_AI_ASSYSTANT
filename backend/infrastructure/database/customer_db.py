@@ -32,8 +32,6 @@ class CustomerDatabaseManager:
     
     def _resolve_host(self, host: str) -> str:
         """Resolve host for Docker environment."""
-        # Handle special container names that should map to localhost ports
-        # Only apply when NOT running in Docker (for local development)
         if not os.path.exists('/.dockerenv'):
             container_port_mapping = {
                 'adventureworks-postgres': ('localhost', 5433),
@@ -46,47 +44,35 @@ class CustomerDatabaseManager:
                            original=host, resolved=resolved_host)
                 return resolved_host
         
-        # If running in Docker and host is localhost, translate to Docker gateway
         if (host in ['localhost', '127.0.0.1'] and 
-            os.path.exists('/.dockerenv')):  # Check if running in Docker
+            os.path.exists('/.dockerenv')):
             try:
-                # Try to get Docker gateway IP from network config
                 with open('/proc/net/route', 'r') as f:
                     for line in f:
                         fields = line.strip().split()
-                        if fields[1] == '00000000':  # Default route
+                        if fields[1] == '00000000':
                             gateway_hex = fields[2]
-                            # Convert hex to IP
                             gateway_ip = '.'.join(str(int(gateway_hex[i:i+2], 16)) 
                                                 for i in range(6, -1, -2))
                             return gateway_ip
             except (FileNotFoundError, IndexError, ValueError):
                 pass
             
-            # Fallback to common Docker gateway
             return '172.18.0.1'
         return host
     
     def _build_connection_url(self, connection: DatabaseConnection) -> str:
         """Build database URL from connection parameters."""
-        # Special handling for Supabase
         if connection.database_type == DatabaseType.SUPABASE:
-            # Supabase provides a PostgreSQL database
-            # Extract host and database from the Supabase URL if provided
             if hasattr(connection, 'supabase_url') and connection.supabase_url:
-                # Supabase URL format: https://[project-ref].supabase.co
-                # Database host format: db.[project-ref].supabase.co
                 import re
                 match = re.match(r'https://([^.]+)\.supabase\.co', connection.supabase_url)
                 if match:
                     project_ref = match.group(1)
-                    # Supabase pooler connection for IPv4 support
-                    # This pooler host works for all EU-Central-1 projects
                     host = "aws-1-eu-central-1.pooler.supabase.com"
-                    port = 5432  # Standard PostgreSQL port for pooler
+                    port = 5432
                     database = "postgres"
-                    username = f"postgres.{project_ref}"  # Username includes project ref for routing
-                    # Get the database password
+                    username = f"postgres.{project_ref}"
                     password = getattr(connection, 'supabase_key', '') or connection.password or ''
                     
                     if not password:
@@ -94,21 +80,17 @@ class CustomerDatabaseManager:
                         raise InvalidConnectionCredentialsError("Supabase API key is required")
                     
                     return f"postgresql+asyncpg://{username}:{password}@{host}:{port}/{database}"
-            # Fallback to treating it as a regular PostgreSQL connection
             return f"postgresql+asyncpg://{connection.username}:{connection.password}@{connection.host}:{connection.port}/{connection.database}"
         
         resolved_host = self._resolve_host(connection.host)
         
-        # Handle special container port mappings (only for local development)
         if not os.path.exists('/.dockerenv'):
             container_port_mapping = {
                 'adventureworks-postgres': 5433,
                 'ai-postgres': 5432,
             }
-            # Use mapped port if hostname is a known container
             port = container_port_mapping.get(connection.host, connection.port)
         else:
-            # In Docker, use the actual port
             port = connection.port
         
         if connection.database_type == DatabaseType.POSTGRESQL:
@@ -116,7 +98,6 @@ class CustomerDatabaseManager:
         elif connection.database_type == DatabaseType.MYSQL:
             return f"mysql+aiomysql://{connection.username}:{connection.password}@{resolved_host}:{port}/{connection.database}"
         elif connection.database_type == DatabaseType.MONGODB:
-            # MongoDB connections are handled differently
             if hasattr(connection, 'mongodb_connection_string') and connection.mongodb_connection_string:
                 return connection.mongodb_connection_string
             raise InvalidConnectionCredentialsError("MongoDB connection string is required")
@@ -132,7 +113,6 @@ class CustomerDatabaseManager:
         
         try:
             connection_url = self._build_connection_url(connection)
-            # Mask password in the connection URL for logging
             if connection.password:
                 connection_url_masked = connection_url.replace(connection.password, "***")
             elif hasattr(connection, 'supabase_key') and connection.supabase_key:
@@ -147,16 +127,14 @@ class CustomerDatabaseManager:
                        database=getattr(connection, 'database', None),
                        connection_url_masked=connection_url_masked)
             
-            # Use longer timeout for cloud databases like Supabase
-            timeout = 60  # 60 seconds for cloud databases
+            timeout = 60
             if hasattr(connection, 'database_type'):
                 db_type = str(connection.database_type).lower()
                 if 'supabase' not in db_type and 'cloud' not in db_type:
-                    timeout = 10  # 10 seconds for local databases
+                    timeout = 10
             
             test_db = BaseDatabase(connection_url, timeout=timeout)
             
-            # Test connection with timeout
             async with asyncio.timeout(timeout):
                 async for session in test_db.get_session():
                     result = await session.execute(text("SELECT 1"))
@@ -190,12 +168,11 @@ class CustomerDatabaseManager:
         try:
             connection_url = self._build_connection_url(connection)
             
-            # Use longer timeout for cloud databases like Supabase
-            timeout = 60  # 60 seconds for cloud databases
+            timeout = 60
             if hasattr(connection, 'database_type'):
                 db_type = str(connection.database_type).lower()
                 if 'supabase' not in db_type and 'cloud' not in db_type:
-                    timeout = 10  # 10 seconds for local databases
+                    timeout = 10
             
             db = BaseDatabase(connection_url, timeout=timeout)
             self._connections[connection_id] = db
@@ -226,11 +203,9 @@ class CustomerDatabaseManager:
             rows = []
             
             if connection.database_type in [DatabaseType.POSTGRESQL, DatabaseType.SUPABASE]:
-                # Create a temporary connection for schema exploration
                 connection_url = self._build_connection_url(connection)
                 test_db = BaseDatabase(connection_url)
                 
-                # Query to get all schemas, tables, and columns for PostgreSQL/Supabase
                 query = text("""
                     SELECT 
                         schemaname as schema_name,
@@ -252,7 +227,6 @@ class CustomerDatabaseManager:
                     result = await session.execute(query)
                     rows = result.fetchall()
                     
-                    # Get column information
                     column_query = text("""
                         SELECT 
                             c.table_schema,
@@ -293,18 +267,15 @@ class CustomerDatabaseManager:
                     column_result = await session.execute(column_query)
                     column_rows = column_result.fetchall()
                     
-                    # Get actual row counts for tables and views
                     row_counts = {}
                     for row in rows:
                         schema_name, table_name, table_type = row
                         try:
-                            # Use proper escaping for identifiers
                             count_query = text(f'SELECT COUNT(*) FROM "{schema_name}"."{table_name}"')
                             count_result = await session.execute(count_query)
                             count = count_result.scalar()
                             row_counts[f"{schema_name}.{table_name}"] = count if count is not None else 0
                         except Exception as e:
-                            # If count fails (e.g., for complex views), default to 0
                             logger.debug(f"Could not count rows for {schema_name}.{table_name}: {str(e)}")
                             row_counts[f"{schema_name}.{table_name}"] = 0
                     break
@@ -312,11 +283,9 @@ class CustomerDatabaseManager:
                 await test_db.close()
                 
             elif connection.database_type == DatabaseType.MYSQL:
-                # Create a temporary connection for schema exploration
                 connection_url = self._build_connection_url(connection)
                 test_db = BaseDatabase(connection_url)
                 
-                # Query to get all tables for MySQL
                 query = text("""
                     SELECT 
                         TABLE_SCHEMA as schema_name,
@@ -335,7 +304,6 @@ class CustomerDatabaseManager:
                     result = await session.execute(query)
                     rows = result.fetchall()
                     
-                    # Get column information for MySQL
                     column_query = text("""
                         SELECT 
                             c.TABLE_SCHEMA,
@@ -354,7 +322,6 @@ class CustomerDatabaseManager:
                     column_result = await session.execute(column_query)
                     column_rows = column_result.fetchall()
                     
-                    # Get actual row counts for MySQL tables and views
                     row_counts = {}
                     for row in rows:
                         schema_name, table_name, table_type = row
@@ -364,7 +331,6 @@ class CustomerDatabaseManager:
                             count = count_result.scalar()
                             row_counts[f"{schema_name}.{table_name}"] = count
                         except Exception as e:
-                            # If count fails (e.g., for complex views), default to 0
                             logger.debug(f"Could not count rows for {schema_name}.{table_name}: {str(e)}")
                             row_counts[f"{schema_name}.{table_name}"] = 0
                     break
@@ -372,27 +338,22 @@ class CustomerDatabaseManager:
                 await test_db.close()
                 
             elif connection.database_type == DatabaseType.MONGODB:
-                # MongoDB doesn't use SQL, return collections as tables
                 import motor.motor_asyncio
                 
                 if connection.mongodb_connection_string:
                     client = motor.motor_asyncio.AsyncIOMotorClient(connection.mongodb_connection_string)
                 else:
-                    # Build connection string from parts
                     auth_db = connection.mongodb_auth_database or 'admin'
                     connection_string = f"mongodb://{connection.username}:{connection.password}@{connection.host}:{connection.port}/{auth_db}"
                     client = motor.motor_asyncio.AsyncIOMotorClient(connection_string)
                 
                 db = client[connection.database]
                 
-                # Get all collections
                 collection_names = await db.list_collection_names()
                 
-                # Use database name as schema for MongoDB
                 schema_name = connection.database
                 rows = [(schema_name, coll_name, 'collection') for coll_name in collection_names]
                 
-                # Get sample document from each collection to infer schema
                 for coll_name in collection_names:
                     collection = db[coll_name]
                     sample_doc = await collection.find_one()
@@ -400,9 +361,7 @@ class CustomerDatabaseManager:
                     row_counts[f"{schema_name}.{coll_name}"] = doc_count
                     
                     if sample_doc:
-                        # Extract field information from sample document
                         for field_name, field_value in sample_doc.items():
-                            # Determine field type
                             if isinstance(field_value, bool):
                                 field_type = 'boolean'
                             elif isinstance(field_value, int):
@@ -423,29 +382,24 @@ class CustomerDatabaseManager:
                                 coll_name,
                                 field_name,
                                 field_type,
-                                'YES',  # MongoDB fields are always nullable
-                                None,   # No default values in MongoDB
-                                field_name == '_id',  # _id is primary key
-                                False   # Foreign keys not explicit in MongoDB
+                                'YES',
+                                None,
+                                field_name == '_id',
+                                False
                             ))
                 
                 client.close()
                 
             elif connection.database_type == DatabaseType.EXCEL:
-                # Excel doesn't have a traditional schema, return sheets as tables
-                # This would need actual Excel file reading logic
                 schema_name = 'Excel'
-                # For now, return empty schema for Excel
                 rows = []
                 column_rows = []
                 logger.info("Excel schema retrieval not yet implemented")
             
             else:
-                # Unknown database type
                 logger.warning(f"Schema retrieval not implemented for {connection.database_type}")
                 return []
             
-            # Organize data by schema
             for row in rows:
                 schema_name, table_name, table_type = row
                 if schema_name not in schemas:
@@ -463,7 +417,6 @@ class CustomerDatabaseManager:
                     'rowCount': row_counts.get(table_key, 0)
                 }
             
-            # Add column information
             for col_row in column_rows:
                 schema_name = col_row[0]
                 table_name = col_row[1]
@@ -477,7 +430,6 @@ class CustomerDatabaseManager:
                         'isForeign': col_row[7]
                     })
             
-            # Convert to list format
             schema_list = []
             for schema_name, schema_data in schemas.items():
                 schema_list.append({
@@ -497,16 +449,12 @@ class CustomerDatabaseManager:
             sample_data = []
             
             if connection.database_type in [DatabaseType.POSTGRESQL, DatabaseType.SUPABASE, DatabaseType.MYSQL]:
-                # SQL databases use similar query pattern
                 connection_url = self._build_connection_url(connection)
                 test_db = BaseDatabase(connection_url)
                 
-                # Build appropriate query based on database type
                 if connection.database_type == DatabaseType.MYSQL:
-                    # MySQL uses backticks for identifiers
                     query = text(f"SELECT * FROM `{schema_name}`.`{table_name}` LIMIT {limit}")
                 else:
-                    # PostgreSQL/Supabase use double quotes or no quotes
                     query = text(f"SELECT * FROM {schema_name}.{table_name} LIMIT {limit}")
                 
                 async for session in test_db.get_session():
@@ -517,13 +465,11 @@ class CustomerDatabaseManager:
                 
                 await test_db.close()
                 
-                # Convert to list of dictionaries
                 for row in rows:
                     row_dict = {}
                     for i, col_name in enumerate(columns):
                         value = row[i]
-                        # Convert values to JSON-serializable format
-                        if hasattr(value, 'isoformat'):  # datetime objects
+                        if hasattr(value, 'isoformat'):
                             value = value.isoformat()
                         elif isinstance(value, (bytes, memoryview)):
                             value = str(value)
@@ -537,7 +483,6 @@ class CustomerDatabaseManager:
                     sample_data.append(row_dict)
                     
             elif connection.database_type == DatabaseType.MONGODB:
-                # MongoDB sample data
                 import motor.motor_asyncio
                 
                 if connection.mongodb_connection_string:
@@ -550,10 +495,8 @@ class CustomerDatabaseManager:
                 db = client[connection.database or schema_name]
                 collection = db[table_name]
                 
-                # Get sample documents
                 cursor = collection.find().limit(limit)
                 async for document in cursor:
-                    # Convert ObjectId and other MongoDB types to strings
                     doc_dict = {}
                     for key, value in document.items():
                         if hasattr(value, '__str__'):
@@ -565,7 +508,6 @@ class CustomerDatabaseManager:
                 client.close()
                 
             elif connection.database_type == DatabaseType.EXCEL:
-                # Excel sample data would need actual file reading
                 logger.warning("Excel sample data retrieval not yet implemented")
                 sample_data = []
             
@@ -598,37 +540,30 @@ class CustomerDatabaseService:
     async def execute_query(self, connection: DatabaseConnection, sql: str, limit: int = 1000) -> Dict:
         """Execute a SQL query on customer database."""
         try:
-            # Create a temporary connection for query execution
             connection_url = self.manager._build_connection_url(connection)
             
-            # Use longer timeout for cloud databases like Supabase
-            timeout = 60  # 60 seconds (1 minute) for all databases
+            timeout = 60
             if hasattr(connection, 'database_type'):
                 db_type = str(connection.database_type).lower()
                 if 'supabase' in db_type or 'cloud' in db_type:
-                    timeout = 60  # Ensure full minute for cloud databases
+                    timeout = 60
             
             test_db = BaseDatabase(connection_url, timeout=timeout)
             
             import time
             start_time = time.time()
             
-            # Add LIMIT to SELECT queries if not already present
             sql_upper = sql.upper()
             sql_stripped = sql.strip()
             
-            # Check if it's a SELECT query and doesn't already have LIMIT
             if sql_upper.lstrip().startswith('SELECT') and 'LIMIT' not in sql_upper:
-                # Remove trailing semicolon if present
                 if sql_stripped.endswith(';'):
                     sql_without_semicolon = sql_stripped[:-1].rstrip()
                 else:
                     sql_without_semicolon = sql_stripped
                 
-                # Add LIMIT clause
                 sql = f"{sql_without_semicolon} LIMIT {limit}"
             else:
-                # Keep the original SQL
                 sql = sql_stripped
             
             logger.info("Executing customer query", 
@@ -642,27 +577,24 @@ class CustomerDatabaseService:
                 columns = result.keys() if hasattr(result, 'keys') else []
                 break
             
-            execution_time = (time.time() - start_time) * 1000  # Convert to ms
+            execution_time = (time.time() - start_time) * 1000
             
-            # Record database metrics
             operation = "SELECT" if sql_upper.lstrip().startswith('SELECT') else "OTHER"
             DatabaseMetrics.record_query(
                 operation=operation,
-                table="customer_db",  # You might want to parse the table name from SQL
-                duration=execution_time / 1000,  # Convert back to seconds for metrics
+                table="customer_db",
+                duration=execution_time / 1000,
                 success=True
             )
             
             await test_db.close()
             
-            # Convert rows to list of dictionaries
             data = []
             for row in rows:
                 row_dict = {}
                 for i, col_name in enumerate(columns):
                     value = row[i]
-                    # Convert values to JSON-serializable format
-                    if hasattr(value, 'isoformat'):  # datetime objects
+                    if hasattr(value, 'isoformat'):
                         value = value.isoformat()
                     elif isinstance(value, (bytes, memoryview)):
                         value = str(value)
@@ -687,11 +619,10 @@ class CustomerDatabaseService:
         except Exception as e:
             error_msg = str(e)
             logger.error("Query execution failed", 
-                        sql=sql[:500] if sql else "None",  # Log more of the SQL for debugging
+                        sql=sql[:500] if sql else "None",
                         error=error_msg,
                         error_type=type(e).__name__)
             
-            # Record failed database metrics
             operation = "SELECT" if sql.upper().lstrip().startswith('SELECT') else "OTHER"
             DatabaseMetrics.record_query(
                 operation=operation,
@@ -700,7 +631,6 @@ class CustomerDatabaseService:
                 success=False
             )
             
-            # Provide more specific error messages
             if "syntax error" in error_msg.lower() and "LIMIT" in error_msg:
                 raise DatabaseConnectionError(f"SQL syntax error near LIMIT clause. Original error: {error_msg}")
             elif "syntax error" in error_msg.lower():
@@ -709,5 +639,4 @@ class CustomerDatabaseService:
                 raise DatabaseConnectionError(f"Query execution failed: {error_msg}")
 
 
-# Global instance
 customer_db_manager = CustomerDatabaseManager()

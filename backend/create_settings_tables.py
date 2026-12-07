@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-"""
-Script to create settings tables in the database
-"""
+"""Script to create settings tables in the database"""
 
 import asyncio
 import sys
@@ -21,9 +19,7 @@ from infrastructure.database.models.settings_model import (
 async def create_settings_tables():
     """Create settings tables if they don't exist"""
     try:
-        # Create tables
         async with internal_db.engine.begin() as conn:
-            # Create only the settings tables
             await conn.run_sync(Base.metadata.create_all, tables=[
                 SettingsModel.__table__,
                 SettingsHistoryModel.__table__,
@@ -32,7 +28,6 @@ async def create_settings_tables():
         
         print("✅ Settings tables created successfully")
         
-        # Verify tables exist
         from sqlalchemy import text
         async with internal_db.engine.connect() as conn:
             result = await conn.execute(

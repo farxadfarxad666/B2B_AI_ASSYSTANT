@@ -140,7 +140,6 @@ class AdminService {
     return response.data;
   }
 
-  // User Management
   async getUsers(params?: string): Promise<PaginatedResponse<AdminUser>> {
     const url = params ? `${this.baseUrl}/users?${params}` : `${this.baseUrl}/users`;
     const response = await api.get(url);
@@ -166,7 +165,6 @@ class AdminService {
     await api.delete(`${this.baseUrl}/users/${userId}`);
   }
 
-  // Tenant Management
   async getTenants(params?: string): Promise<PaginatedResponse<AdminTenant>> {
     const url = params ? `${this.baseUrl}/tenants?${params}` : `${this.baseUrl}/tenants`;
     const response = await api.get(url);
@@ -192,21 +190,18 @@ class AdminService {
     await api.delete(`${this.baseUrl}/tenants/${tenantId}`);
   }
 
-  // Connection Management
   async getConnections(params?: string): Promise<PaginatedResponse<AdminConnection>> {
     const url = params ? `${this.baseUrl}/connections?${params}` : `${this.baseUrl}/connections`;
     const response = await api.get(url);
     return response.data;
   }
 
-  // Query History
   async getQueries(params?: string): Promise<PaginatedResponse<AdminQuery>> {
     const url = params ? `${this.baseUrl}/queries?${params}` : `${this.baseUrl}/queries`;
     const response = await api.get(url);
     return response.data;
   }
 
-  // Bulk Operations
   async bulkUpdateUsers(userIds: string[], action: string): Promise<any> {
     const response = await api.post(`${this.baseUrl}/users/bulk`, {
       user_ids: userIds,
@@ -215,7 +210,6 @@ class AdminService {
     return response.data;
   }
 
-  // System Operations
   async exportUsers(): Promise<Blob> {
     const response = await api.get(`${this.baseUrl}/export/users`, {
       responseType: 'blob'
@@ -230,7 +224,6 @@ class AdminService {
     return response.data;
   }
 
-  // Activity Logs (future implementation)
   async getActivityLogs(params?: string): Promise<any> {
     const url = params ? `${this.baseUrl}/logs?${params}` : `${this.baseUrl}/logs`;
     const response = await api.get(url);

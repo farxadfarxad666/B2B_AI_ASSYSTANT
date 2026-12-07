@@ -168,7 +168,6 @@ const QueryHistory: React.FC = () => {
     }
 
     if (typeFilter !== 'all') {
-      // If query_type is not set in the data, default to 'query' type
       filtered = filtered.filter(q => {
         const queryType = q.query_type || 'query';
         console.log(`Query type for "${q.question}": ${q.query_type} -> defaulted to: ${queryType}`);
@@ -222,11 +221,9 @@ const QueryHistory: React.FC = () => {
     try {
       setExportingQuery(query.id);
       
-      // Fetch full query details with results
       const response = await api.get(`/queries/${query.id}`);
       const queryData = response.data;
       
-      // Prepare export data
       const exportData = {
         query: query.question,
         status: query.status,
@@ -237,7 +234,6 @@ const QueryHistory: React.FC = () => {
         data: queryData.data || queryData.result || []
       };
       
-      // Convert to CSV
       let csv = `Query: ${exportData.query}\n`;
       csv += `Status: ${exportData.status}\n`;
       csv += `Date: ${new Date(exportData.created_at).toLocaleString()}\n`;
@@ -248,7 +244,6 @@ const QueryHistory: React.FC = () => {
         csv += `SQL Query:\n${exportData.generated_sql}\n\n`;
       }
       
-      // Add data if available
       if (exportData.data && Array.isArray(exportData.data) && exportData.data.length > 0) {
         const headers = Object.keys(exportData.data[0]);
         csv += headers.join(',') + '\n';
@@ -257,7 +252,6 @@ const QueryHistory: React.FC = () => {
         });
       }
       
-      // Download file
       const blob = new Blob([csv], { type: 'text/csv' });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -278,10 +272,8 @@ const QueryHistory: React.FC = () => {
     try {
       setSharingQuery(query.id);
       
-      // Create shareable link
       const shareUrl = `${window.location.origin}/query/${query.id}`;
       
-      // Try to use native share API if available
       if (navigator.share) {
         await navigator.share({
           title: `Query: ${query.question}`,
@@ -289,7 +281,6 @@ const QueryHistory: React.FC = () => {
           url: shareUrl
         });
       } else {
-        // Fallback to copying to clipboard
         await navigator.clipboard.writeText(shareUrl);
         alert('Share link copied to clipboard!');
       }
@@ -304,7 +295,6 @@ const QueryHistory: React.FC = () => {
     try {
       const textToCopy = query.generated_sql || query.question;
       await navigator.clipboard.writeText(textToCopy);
-      // You could add a toast notification here
       console.log('Query copied to clipboard');
     } catch (error) {
       console.error('Error copying query:', error);
@@ -312,7 +302,6 @@ const QueryHistory: React.FC = () => {
     }
   };
 
-  // Helper functions to get display labels
   const getStatusLabel = (value: string) => {
     const statusLabels: Record<string, string> = {
       all: t('messageHistory.allStatus'),
@@ -346,20 +335,17 @@ const QueryHistory: React.FC = () => {
     return dateLabels[value] || t('messageHistory.allTime');
   };
 
-  // Pagination logic
   const totalPages = Math.ceil(filteredQueries.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
   const paginatedQueries = filteredQueries.slice(startIndex, endIndex);
 
-  // Reset to first page when filters change
   useEffect(() => {
     setCurrentPage(1);
   }, [searchTerm, statusFilter, typeFilter, dateFilter]);
 
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
-    // Scroll to top of list
     window.scrollTo({ top: 200, behavior: 'smooth' });
   };
 
@@ -453,7 +439,6 @@ const QueryHistory: React.FC = () => {
   return (
     <TooltipProvider>
       <div className="container mx-auto p-6 max-w-7xl">
-        {/* Header with gradient background */}
         <div className="mb-8 relative">
           <div className="absolute inset-0 bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-pink-500/10 rounded-3xl blur-3xl" />
           <div className="relative">
@@ -488,7 +473,6 @@ const QueryHistory: React.FC = () => {
           </div>
         </div>
 
-        {/* Filters with colorful design */}
         <Card className={cn(
           "mb-6 border-0 shadow-lg",
           resolvedTheme === 'cosmic' 
@@ -599,7 +583,6 @@ const QueryHistory: React.FC = () => {
           </CardContent>
         </Card>
 
-        {/* Query List with colorful cards */}
         <div className="h-[calc(100vh-320px)] overflow-y-auto custom-scrollbar">
           <div className="space-y-4 pr-2 pb-4">
             {filteredQueries.length === 0 ? (
@@ -658,7 +641,6 @@ const QueryHistory: React.FC = () => {
                   <CardContent className="p-6 relative">
                     <div className="flex items-start justify-between">
                       <div className="flex-1 space-y-3">
-                        {/* Query Header with colorful badges */}
                         <div className="flex items-center gap-3">
                           <div className="flex items-center gap-2">
                             {getQueryTypeIcon(query.query_type)}
@@ -688,7 +670,6 @@ const QueryHistory: React.FC = () => {
                           </h3>
                         </div>
 
-                        {/* Status and Meta with colorful elements */}
                         <div className="flex items-center gap-4 text-sm">
                           <div className="flex items-center gap-1.5">
                             {getStatusIcon(query.status)}
@@ -721,14 +702,12 @@ const QueryHistory: React.FC = () => {
                           )}
                         </div>
 
-                        {/* Timestamp with gradient */}
                         <div className="text-sm text-muted-foreground flex items-center gap-1.5">
                           <Clock className="h-3 w-3 text-purple-500" />
                           {formatDate(query.created_at)}
                         </div>
                       </div>
 
-                      {/* Actions with colorful buttons */}
                       <div className="flex items-center gap-2 ml-4">
                         <Tooltip>
                           <TooltipTrigger asChild>
@@ -828,7 +807,6 @@ const QueryHistory: React.FC = () => {
           </div>
         </div>
 
-        {/* Pagination with colorful gradient */}
         {totalPages > 1 && (
           <div className="mt-6">
             <Pagination>
@@ -844,26 +822,22 @@ const QueryHistory: React.FC = () => {
                   </>
                 )}
 
-                {/* Page numbers */}
                 {(() => {
                   const pages = [];
                   const showEllipsisStart = currentPage > 3;
                   const showEllipsisEnd = currentPage < totalPages - 2;
 
                   if (totalPages <= 7) {
-                    // Show all pages if total is 7 or less
                     for (let i = 1; i <= totalPages; i++) {
                       pages.push(i);
                     }
                   } else {
-                    // Always show first page
                     pages.push(1);
 
                     if (showEllipsisStart && currentPage > 4) {
                       pages.push('ellipsis-start');
                     }
 
-                    // Show pages around current page
                     const start = Math.max(2, currentPage - 1);
                     const end = Math.min(totalPages - 1, currentPage + 1);
                     
@@ -877,7 +851,6 @@ const QueryHistory: React.FC = () => {
                       pages.push('ellipsis-end');
                     }
 
-                    // Always show last page
                     if (!pages.includes(totalPages)) {
                       pages.push(totalPages);
                     }
@@ -920,7 +893,6 @@ const QueryHistory: React.FC = () => {
           </div>
         )}
 
-        {/* Delete Confirmation Dialog with gradient */}
         <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
           <AlertDialogContent className="border-0 shadow-2xl">
             <div className="absolute inset-0 bg-gradient-to-br from-rose-500/10 to-red-500/10 rounded-lg" />

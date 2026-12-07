@@ -72,14 +72,11 @@ const ConnectionTestModal: React.FC<ConnectionTestModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
-      {/* Backdrop */}
       <div className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-300"></div>
       
-      {/* Modal */}
       <div className="flex min-h-full items-center justify-center p-4">
         <div className="relative w-full max-w-lg transform rounded-2xl bg-white shadow-2xl transition-all duration-500 ease-out scale-100 opacity-100">
           
-          {/* Loading State */}
           {isLoading && (
             <div className="p-8 text-center">
               <div className="relative mx-auto w-20 h-20 mb-6">
@@ -97,10 +94,8 @@ const ConnectionTestModal: React.FC<ConnectionTestModalProps> = ({
             </div>
           )}
 
-          {/* Success State */}
           {!isLoading && result?.success && (
             <div className="p-8">
-              {/* Success Header */}
               <div className="text-center mb-6">
                 <div className={`relative mx-auto w-20 h-20 mb-4 transition-all duration-1000 ${animateSuccess ? 'scale-110' : 'scale-100'}`}>
                   <div className="absolute inset-0 rounded-full bg-gradient-to-br from-emerald-400 via-green-500 to-teal-600 shadow-lg animate-pulse"></div>
@@ -118,10 +113,8 @@ const ConnectionTestModal: React.FC<ConnectionTestModalProps> = ({
                 <p className="text-gray-600">{t('connection.databaseReady')}</p>
               </div>
 
-              {/* Connection Stats */}
               {showStats && (
                 <div className="space-y-4 animate-fade-in">
-                  {/* Response Time */}
                   <div className={`p-4 rounded-xl border ${speedInfo.bgColor} transition-all duration-500 transform hover:scale-105`}>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center space-x-3">
@@ -151,7 +144,6 @@ const ConnectionTestModal: React.FC<ConnectionTestModalProps> = ({
                     </div>
                   </div>
 
-                  {/* Database Info */}
                   {result.database_info && (
                     <div className="grid grid-cols-2 gap-3">
                       <div className="p-3 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl border border-blue-100">
@@ -172,7 +164,6 @@ const ConnectionTestModal: React.FC<ConnectionTestModalProps> = ({
                     </div>
                   )}
 
-                  {/* Performance Indicators */}
                   <div className="flex items-center justify-center space-x-6 py-4 bg-gradient-to-r from-emerald-50 via-teal-50 to-blue-50 rounded-xl border border-emerald-100">
                     <div className="text-center">
                       <div className="w-8 h-8 bg-emerald-500 rounded-full flex items-center justify-center mx-auto mb-1">
@@ -196,7 +187,6 @@ const ConnectionTestModal: React.FC<ConnectionTestModalProps> = ({
                 </div>
               )}
 
-              {/* Action Button */}
               <div className="mt-6 flex justify-center">
                 <button
                   onClick={onClose}
@@ -209,7 +199,6 @@ const ConnectionTestModal: React.FC<ConnectionTestModalProps> = ({
             </div>
           )}
 
-          {/* Error State */}
           {!isLoading && result && !result.success && (
             <div className="p-8 text-center">
               <div className="relative mx-auto w-20 h-20 mb-4">

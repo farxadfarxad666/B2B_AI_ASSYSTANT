@@ -1,6 +1,4 @@
-"""
-Database Schema Cache Service - Caches and manages database schemas for improved query generation
-"""
+"""Database Schema Cache Service - Caches and manages database schemas for improved query generation"""
 import json
 import os
 from typing import Dict, List, Any, Optional
@@ -72,20 +70,16 @@ class DatabaseSchema:
 class SchemaCacheService:
     """Service for caching and managing database schemas"""
     
-    # Use /app/cache for Docker container or local cache directory
     CACHE_DIR = Path("/app/cache/schemas") if Path("/app").exists() else Path("cache/schemas")
-    CACHE_EXPIRY_DAYS = 7  # Refresh schema every 7 days for cloud databases
+    CACHE_EXPIRY_DAYS = 7
     
-    # Configurable validation thresholds based on environment
     VALIDATION_THRESHOLD = {
-        'strict': 0.95,     # 95% match required (production)
-        'moderate': 0.85,   # 85% match required (staging)
-        'flexible': 0.70,   # 70% match required (development)
-        'minimal': 0.50     # 50% match required (current workaround)
+        'strict': 0.95,
+        'moderate': 0.85,
+        'flexible': 0.70,
+        'minimal': 0.50
     }
     
-    # Default to minimal to handle schema mismatches during development
-    # This allows up to 50% difference in table/column counts
     CURRENT_THRESHOLD = 'minimal'
     
     def __init__(self, connection_repository: ConnectionRepository):
@@ -99,7 +93,6 @@ class SchemaCacheService:
     
     def get_cache_file_path(self, database_name: str, connection_id: UUID) -> Path:
         """Get cache file path for a database"""
-        # Use connection_id in filename to handle multiple connections to same DB name
         safe_name = database_name.replace('/', '_').replace('\\', '_')
         return self.CACHE_DIR / f"{safe_name}_{connection_id}_schema.json"
     
@@ -112,7 +105,6 @@ class SchemaCacheService:
         """Get cached schema or discover it if not available or expired with triple verification"""
         
         try:
-            # Get connection details
             connection = await self.connection_repository.get_by_id(connection_id)
             if not connection:
                 logger.error("Connection not found", connection_id=connection_id)
@@ -120,22 +112,18 @@ class SchemaCacheService:
             
             cache_file = self.get_cache_file_path(connection.database_name, connection_id)
             
-            # Check if cache exists and is valid
             if not force_refresh and cache_file.exists():
                 schema = self.load_cached_schema(cache_file)
                 if schema and not self.is_schema_expired(schema):
-                    # For cloud databases (Supabase, etc.), trust the cache without validation
                     is_cloud_db = self._is_cloud_database(connection)
                     
                     if is_cloud_db:
-                        # Skip validation for cloud databases - trust the cache
                         logger.info("Using cached schema (cloud database, skipping validation)", 
                                   database=connection.database_name,
                                   cached_at=schema.discovered_at,
                                   age_hours=(datetime.now() - schema.discovered_at).total_seconds() / 3600)
                         return schema
                     else:
-                        # For local databases, do quick validation
                         is_valid = await self.verify_schema_validity(connection, schema)
                         if is_valid:
                             logger.info("Using cached schema (verified)", 
@@ -146,13 +134,11 @@ class SchemaCacheService:
                             logger.warning("Cached schema validation failed, will rediscover",
                                          database=connection.database_name)
             
-            # Discover schema with retries and verification
             logger.info("Starting robust schema discovery with verification", 
                        database=connection.database_name,
                        force_refresh=force_refresh,
                        max_retries=max_retries)
             
-            # Start progress tracking
             discovery_id = discovery_progress.start_discovery(
                 connection_id, 
                 connection.database_name
@@ -165,7 +151,6 @@ class SchemaCacheService:
                 logger.info(f"Schema discovery attempt {attempt + 1}/{max_retries}",
                           database=connection.database_name)
                 
-                # Update progress
                 discovery_progress.update_progress(
                     discovery_id,
                     f"attempt_{attempt + 1}",
@@ -175,13 +160,11 @@ class SchemaCacheService:
                 )
                 
                 try:
-                    # Discover schema
                     discovered_schema = await self.discover_database_schema(connection, discovery_id)
                     
                     if discovered_schema:
                         discovery_attempts.append(discovered_schema)
                         
-                        # Update progress
                         discovery_progress.update_progress(
                             discovery_id,
                             f"verification_{attempt + 1}",
@@ -192,7 +175,6 @@ class SchemaCacheService:
                             }
                         )
                         
-                        # Verify the discovered schema
                         verification_result = await self.verify_discovered_schema(
                             connection, 
                             discovered_schema,
@@ -205,25 +187,21 @@ class SchemaCacheService:
                                       verification_details=verification_result)
                             schema = discovered_schema
                             
-                            # If this is not the first attempt, compare with previous attempts
                             if len(discovery_attempts) > 1:
                                 consistency_check = self.check_schema_consistency(discovery_attempts)
                                 if not consistency_check['is_consistent']:
                                     logger.warning("Schema inconsistency detected between attempts",
                                                  details=consistency_check['differences'])
-                                    # Continue to next attempt
                                     continue
                             
-                            # Schema is valid and consistent
                             break
                         else:
                             logger.warning(f"Schema verification failed on attempt {attempt + 1}",
                                          database=connection.database_name,
                                          issues=verification_result.get('issues', []))
                     
-                    # Add delay between attempts
                     if attempt < max_retries - 1:
-                        await asyncio.sleep(2 ** attempt)  # Exponential backoff: 1s, 2s, 4s
+                        await asyncio.sleep(2 ** attempt)
                         
                 except Exception as e:
                     logger.error(f"Schema discovery attempt {attempt + 1} failed",
@@ -234,7 +212,6 @@ class SchemaCacheService:
                     continue
             
             if schema:
-                # Update progress for final validation
                 discovery_progress.update_progress(
                     discovery_id,
                     "final_validation",
@@ -242,14 +219,11 @@ class SchemaCacheService:
                     progress_percentage=90
                 )
                 
-                # Final validation before caching
                 final_validation = await self.perform_final_schema_validation(connection, schema)
                 
                 if final_validation['is_valid']:
-                    # Cache the verified schema
                     self.save_schema_to_cache(schema, cache_file)
                     
-                    # Complete progress tracking
                     discovery_progress.complete_discovery(
                         discovery_id,
                         success=True,
@@ -295,10 +269,7 @@ class SchemaCacheService:
         """Discover complete database schema"""
         
         try:
-            # Check if it's Supabase and handle specially
             if connection.database_type == DatabaseType.SUPABASE or connection.database_type.lower() == 'supabase':
-                # Supabase is PostgreSQL-based, create connection with Supabase fields
-                # For Supabase, use supabase_key as the password
                 actual_password = getattr(connection, 'supabase_key', None) or connection.password
                 
                 db_connection = DatabaseConnection(
@@ -307,15 +278,12 @@ class SchemaCacheService:
                     port=connection.port,
                     database=connection.database_name,
                     username=connection.username,
-                    password=actual_password,  # Use supabase_key as password
-                    # Add Supabase-specific fields to pass validation
+                    password=actual_password,
                     supabase_url=getattr(connection, 'supabase_url', None) or f"https://{connection.host}",
                     supabase_key=actual_password or "dummy_key"
                 )
-                # Use PostgreSQL discovery since Supabase is PostgreSQL
                 return await self.discover_postgresql_schema(db_connection, connection.database_name)
             else:
-                # Regular database connection
                 db_connection = DatabaseConnection(
                     database_type=connection.database_type,
                     host=connection.host,
@@ -348,7 +316,6 @@ class SchemaCacheService:
         """Discover PostgreSQL database schema"""
         
         try:
-            # Query to get all tables with their schemas
             tables_query = """
             SELECT 
                 n.nspname as schema_name,
@@ -362,7 +329,6 @@ class SchemaCacheService:
             ORDER BY n.nspname, c.relname
             """
             
-            # Query to get column information
             columns_query = """
             SELECT 
                 n.nspname as schema_name,
@@ -401,7 +367,6 @@ class SchemaCacheService:
             ORDER BY n.nspname, c.relname, a.attnum
             """
             
-            # Query to get relationships
             relationships_query = """
             SELECT 
                 tc.table_schema as schema_name,
@@ -421,7 +386,6 @@ class SchemaCacheService:
             WHERE tc.constraint_type = 'FOREIGN KEY'
             """
             
-            # Query to get views
             views_query = """
             SELECT 
                 schemaname as schema_name,
@@ -432,22 +396,18 @@ class SchemaCacheService:
             ORDER BY schemaname, viewname
             """
             
-            # Execute queries
             tables_result = await self.db_service.execute_query(db_connection, tables_query)
             columns_result = await self.db_service.execute_query(db_connection, columns_query)
             relationships_result = await self.db_service.execute_query(db_connection, relationships_query)
             views_result = await self.db_service.execute_query(db_connection, views_query)
             
-            # Process results into schema structure
             schemas: Dict[str, List[TableInfo]] = {}
             
-            # Group tables by schema
             for table_row in tables_result.get('rows', []):
                 schema_name = table_row['schema_name']
                 table_name = table_row['table_name']
                 full_name = f"{schema_name}.{table_name}"
                 
-                # Get columns for this table
                 table_columns = []
                 primary_keys = []
                 foreign_keys = []
@@ -477,11 +437,8 @@ class SchemaCacheService:
                                 'references_column': column.foreign_key_column
                             })
                 
-                # Get sample data (limit to 3 rows for space)
-                # SKIP SAMPLING FOR CLOUD DATABASES - TOO SLOW!
                 sample_data = []
                 
-                # Only sample data for local databases (not Supabase/cloud)
                 is_cloud_db = (
                     db_connection.database_type == DatabaseType.SUPABASE or
                     'supabase' in str(db_connection.host).lower() or
@@ -506,7 +463,7 @@ class SchemaCacheService:
                     columns=table_columns,
                     primary_keys=primary_keys,
                     foreign_keys=foreign_keys,
-                    indexes=[],  # Could be expanded with index query
+                    indexes=[],
                     row_count=table_row.get('row_count', 0),
                     sample_data=sample_data,
                     description=table_row.get('table_description')
@@ -516,7 +473,6 @@ class SchemaCacheService:
                     schemas[schema_name] = []
                 schemas[schema_name].append(table_info)
             
-            # Process relationships
             relationships = []
             for rel_row in relationships_result.get('rows', []):
                 relationships.append({
@@ -527,21 +483,18 @@ class SchemaCacheService:
                     'constraint_name': rel_row['constraint_name']
                 })
             
-            # Process views
             views = []
             for view_row in views_result.get('rows', []):
                 views.append({
                     'schema': view_row['schema_name'],
                     'name': view_row['view_name'],
-                    'definition': view_row.get('view_definition', '')[:500]  # Truncate long definitions
+                    'definition': view_row.get('view_definition', '')[:500]
                 })
             
-            # Get database version
             version_query = "SELECT version()"
             version_result = await self.db_service.execute_query(db_connection, version_query)
             db_version = version_result.get('rows', [{}])[0].get('version', 'Unknown')
             
-            # Calculate statistics
             total_tables = sum(len(tables) for tables in schemas.values())
             total_columns = sum(len(table.columns) for tables in schemas.values() for table in tables)
             total_relationships = len(relationships)
@@ -552,8 +505,8 @@ class SchemaCacheService:
                 version=db_version,
                 schemas=schemas,
                 views=views,
-                stored_procedures=[],  # PostgreSQL uses functions instead
-                functions=[],  # Could be expanded with function query
+                stored_procedures=[],
+                functions=[],
                 relationships=relationships,
                 statistics={
                     'total_schemas': len(schemas),
@@ -579,8 +532,6 @@ class SchemaCacheService:
         database_name: str
     ) -> Optional[DatabaseSchema]:
         """Discover MySQL database schema"""
-        # Similar implementation for MySQL
-        # This would use INFORMATION_SCHEMA queries specific to MySQL
         logger.info("MySQL schema discovery not yet implemented")
         return None
     
@@ -590,8 +541,6 @@ class SchemaCacheService:
         database_name: str
     ) -> Optional[DatabaseSchema]:
         """Discover SQL Server database schema"""
-        # Similar implementation for SQL Server
-        # This would use sys.tables, sys.columns, etc.
         logger.info("SQL Server schema discovery not yet implemented")
         return None
     
@@ -606,14 +555,12 @@ class SchemaCacheService:
                     'column_count': len(table.columns)
                 })
         
-        # Sort by row count and return top N
         all_tables.sort(key=lambda x: x['row_count'], reverse=True)
         return all_tables[:limit]
     
     def save_schema_to_cache(self, schema: DatabaseSchema, cache_file: Path):
         """Save schema to cache file"""
         try:
-            # Convert dataclasses to dict for JSON serialization
             schema_dict = self.schema_to_dict(schema)
             
             with open(cache_file, 'w') as f:
@@ -630,7 +577,6 @@ class SchemaCacheService:
             with open(cache_file, 'r') as f:
                 schema_dict = json.load(f)
             
-            # Convert dict back to dataclasses
             return self.dict_to_schema(schema_dict)
             
         except Exception as e:
@@ -639,7 +585,6 @@ class SchemaCacheService:
     
     def is_schema_expired(self, schema: DatabaseSchema) -> bool:
         """Check if cached schema is expired"""
-        # Use longer expiry for cloud databases
         is_cloud = any([
             'supabase' in schema.database_type.lower(),
             'cloud' in schema.database_name.lower(),
@@ -647,10 +592,8 @@ class SchemaCacheService:
         ])
         
         if is_cloud:
-            # Cloud databases: use 7 day expiry (schemas rarely change)
             expiry_date = schema.last_updated + timedelta(days=7)
         else:
-            # Local databases: use 1 day expiry
             expiry_date = schema.last_updated + timedelta(days=1)
         
         is_expired = datetime.now() > expiry_date
@@ -679,7 +622,6 @@ class SchemaCacheService:
             'schemas': {}
         }
         
-        # Convert TableInfo objects
         for schema_name, tables in schema.schemas.items():
             schema_dict['schemas'][schema_name] = []
             for table in tables:
@@ -696,7 +638,6 @@ class SchemaCacheService:
                     'columns': []
                 }
                 
-                # Convert TableColumn objects
                 for column in table.columns:
                     table_dict['columns'].append(asdict(column))
                 
@@ -711,12 +652,10 @@ class SchemaCacheService:
         for schema_name, tables_list in schema_dict['schemas'].items():
             schemas[schema_name] = []
             for table_dict in tables_list:
-                # Convert columns
                 columns = []
                 for col_dict in table_dict['columns']:
                     columns.append(TableColumn(**col_dict))
                 
-                # Create TableInfo
                 table_info = TableInfo(
                     schema_name=table_dict['schema_name'],
                     table_name=table_dict['table_name'],
@@ -758,7 +697,7 @@ Tables by Schema:
 """
         for schema_name, tables in schema.schemas.items():
             summary += f"\n{schema_name}:"
-            for table in tables[:10]:  # Limit to first 10 tables per schema
+            for table in tables[:10]:
                 summary += f"\n  - {table.table_name} ({len(table.columns)} columns, {table.row_count or 'unknown'} rows)"
                 if table.primary_keys:
                     summary += f"\n    Primary Keys: {', '.join(table.primary_keys)}"
@@ -770,7 +709,7 @@ Tables by Schema:
         
         if schema.relationships:
             summary += f"\n\nKey Relationships:"
-            for rel in schema.relationships[:10]:  # Show first 10 relationships
+            for rel in schema.relationships[:10]:
                 summary += f"\n  - {rel['from_table']}.{rel['from_column']} -> {rel['to_table']}.{rel['to_column']}"
         
         return summary
@@ -781,7 +720,6 @@ Tables by Schema:
         
         for schema_name, tables in schema.schemas.items():
             for table in tables:
-                # Check if this table is relevant
                 if any(rel_table.lower() in table.full_name.lower() or 
                       rel_table.lower() in table.table_name.lower() 
                       for rel_table in relevant_tables):
@@ -804,7 +742,7 @@ Tables by Schema:
                     if table.sample_data and len(table.sample_data) > 0:
                         context += f"\nSample Data (first row):"
                         sample = table.sample_data[0]
-                        for key, value in list(sample.items())[:5]:  # Show first 5 columns
+                        for key, value in list(sample.items())[:5]:
                             context += f"\n  - {key}: {value}"
         
         return context
@@ -812,7 +750,6 @@ Tables by Schema:
     async def verify_schema_validity(self, connection, schema: DatabaseSchema) -> bool:
         """Verify if cached schema is still valid against the database"""
         try:
-            # Handle Supabase connections specially
             if connection.database_type == DatabaseType.SUPABASE or connection.database_type.lower() == 'supabase':
                 actual_password = getattr(connection, 'supabase_key', None) or connection.password
                 db_connection = DatabaseConnection(
@@ -835,7 +772,6 @@ Tables by Schema:
                     password=connection.password
                 )
             
-            # Quick validation: Check table count
             count_query = """
             SELECT COUNT(*) as table_count 
             FROM information_schema.tables 
@@ -874,7 +810,6 @@ Tables by Schema:
         }
         
         try:
-            # Check 1: Minimum table count
             table_count = sum(len(tables) for tables in schema.schemas.values())
             if table_count == 0:
                 verification_result['is_valid'] = False
@@ -882,36 +817,31 @@ Tables by Schema:
             else:
                 verification_result['checks_passed'].append(f"Found {table_count} tables")
             
-            # Check 2: Dynamic schema check - no hardcoded schema names!
             actual_schemas = list(schema.schemas.keys())
             
-            # Just verify we have at least one schema (could be 'public', 'auth', etc.)
             if len(actual_schemas) > 0:
                 verification_result['checks_passed'].append(f"Found {len(actual_schemas)} schemas: {', '.join(actual_schemas[:5])}")
             else:
                 verification_result['is_valid'] = False
                 verification_result['issues'].append("No schemas discovered")
             
-            # Check 3: Column count sanity check
             total_columns = sum(
                 len(table.columns) 
                 for tables in schema.schemas.values() 
                 for table in tables
             )
             
-            if total_columns < 50:  # AdventureWorks should have way more than 50 columns
+            if total_columns < 50:
                 verification_result['is_valid'] = False
                 verification_result['issues'].append(f"Too few columns discovered: {total_columns}")
             else:
                 verification_result['checks_passed'].append(f"Found {total_columns} columns")
             
-            # Check 4: Foreign key relationships exist
             if schema.relationships and len(schema.relationships) > 0:
                 verification_result['checks_passed'].append(f"Found {len(schema.relationships)} relationships")
             else:
                 verification_result['issues'].append("No foreign key relationships found")
             
-            # Check 5: Sample data availability
             tables_with_sample_data = sum(
                 1 for tables in schema.schemas.values() 
                 for table in tables 
@@ -921,14 +851,11 @@ Tables by Schema:
             if tables_with_sample_data > 0:
                 verification_result['checks_passed'].append(f"{tables_with_sample_data} tables have sample data")
             
-            # Check 6: Dynamic validation - no hardcoded tables!
-            # Just verify we have SOME tables, not specific ones
             all_tables = []
             for schema_name, tables in schema.schemas.items():
                 for table in tables:
                     all_tables.append(table.full_name)
             
-            # Dynamic check: just ensure we discovered tables
             if len(all_tables) > 0:
                 verification_result['checks_passed'].append(f"Discovered {len(all_tables)} tables")
             else:
@@ -952,7 +879,6 @@ Tables by Schema:
         if len(attempts) < 2:
             return result
         
-        # Compare table counts
         table_counts = [
             sum(len(tables) for tables in attempt.schemas.values())
             for attempt in attempts
@@ -962,7 +888,6 @@ Tables by Schema:
             result['is_consistent'] = False
             result['differences'].append(f"Table count varies: {table_counts}")
         
-        # Compare column counts
         column_counts = [
             attempt.statistics.get('total_columns', 0)
             for attempt in attempts
@@ -972,7 +897,6 @@ Tables by Schema:
             result['is_consistent'] = False
             result['differences'].append(f"Column count varies: {column_counts}")
         
-        # Compare schema names
         schema_sets = [
             set(attempt.schemas.keys())
             for attempt in attempts
@@ -999,7 +923,6 @@ Tables by Schema:
         }
         
         try:
-            # Handle Supabase connections specially
             if connection.database_type == DatabaseType.SUPABASE or connection.database_type.lower() == 'supabase':
                 actual_password = getattr(connection, 'supabase_key', None) or connection.password
                 db_connection = DatabaseConnection(
@@ -1022,7 +945,6 @@ Tables by Schema:
                     password=connection.password
                 )
             
-            # Validation 1: Cross-check table count with database
             count_query = """
             SELECT 
                 COUNT(*) as actual_tables,
@@ -1046,7 +968,6 @@ Tables by Schema:
                         f"Table count mismatch: DB has {actual_tables}, cache has {cached_tables}"
                     )
             
-            # Validation 2: Verify column count
             column_query = """
             SELECT COUNT(*) as actual_columns
             FROM information_schema.columns
@@ -1058,7 +979,7 @@ Tables by Schema:
                 actual_columns = result['rows'][0].get('actual_columns', 0)
                 cached_columns = schema.statistics.get('total_columns', 0)
                 
-                if abs(actual_columns - cached_columns) <= 5:  # Allow small variance
+                if abs(actual_columns - cached_columns) <= 5:
                     validation_result['validations_passed'].append(
                         f"Column count verified: ~{actual_columns}"
                     )
@@ -1068,9 +989,7 @@ Tables by Schema:
                         f"Column count mismatch: DB has {actual_columns}, cache has {cached_columns}"
                     )
             
-            # Validation 3: Spot-check a random table's structure
             if schema.schemas:
-                # Pick a random table to verify
                 import random
                 random_schema = random.choice(list(schema.schemas.keys()))
                 if schema.schemas[random_schema]:
@@ -1099,8 +1018,6 @@ Tables by Schema:
                                 f"Column count mismatch in {random_table.full_name}"
                             )
             
-            # Set final validity based on score
-            # Use configurable threshold based on environment
             threshold_name = self.CURRENT_THRESHOLD
             threshold_value = self.VALIDATION_THRESHOLD.get(threshold_name, 0.70) * 100
             validation_result['is_valid'] = validation_result['score'] >= threshold_value
@@ -1120,7 +1037,6 @@ Tables by Schema:
     
     def _is_cloud_database(self, connection) -> bool:
         """Check if this is a cloud database that should use cached schemas without validation"""
-        # Check various indicators of cloud databases
         is_cloud = any([
             connection.database_type == DatabaseType.SUPABASE,
             connection.database_type.lower() == 'supabase',
@@ -1131,8 +1047,8 @@ Tables by Schema:
             'azure' in str(connection.host).lower(),
             'gcp' in str(connection.host).lower(),
             'rds' in str(connection.host).lower(),
-            connection.port == 6543,  # Common Supabase pooler port
-            connection.port == 5432 and 'db.' in str(connection.host),  # Common cloud pattern
+            connection.port == 6543,
+            connection.port == 5432 and 'db.' in str(connection.host),
         ])
         
         if is_cloud:

@@ -74,7 +74,6 @@ export const activityService = {
     return response.data;
   },
 
-  // Helper function to get icon component name for Lucide React
   getIconComponent(activity: Activity): string {
     const iconMap: Record<string, string> = {
       'UserPlus': 'UserPlus',
@@ -98,7 +97,6 @@ export const activityService = {
     return iconMap[activity.icon] || 'Activity';
   },
 
-  // Helper function to get color classes for Tailwind
   getColorClasses(color: string, theme: string = 'light'): { bg: string; text: string; border: string } {
     const colorMap: Record<string, Record<string, { bg: string; text: string; border: string }>> = {
       light: {

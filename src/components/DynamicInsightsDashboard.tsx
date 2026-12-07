@@ -82,11 +82,9 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
   const [showAIAnalysis, setShowAIAnalysis] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  // Dynamically generate tabs based on available data
   const generateDynamicTabs = (): TabData[] => {
     const dynamicTabs: TabData[] = [];
     
-    // If we have visualization data, show simplified tabs
     if (visualizationData && cachedData) {
       return [
         {
@@ -100,14 +98,11 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
     }
     
     if (insights?.data) {
-      // Dynamically detect and create tabs based on actual data
       const dataKeys = Object.keys(insights.data);
       
       dataKeys.forEach((key) => {
-        // TypeScript fix: use type assertion to index insights.data
         if (!(insights.data as Record<string, unknown>)[key] || typeof (insights.data as Record<string, unknown>)[key] !== 'object' || Array.isArray((insights.data as Record<string, unknown>)[key])) return;
 
-        // Map data types to user-friendly names and icons
         let tabConfig = null;
         
         if (key.toLowerCase().includes('department') || key.toLowerCase().includes('org')) {
@@ -135,11 +130,8 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
             gradient: 'from-purple-50 via-pink-50 to-rose-50'
           };
         } else if (key === 'key_metrics' || key === 'recommendations' || key === 'summary') {
-          // Skip these as they'll be in AI Insights
         } else if (key === 'charts') {
-          // Skip charts as they're embedded in other tabs
         } else {
-          // Generic tab for unknown data types
           tabConfig = {
             id: key,
             name: key.charAt(0).toUpperCase() + key.slice(1),
@@ -154,7 +146,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
         }
       });
       
-      // Always add AI Insights if we have recommendations or metrics
       if (insights.data.key_metrics || insights.data.recommendations) {
         dynamicTabs.push({
           id: 'insights',
@@ -166,7 +157,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
       }
     }
     
-    // Fallback if no tabs were created
     if (dynamicTabs.length === 0) {
       dynamicTabs.push({
         id: 'overview',
@@ -182,19 +172,16 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
   
   const tabs = generateDynamicTabs();
 
-  // Keyboard accessibility
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isOpen) {
         if (e.key === 'Escape') {
           onClose();
         }
-        // Ctrl+I for intelligent analysis
         if (e.ctrlKey && e.key === 'i') {
           e.preventDefault();
           handleAIAnalysis();
         }
-        // Tab navigation
         if (e.key === 'Tab' && !e.shiftKey && currentTab < tabs.length - 1) {
           setCurrentTab(currentTab + 1);
         }
@@ -208,7 +195,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, currentTab, tabs.length]);
 
-  // Load dynamic insights when modal opens
   useEffect(() => {
     if (isOpen) {
       console.log('DynamicInsightsDashboard opened with:', {
@@ -219,14 +205,12 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
         userQuery
       });
       
-      // Skip loading if we already have visualization data
       if (visualizationData && cachedData) {
         console.log('Using existing visualization data');
         setIsLoading(false);
         setError(null);
       } else if (insightsData) {
         console.log('Using provided insights data');
-        // Format the insights data if needed
         const formattedInsights: DynamicInsightsResponse = {
           success: true,
           message: 'Insights loaded successfully',
@@ -252,7 +236,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
     }
   }, [isOpen, userQuery, visualizationData, insightsData]);
 
-  // Animation phases for loading
   useEffect(() => {
     if (isLoading) {
       const interval = setInterval(() => {
@@ -262,7 +245,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
     }
   }, [isLoading]);
 
-  // AI Intelligence Analysis Handler
   const handleAIAnalysis = useCallback(async () => {
     try {
       setShowAIAnalysis(true);
@@ -270,7 +252,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
       setError(null);
       setLoadingProgress(0);
       
-      // Simulate progress updates
       const progressInterval = setInterval(() => {
         setLoadingProgress(prev => {
           if (prev >= 90) {
@@ -281,14 +262,12 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
         });
       }, 500);
       
-      // Get data for analysis
       const analysisData = cachedData || insights?.data || [];
       
       if (!analysisData || (Array.isArray(analysisData) && analysisData.length === 0)) {
         throw new Error('No data available for AI analysis');
       }
       
-      // Perform AI analysis
       const analysis = await aiIntelligenceService.performIntelligentAnalysis({
         data: Array.isArray(analysisData) ? analysisData : [analysisData],
         query: userQuery,
@@ -302,14 +281,12 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
       setAiAnalysis(analysis);
       setIsLoading(false);
       
-      // Show success message
       setSuccessMessage(t('dynamicInsights.analysisComplete'));
       toast.success(t('dynamicInsights.aiAnalysisSuccess'), {
         duration: 4000,
         description: 'AI analysis completed with insights and recommendations'
       });
       
-      // Clear success message after delay
       setTimeout(() => setSuccessMessage(null), 5000);
       
     } catch (error: any) {
@@ -330,7 +307,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
       setError(null);
       setLoadingProgress(0);
       
-      // Progress tracking
       const progressInterval = setInterval(() => {
         setLoadingProgress(prev => {
           if (prev >= 80) {
@@ -341,11 +317,9 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
         });
       }, 300);
       
-      // If insights data is already provided (from DashboardGrid), use it directly
       if (insightsData) {
-        console.log('📊 Using provided insights data directly');
+        console.log('Using provided insights data directly');
         
-        // Format the insights data if needed
         const formattedInsights: DynamicInsightsResponse = {
           success: true,
           message: 'Insights loaded successfully',
@@ -367,16 +341,13 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
         return;
       }
       
-      // First, try to use cached data if available
       if (cachedData && cachedData.length > 0) {
-        console.log('🚀 Using cached data for dashboard instead of re-querying!');
+        console.log('Using cached data for dashboard instead of re-querying!');
         
-        // Generate insights directly from cached data
         const connections = await connectionService.getConnections();
         const activeConnection = connections.find(conn => conn.is_active);
         
         if (activeConnection) {
-          // Pass cached data as base_data to avoid re-querying
           const fetchedInsights = await insightsService.getDynamicInsights(activeConnection.id, {
             query: userQuery || 'Analyze this data',
             data: cachedData
@@ -388,11 +359,10 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
         }
       }
       
-      // Try to get cached data by queryId
       if (queryId) {
         const cached = queryCache.getCachedDataForInsights(queryId);
         if (cached) {
-          console.log('🗄️ Using cached data by queryId for dashboard');
+          console.log('Using cached data by queryId for dashboard');
           
           const connections = await connectionService.getConnections();
           const activeConnection = connections.find(conn => conn.is_active);
@@ -410,8 +380,7 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
         }
       }
       
-      // Fallback: Get first active connection and fetch fresh data
-      console.log('🔄 No cached data available, fetching fresh insights from database');
+      console.log('No cached data available, fetching fresh insights from database');
       
       const connections = await connectionService.getConnections();
       const activeConnection = connections.find(conn => conn.is_active);
@@ -420,7 +389,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
         throw new Error('No active database connection found. Please connect a database first.');
       }
       
-      // Fetch dynamic insights (this will query the database)
       const fetchedInsights = await insightsService.getDynamicInsightsFromQuery(
         activeConnection.id, 
         userQuery || 'Analyze the data and provide insights'
@@ -446,7 +414,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
     
     return (
       <div className="space-y-8">
-        {/* Department KPIs with enhanced animations */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <MetricCard
             title="Total Departments"
@@ -475,7 +442,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           />
         </div>
         
-        {/* Enhanced Department Distribution with Donut Chart */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           <div className={cn(
             "backdrop-blur-xl rounded-2xl p-8 shadow-xl",
@@ -503,7 +469,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
             />
           </div>
           
-          {/* Department Performance Bars */}
           <div className={cn(
             "backdrop-blur-xl rounded-2xl p-8 shadow-xl",
             resolvedTheme === 'cosmic' 
@@ -531,7 +496,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           </div>
         </div>
         
-        {/* Department Insights */}
         <div className="bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 rounded-2xl p-8 border border-blue-200/50 shadow-xl">
           <h4 className="text-xl font-bold text-gray-900 mb-6 flex items-center">
             <SparklesIcon className="w-6 h-6 mr-3 text-blue-500" />
@@ -567,7 +531,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
     
     return (
       <div className="space-y-8">
-        {/* Customer KPIs */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <MetricCard
             title="Total People"
@@ -594,7 +557,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           />
         </div>
         
-        {/* Person Types Visualization */}
         {insights.data.charts.find(chart => chart.id === 'person-types') && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
             <div className="bg-white/90 backdrop-blur-xl rounded-2xl p-8 border border-gray-200/50 shadow-xl">
@@ -613,7 +575,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
               />
             </div>
             
-            {/* Customer Metrics Grid */}
             <div className="space-y-4">
               {personTypes.slice(0, 6).map((type: any, index: number) => (
                 <div key={index} className="bg-white/90 backdrop-blur-xl rounded-xl p-4 border border-gray-200/50 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105">
@@ -656,7 +617,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
     if (!insights?.data.sales) return null;
     
     const salesData = insights.data.sales;
-    // Ensure metrics object exists with default values
     if (!salesData.metrics) {
       salesData.metrics = {
         total_products: 0,
@@ -669,7 +629,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
     
     return (
       <div className="space-y-8">
-        {/* Sales KPIs with enhanced visuals */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <MetricCard
             title="Total Products"
@@ -705,10 +664,8 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           />
         </div>
         
-        {/* Product Analysis Charts */}
         {productChart && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {/* Product Pricing Bar Chart */}
             <div className="bg-white/90 backdrop-blur-xl rounded-2xl p-8 border border-gray-200/50 shadow-xl">
               <h4 className="text-xl font-bold text-gray-900 mb-6 flex items-center">
                 <ChartBarIcon className="w-6 h-6 mr-3 text-purple-500" />
@@ -726,7 +683,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
               />
             </div>
             
-            {/* Product Categories Donut */}
             <div className="bg-white/90 backdrop-blur-xl rounded-2xl p-8 border border-gray-200/50 shadow-xl">
               <h4 className="text-xl font-bold text-gray-900 mb-6 flex items-center">
                 <ChartPieIcon className="w-6 h-6 mr-3 text-indigo-500" />
@@ -745,7 +701,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           </div>
         )}
         
-        {/* Sales Insights */}
         <div className="bg-gradient-to-br from-purple-50 via-pink-50 to-rose-50 rounded-2xl p-8 border border-purple-200/50 shadow-xl">
           <h4 className="text-xl font-bold text-gray-900 mb-6 flex items-center">
             <SparklesIcon className="w-6 h-6 mr-3 text-purple-500" />
@@ -770,21 +725,16 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
     );
   };
 
-  // Dynamic tab renderer that works with any data structure
   const renderDynamicTab = () => {
-    // Show AI analysis results if available
     if (showAIAnalysis && aiAnalysis) {
       return renderAIAnalysisResults();
     }
     
-    // If we have visualization data, use the intelligent visualization renderer
     if (visualizationData && cachedData) {
       return renderIntelligentVisualization();
     }
     
-    // Otherwise fall back to the old rendering logic
     if (!insights?.data || !tabs[currentTab]) {
-      // Show a message if no data is available
       return (
         <div className="flex flex-col items-center justify-center py-16">
           <InformationCircleIcon className="w-16 h-16 text-gray-400 mb-4" />
@@ -806,36 +756,29 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
     
     const currentTabId = tabs[currentTab].id;
     
-    // Handle special tabs
     if (currentTabId === 'insights') {
       return renderInsightsTab();
     }
     
-    // For data tabs, render dynamically based on the data structure
     const tabData = (insights.data as any)[currentTabId];
     if (!tabData) return <div>No data available for this section</div>;
     
     return (
       <div className="space-y-8">
-        {/* Dynamic KPIs */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {renderDynamicKPIs(tabData)}
         </div>
         
-        {/* Dynamic Charts */}
         {renderDynamicCharts(tabData, currentTabId)}
         
-        {/* Dynamic Insights */}
         {renderDynamicInsights(tabData)}
       </div>
     );
   };
   
-  // Render dynamic KPIs based on data structure
   const renderDynamicKPIs = (data: any) => {
     const kpis = [];
     
-    // Extract numeric values for KPIs
     if (data.total_departments !== undefined) {
       kpis.push({
         title: 'Total Units',
@@ -872,7 +815,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
       });
     }
     
-    // Add metrics if available
     if (data.metrics) {
       Object.entries(data.metrics).slice(0, 4).forEach(([key, value]: [string, any]) => {
         if (typeof value === 'number') {
@@ -899,11 +841,9 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
     ));
   };
   
-  // Render dynamic charts based on data
   const renderDynamicCharts = (data: any, tabId: string) => {
     const charts = [];
     
-    // Look for breakdown data for pie/donut charts
     if (data.breakdown && Array.isArray(data.breakdown)) {
       charts.push(
         <div key="breakdown" className="bg-white rounded-xl p-6 shadow-lg">
@@ -923,7 +863,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
       );
     }
     
-    // Look for top customers/entities
     if (data.top_customers && Array.isArray(data.top_customers)) {
       charts.push(
         <div key="top" className="bg-white rounded-xl p-6 shadow-lg">
@@ -940,7 +879,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
       );
     }
     
-    // Look for trends data
     if (data.monthly_trends && Array.isArray(data.monthly_trends)) {
       charts.push(
         <div key="trends" className="bg-white rounded-xl p-6 shadow-lg">
@@ -957,7 +895,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
       );
     }
     
-    // Use any charts from the main charts array that match this tab
     if (insights?.data.charts) {
       const relevantCharts = insights.data.charts.filter((chart: any) => 
         chart.id?.includes(tabId.toLowerCase()) || 
@@ -1000,7 +937,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
     ) : null;
   };
   
-  // Render dynamic insights
   const renderDynamicInsights = (data: any) => {
     if (!data.insights || !Array.isArray(data.insights)) return null;
     
@@ -1022,27 +958,16 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
     );
   };
   
-  /**
-   * Enhanced intelligent visualization with comprehensive business analysis
-   * Features:
-   * - Multiple visualization types (bar, pie, line, scatter)
-   * - Detailed data table with export to CSV
-   * - Business intelligence insights
-   * - Summary statistics for numeric columns
-   * - Interactive charts with alternatives
-   */
   const renderIntelligentVisualization = () => {
     if (!visualizationData || !cachedData) {
       return renderDepartmentsTab(); // Fallback to old rendering
     }
 
-    // Extract column names from data
     const columns = cachedData.length > 0 ? Object.keys(cachedData[0]) : [];
     const numericColumns = columns.filter(col => 
       cachedData.some(row => typeof row[col] === 'number')
     );
 
-    // Calculate business insights
     const calculateBusinessInsights = () => {
       const insights = [];
       
@@ -1064,7 +989,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
         });
       }
       
-      // Check for categorical patterns
       const categoricalColumns = columns.filter(col => 
         cachedData.some(row => typeof row[col] === 'string')
       );
@@ -1088,7 +1012,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
 
     return (
       <div className="space-y-6">
-        {/* Enhanced Header with Stats */}
         <div className={cn(
           "backdrop-blur-xl rounded-2xl p-6 shadow-xl",
           resolvedTheme === 'cosmic' 
@@ -1130,9 +1053,7 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           </div>
         </div>
 
-        {/* Multiple Visualization Types in Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Primary Visualization */}
           <div className={cn(
             "backdrop-blur-xl rounded-2xl p-6 shadow-xl lg:col-span-2",
             resolvedTheme === 'cosmic' 
@@ -1160,7 +1081,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
             />
           </div>
 
-          {/* Alternative Visualizations */}
           {visualizationData?.alternatives && visualizationData.alternatives.length > 0 && (
             <>
               {visualizationData.alternatives.slice(0, 2).map((altViz: any, index: number) => (
@@ -1195,7 +1115,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           )}
         </div>
 
-        {/* Detailed Data Table */}
         <div className={cn(
           "backdrop-blur-xl rounded-2xl p-6 shadow-xl",
           resolvedTheme === 'cosmic' 
@@ -1287,7 +1206,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           </div>
         </div>
 
-        {/* Enhanced Business Insights */}
         <div className={cn(
           "backdrop-blur-xl rounded-2xl p-6 shadow-xl",
           resolvedTheme === 'cosmic' 
@@ -1329,7 +1247,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
             ))}
           </div>
 
-          {/* AI-Generated Insights if available */}
           {visualizationData?.insights && visualizationData.insights.length > 0 && (
             <>
               <h5 className={cn(
@@ -1360,7 +1277,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           )}
         </div>
 
-        {/* Summary Statistics Grid */}
         {numericColumns.length > 0 && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {numericColumns.slice(0, 4).map((col, index) => {
@@ -1388,13 +1304,11 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
     );
   };
 
-  // Render AI Analysis Results
   const renderAIAnalysisResults = () => {
     if (!aiAnalysis) return null;
     
     return (
       <div className="space-y-6">
-        {/* Summary Card */}
         <div className={cn(
           "backdrop-blur-xl rounded-2xl p-6 shadow-xl",
           resolvedTheme === 'cosmic' 
@@ -1417,7 +1331,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
                 resolvedTheme === 'cosmic' ? "text-cyan-200" : resolvedTheme === 'dark' ? "text-gray-300" : "text-gray-700"
               )}>
                 {(() => {
-                  // Parse the overview to extract numbers for translation
                   const match = aiAnalysis.summary.overview.match(/Analyzed (\d+) records across (\d+) dimensions with (\d+) quantitative metrics/);
                   if (match) {
                     return t('dynamicInsights.analysisOverview', {
@@ -1453,7 +1366,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           </div>
         </div>
         
-        {/* Key Findings */}
         {aiAnalysis.summary.keyFindings.length > 0 && (
           <div className={cn(
             "backdrop-blur-xl rounded-2xl p-6 shadow-xl",
@@ -1493,7 +1405,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           </div>
         )}
         
-        {/* AI Insights */}
         {aiAnalysis.insights.length > 0 && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {aiAnalysis.insights.slice(0, 6).map((insight, index) => (
@@ -1538,7 +1449,7 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
                       "text-xs font-medium",
                       resolvedTheme === 'cosmic' ? "text-purple-300" : resolvedTheme === 'dark' ? "text-purple-400" : "text-purple-600"
                     )}>
-                      💡 {insight.suggestedAction}
+                      {insight.suggestedAction}
                     </p>
                   </div>
                 )}
@@ -1547,7 +1458,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           </div>
         )}
         
-        {/* Recommendations */}
         {aiAnalysis.recommendations.length > 0 && (
           <div className={cn(
             "backdrop-blur-xl rounded-2xl p-6 shadow-xl",
@@ -1620,7 +1530,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           </div>
         )}
         
-        {/* Export Button */}
         <div className="flex justify-center pt-4">
           <button
             onClick={() => {
@@ -1655,7 +1564,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
     
     return (
       <div className="space-y-8">
-        {/* Key Metrics Grid */}
         {insights.data.key_metrics.length > 0 && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {insights.data.key_metrics.slice(0, 6).map((metric, index) => (
@@ -1673,7 +1581,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           </div>
         )}
         
-        {/* AI Recommendations with enhanced styling */}
         <div className="bg-gradient-to-br from-orange-50 via-red-50 to-pink-50 rounded-2xl p-8 border border-orange-200/50 shadow-xl">
           <h4 className="text-2xl font-bold text-gray-900 mb-6 flex items-center">
             <SparklesIcon className="w-8 h-8 mr-4 text-orange-500" />
@@ -1698,7 +1605,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           </div>
         </div>
         
-        {/* Executive Summary */}
         <div className="bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 rounded-2xl p-8 border border-blue-200/50 shadow-xl">
           <h4 className="text-xl font-bold text-gray-900 mb-4 flex items-center">
             <PresentationChartLineIcon className="w-6 h-6 mr-3 text-blue-500" />
@@ -1714,7 +1620,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 z-50">
-      {/* Success Notification */}
       {successMessage && (
         <div className={cn(
           "fixed top-4 right-4 z-60 flex items-center space-x-3 px-6 py-4 rounded-xl shadow-2xl animate-slideInRight",
@@ -1747,7 +1652,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
         "transition-all duration-300 ease-out transform",
         isOpen ? "scale-100 opacity-100" : "scale-95 opacity-0"
       )}>
-        {/* Enhanced Header with Gradient */}
         <div className={cn(
           "p-8 text-white relative overflow-hidden",
           resolvedTheme === 'cosmic' 
@@ -1782,7 +1686,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
             </div>
             
             <div className="flex items-center space-x-4">
-              {/* Enhanced AI Analysis Button - Only show when we have data */}
               {(cachedData || insights || insightsData || visualizationData) && (
                 <EnhancedAIButton
                   onClick={handleAIAnalysis}
@@ -1793,7 +1696,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
                 />
               )}
               
-              {/* Analysis Depth Selector - Only show when AI analysis is active */}
               {showAIAnalysis && aiAnalysis && !isLoading && (
                 <div className="flex items-center space-x-2">
                   <label className="text-sm text-white/80">Depth:</label>
@@ -1801,7 +1703,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
                     value={analysisDepth}
                     onChange={(e) => {
                       setAnalysisDepth(e.target.value as 'quick' | 'standard' | 'deep');
-                      // Re-run analysis with new depth
                       handleAIAnalysis();
                     }}
                     className={cn(
@@ -1857,17 +1758,14 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           </div>
         </div>
 
-        {/* Enhanced Loading State with Progress */}
         {isLoading && (
           <div className="p-16 text-center">
             <div className="relative w-24 h-24 mx-auto mb-8">
-              {/* Animated rings */}
               <div className="absolute inset-0 rounded-full border-4 border-purple-200"></div>
               <div className="absolute inset-0 rounded-full border-4 border-purple-500 border-t-transparent animate-spin"></div>
               <div className="absolute inset-2 rounded-full border-4 border-pink-300 border-r-transparent animate-spin animation-delay-150"></div>
               <div className="absolute inset-4 rounded-full border-4 border-indigo-400 border-b-transparent animate-spin animation-delay-300"></div>
               
-              {/* Center icon */}
               <div className="absolute inset-6 rounded-full bg-gradient-to-r from-purple-500 to-pink-600 flex items-center justify-center">
                 {showAIAnalysis ? (
                   <BeakerIcon className="w-6 h-6 text-white animate-pulse" />
@@ -1877,7 +1775,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
               </div>
             </div>
             
-            {/* Progress Bar */}
             {loadingProgress > 0 && (
               <div className="max-w-md mx-auto mb-6">
                 <div className="h-3 bg-gray-200 rounded-full overflow-hidden">
@@ -1904,7 +1801,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
               resolvedTheme === 'cosmic' ? "text-cyan-200" : resolvedTheme === 'dark' ? "text-gray-300" : "text-gray-600"
             )}>{t('dynamicInsights.connectingToDatabase')}</p>
             
-            {/* Loading phases */}
             <div className="space-y-3 max-w-md mx-auto">
               {[
                 t('dynamicInsights.connectingPhase'),
@@ -1943,7 +1839,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           </div>
         )}
 
-        {/* Error State */}
         {error && !isLoading && (
           <div className="p-16 text-center">
             <ExclamationTriangleIcon className="w-20 h-20 text-amber-500 mx-auto mb-6" />
@@ -1964,7 +1859,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           </div>
         )}
 
-        {/* No Data State */}
         {!isLoading && !error && !insights && !visualizationData && !cachedData && !insightsData && (
           <div className="p-16 text-center">
             <InformationCircleIcon className="w-20 h-20 text-gray-400 mx-auto mb-6" />
@@ -1985,10 +1879,8 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
           </div>
         )}
         
-        {/* Dashboard Content */}
         {!isLoading && !error && (insights || (visualizationData && cachedData) || insightsData) && (
           <>
-            {/* Enhanced Tab Navigation - Only show if more than one tab */}
             {tabs.length > 1 && (
               <div className="bg-gradient-to-r from-gray-50 via-blue-50 to-purple-50 border-b px-8 py-6">
                 <div className="flex space-x-2 overflow-x-auto">
@@ -2012,7 +1904,6 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
               </div>
             )}
 
-            {/* Tab Content with Enhanced Backgrounds */}
             <div className={cn(
               "p-8 min-h-[60vh] max-h-[75vh] overflow-y-auto",
               resolvedTheme === 'cosmic' 
@@ -2046,12 +1937,10 @@ const DynamicInsightsDashboard: React.FC<DynamicInsightsDashboardProps> = ({
         )}
       </div>
       
-      {/* Save to Dashboard Modal */}
       <SaveToDashboardModal
         isOpen={showSaveModal}
         onClose={() => setShowSaveModal(false)}
         insightsData={{
-          // Use visualization data if available, otherwise fall back to insights data
           ...(insights?.data || {}),
           visualizationData: visualizationData,
           cachedData: cachedData,

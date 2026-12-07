@@ -3,12 +3,12 @@
 # Docker entrypoint script that installs missing dependencies on startup
 # This runs every time the container starts
 
-echo "🚀 B2B AI Assistant Backend Starting..."
+echo "B2B AI Assistant Backend Starting..."
 echo "======================================="
 
 # Check if we should install missing dependencies
 if [ "$INSTALL_MISSING_DEPS" = "true" ] || [ ! -f "/app/.deps_installed" ]; then
-    echo "📦 Checking for missing dependencies..."
+    echo "Checking for missing dependencies..."
     
     # Quick install of critical missing packages
     python3 -c "
@@ -39,13 +39,13 @@ for package in packages_to_check:
     
     # Mark that we've attempted to install dependencies
     touch /app/.deps_installed
-    echo "✅ Dependency check complete"
+    echo "Dependency check complete"
 else
-    echo "✓ Dependencies already checked"
+    echo "Dependencies already checked"
 fi
 
 echo ""
-echo "🎯 Starting application..."
+echo "Starting application..."
 echo "======================================="
 
 # Execute the original command

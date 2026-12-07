@@ -1,7 +1,4 @@
-"""
-Embedding Service for Vector-Based Query Intelligence
-Generates and manages embeddings for semantic search and similarity matching
-"""
+"""Embedding Service for Vector-Based Query Intelligence"""
 
 import numpy as np
 from typing import List, Dict, Optional, Tuple, Any
@@ -24,19 +21,17 @@ class EmbeddingService:
     def __init__(self, openai_api_key: str):
         """Initialize the embedding service"""
         self.openai_client = openai.AsyncOpenAI(api_key=openai_api_key)
-        self.model = "text-embedding-3-small"  # 1536 dimensions, cost-effective
-        self.cache = {}  # Simple in-memory cache
+        self.model = "text-embedding-3-small"
+        self.cache = {}
         self.executor = ThreadPoolExecutor(max_workers=3)
         
     async def generate_embedding(self, text: str) -> List[float]:
         """Generate embedding for a text string"""
         try:
-            # Check cache first
             cache_key = hashlib.md5(text.encode()).hexdigest()
             if cache_key in self.cache:
                 return self.cache[cache_key]
             
-            # Generate embedding using OpenAI
             response = await self.openai_client.embeddings.create(
                 model=self.model,
                 input=text,
@@ -45,20 +40,17 @@ class EmbeddingService:
             
             embedding = response.data[0].embedding
             
-            # Cache the result
             self.cache[cache_key] = embedding
             
             return embedding
             
         except Exception as e:
             logger.error("Failed to generate embedding", error=str(e), text=text[:100])
-            # Return zero vector as fallback
             return [0.0] * 1536
     
     async def generate_batch_embeddings(self, texts: List[str]) -> List[List[float]]:
         """Generate embeddings for multiple texts efficiently"""
         try:
-            # OpenAI supports batch embedding
             response = await self.openai_client.embeddings.create(
                 model=self.model,
                 input=texts,
@@ -69,7 +61,6 @@ class EmbeddingService:
             
         except Exception as e:
             logger.error("Failed to generate batch embeddings", error=str(e))
-            # Generate individually as fallback
             embeddings = []
             for text in texts:
                 embedding = await self.generate_embedding(text)
@@ -79,11 +70,9 @@ class EmbeddingService:
     def cosine_similarity(self, vec1: List[float], vec2: List[float]) -> float:
         """Calculate cosine similarity between two vectors"""
         try:
-            # Convert to numpy arrays for efficient computation
             a = np.array(vec1)
             b = np.array(vec2)
             
-            # Calculate cosine similarity
             dot_product = np.dot(a, b)
             norm_a = np.linalg.norm(a)
             norm_b = np.linalg.norm(b)
@@ -125,7 +114,6 @@ class EmbeddingService:
                             'metadata': item.get('metadata', {})
                         })
             
-            # Sort by similarity descending
             similarities.sort(key=lambda x: x['similarity'], reverse=True)
             
             return similarities[:top_k]
@@ -144,11 +132,9 @@ class EmbeddingService:
     ) -> str:
         """Store query and its embedding in the database"""
         try:
-            # Generate embeddings for both query and SQL
             query_embedding = await self.generate_embedding(query_text)
             sql_embedding = await self.generate_embedding(generated_sql) if generated_sql else None
             
-            # Store in vector_query_intelligence table (simulated with JSONB)
             query = text("""
                 INSERT INTO vector_query_intelligence (
                     tenant_id,
@@ -185,13 +171,11 @@ class EmbeddingService:
             })
             
             row = result.fetchone()
-            # Don't commit here - let the calling service manage transactions
             
             return str(row[0]) if row else None
             
         except Exception as e:
             logger.error("Failed to store query embedding", error=str(e))
-            # Don't rollback here - let the calling service manage transactions
             raise
     
     async def retrieve_similar_queries(
@@ -203,10 +187,8 @@ class EmbeddingService:
     ) -> List[Dict[str, Any]]:
         """Retrieve similar queries from the database using embeddings"""
         try:
-            # Generate embedding for the query
             query_embedding = await self.generate_embedding(query_text)
             
-            # Retrieve recent queries with embeddings from the database
             fetch_query = text("""
                 SELECT 
                     id,
@@ -228,10 +210,9 @@ class EmbeddingService:
             result = await db.execute(fetch_query, {'tenant_id': tenant_id})
             rows = result.fetchall()
             
-            # Prepare embeddings for similarity search
             stored_embeddings = []
             for row in rows:
-                if row[3]:  # query_embedding_json
+                if row[3]:
                     stored_embeddings.append({
                         'id': str(row[0]),
                         'query': row[1],
@@ -243,7 +224,6 @@ class EmbeddingService:
                         'feedback_score': row[7]
                     })
             
-            # Find similar queries
             similar = await self.find_similar_queries(
                 query_embedding,
                 stored_embeddings,
@@ -266,11 +246,9 @@ class EmbeddingService:
         """Generate and store embeddings for database schema elements"""
         try:
             for table_name, table_info in schema_info.items():
-                # Generate embedding for table description
                 table_description = f"Table {table_name}: {', '.join(table_info.get('columns', []))}"
                 table_embedding = await self.generate_embedding(table_description)
                 
-                # Store table embedding
                 query = text("""
                     INSERT INTO schema_embeddings_json (
                         connection_id,
@@ -299,7 +277,6 @@ class EmbeddingService:
                     'created_at': datetime.utcnow()
                 })
                 
-                # Generate embeddings for each column
                 for column in table_info.get('columns', []):
                     column_description = f"Column {column} in table {table_name}"
                     column_embedding = await self.generate_embedding(column_description)
@@ -329,10 +306,8 @@ class EmbeddingService:
     ) -> List[str]:
         """Find relevant tables for a query using semantic search"""
         try:
-            # Generate embedding for the query
             query_embedding = await self.generate_embedding(query_text)
             
-            # Retrieve schema embeddings
             fetch_query = text("""
                 SELECT DISTINCT
                     table_name,
@@ -346,15 +321,13 @@ class EmbeddingService:
             result = await db.execute(fetch_query, {'connection_id': connection_id})
             rows = result.fetchall()
             
-            # Calculate similarities
             table_scores = []
             for row in rows:
-                if row[1]:  # description_embedding_json
+                if row[1]:
                     table_embedding = json.loads(row[1])
                     similarity = self.cosine_similarity(query_embedding, table_embedding)
                     table_scores.append((row[0], similarity))
             
-            # Sort by similarity and return top tables
             table_scores.sort(key=lambda x: x[1], reverse=True)
             relevant_tables = [table for table, _ in table_scores[:top_k]]
             

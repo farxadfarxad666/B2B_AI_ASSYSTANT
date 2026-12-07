@@ -129,7 +129,6 @@ const QueryDetail: React.FC = () => {
       const data = response.data;
       setQuery(data);
       
-      // Parse result data if available
       if (data.result) {
         try {
           const parsedResult = typeof data.result === 'string' 
@@ -140,7 +139,6 @@ const QueryDetail: React.FC = () => {
           setResultData([]);
         }
       } else if (data.data) {
-        // Handle data directly from response
         setResultData(Array.isArray(data.data) ? data.data : []);
       }
     } catch (error) {
@@ -156,7 +154,6 @@ const QueryDetail: React.FC = () => {
       setMessages(response.data || []);
     } catch (error) {
       console.error('Error fetching messages:', error);
-      // Messages endpoint might not exist, which is fine
       setMessages([]);
     }
   };
@@ -244,7 +241,6 @@ const QueryDetail: React.FC = () => {
   return (
     <TooltipProvider>
       <div className="container mx-auto p-6 max-w-7xl">
-        {/* Header */}
         <div className="mb-6">
           <Button
             variant="ghost"
@@ -307,7 +303,6 @@ const QueryDetail: React.FC = () => {
           </div>
         </div>
 
-        {/* Metrics Cards */}
         <div className="grid gap-4 md:grid-cols-4 mb-6">
           <Card>
             <CardHeader className="pb-2">
@@ -359,7 +354,6 @@ const QueryDetail: React.FC = () => {
           </Card>
         </div>
 
-        {/* Main Content Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
           <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="conversation">
@@ -380,7 +374,6 @@ const QueryDetail: React.FC = () => {
             </TabsTrigger>
           </TabsList>
 
-          {/* Conversation Tab */}
           <TabsContent value="conversation" className="space-y-4">
             <Card>
               <CardHeader>
@@ -392,7 +385,6 @@ const QueryDetail: React.FC = () => {
               <CardContent>
                 <ScrollArea className="h-[500px] pr-4">
                   <div className="space-y-4">
-                    {/* Initial Question */}
                     <div className="flex gap-3">
                       <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
                         <User className="h-4 w-4 text-primary" />
@@ -410,7 +402,6 @@ const QueryDetail: React.FC = () => {
                       </div>
                     </div>
 
-                    {/* Generated SQL Response */}
                     {query.generated_sql && (
                       <div className="flex gap-3">
                         <div className="flex-shrink-0 w-8 h-8 rounded-full bg-green-500/10 flex items-center justify-center">
@@ -451,7 +442,6 @@ const QueryDetail: React.FC = () => {
                       </div>
                     )}
 
-                    {/* Additional Messages */}
                     {messages.map((message) => (
                       <div key={message.id} className="flex gap-3">
                         <div className={cn(
@@ -486,7 +476,6 @@ const QueryDetail: React.FC = () => {
             </Card>
           </TabsContent>
 
-          {/* SQL Tab */}
           <TabsContent value="sql" className="space-y-4">
             <Card>
               <CardHeader>
@@ -540,7 +529,6 @@ const QueryDetail: React.FC = () => {
             </Card>
           </TabsContent>
 
-          {/* Results Tab */}
           <TabsContent value="results" className="space-y-4">
             <Card>
               <CardHeader>
@@ -595,7 +583,6 @@ const QueryDetail: React.FC = () => {
             </Card>
           </TabsContent>
 
-          {/* Visualization Tab */}
           <TabsContent value="visualization" className="space-y-4">
             <Card>
               <CardHeader>
@@ -628,7 +615,6 @@ const QueryDetail: React.FC = () => {
           </TabsContent>
         </Tabs>
 
-        {/* SQL Dialog */}
         <Dialog open={sqlDialogOpen} onOpenChange={setSqlDialogOpen}>
           <DialogContent className="max-w-4xl max-h-[80vh] overflow-auto">
             <DialogHeader>

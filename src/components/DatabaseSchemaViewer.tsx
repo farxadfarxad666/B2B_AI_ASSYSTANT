@@ -72,7 +72,6 @@ const DatabaseSchemaViewer: React.FC<DatabaseSchemaViewerProps> = ({
       const schemas = response.schemas || [];
       
       setSchemas(schemas);
-      // Auto-expand the first schema
       if (schemas.length > 0) {
         setExpandedSchemas(new Set([schemas[0]?.name]));
       }
@@ -80,7 +79,6 @@ const DatabaseSchemaViewer: React.FC<DatabaseSchemaViewerProps> = ({
       console.error('Failed to load schemas:', err);
       setError(err.response?.data?.detail || err.message || 'Failed to load database schema');
       
-      // Fallback to mock data for demonstration
       const mockSchemas = [
         {
           name: 'person',
@@ -181,7 +179,6 @@ const DatabaseSchemaViewer: React.FC<DatabaseSchemaViewerProps> = ({
       ];
       
       setSchemas(mockSchemas);
-      // Auto-expand the first schema
       setExpandedSchemas(new Set([mockSchemas[0]?.name]));
     }
     setLoading(false);
@@ -190,7 +187,6 @@ const DatabaseSchemaViewer: React.FC<DatabaseSchemaViewerProps> = ({
   const loadSampleData = async (table: Table) => {
     setLoadingSample(true);
     try {
-      // Try to load real sample data
       const response = await connectionService.getTableSampleData(
         connection.id, 
         table.schema, 
@@ -200,7 +196,6 @@ const DatabaseSchemaViewer: React.FC<DatabaseSchemaViewerProps> = ({
       setSampleData(response.data || []);
     } catch (err) {
       console.error('Failed to load sample data:', err);
-      // Fall back to mock sample data
       const mockData = Array.from({ length: 5 }, (_, i) => {
         const row: any = {};
         table.columns.forEach(col => {
@@ -266,7 +261,6 @@ const DatabaseSchemaViewer: React.FC<DatabaseSchemaViewerProps> = ({
   };
 
   const formatTableDisplayName = (schema: string, tableName: string) => {
-    // Capitalize first letter of each word and add spacing
     const formatWord = (word: string) => {
       return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
     };
@@ -290,14 +284,11 @@ const DatabaseSchemaViewer: React.FC<DatabaseSchemaViewerProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
-      {/* Backdrop */}
       <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose}></div>
       
-      {/* Modal */}
       <div className="flex min-h-full items-center justify-center p-4">
         <div className="relative w-full max-w-7xl bg-white rounded-2xl shadow-2xl max-h-[90vh] overflow-hidden">
           
-          {/* Header */}
           <div className="flex items-center justify-between p-6 border-b border-gray-200 bg-gradient-to-r from-blue-50 to-indigo-50">
             <div className="flex items-center space-x-3">
               <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center">
@@ -317,9 +308,7 @@ const DatabaseSchemaViewer: React.FC<DatabaseSchemaViewerProps> = ({
           </div>
 
           <div className="flex h-[calc(90vh-88px)]">
-            {/* Schema Tree */}
             <div className="w-1/2 border-r border-gray-200 flex flex-col">
-              {/* Search */}
               <div className="p-4 border-b border-gray-200">
                 <div className="relative">
                   <MagnifyingGlassIcon className="w-5 h-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
@@ -333,7 +322,6 @@ const DatabaseSchemaViewer: React.FC<DatabaseSchemaViewerProps> = ({
                 </div>
               </div>
 
-              {/* Loading/Error States */}
               {loading && (
                 <div className="flex-1 flex items-center justify-center">
                   <div className="text-center">
@@ -359,7 +347,6 @@ const DatabaseSchemaViewer: React.FC<DatabaseSchemaViewerProps> = ({
                 </div>
               )}
 
-              {/* Schema Tree */}
               {!loading && !error && (
                 <div className="flex-1 overflow-y-auto p-4">
                   {filteredSchemas.map(schema => (
@@ -434,11 +421,9 @@ const DatabaseSchemaViewer: React.FC<DatabaseSchemaViewerProps> = ({
               )}
             </div>
 
-            {/* Table Details */}
             <div className="w-1/2 flex flex-col">
               {selectedTable ? (
                 <>
-                  {/* Table Header */}
                   <div className="p-6 border-b border-gray-200 bg-gradient-to-r from-green-50 to-teal-50">
                     <div className="flex items-center space-x-3">
                       <TableCellsIcon className="w-8 h-8 text-green-600" />
@@ -451,7 +436,6 @@ const DatabaseSchemaViewer: React.FC<DatabaseSchemaViewerProps> = ({
                     </div>
                   </div>
 
-                  {/* Sample Data */}
                   <div className="flex-1 overflow-auto p-6">
                     <div className="mb-4">
                       <h4 className="font-semibold text-gray-800 mb-2">{t('schema.sampleData')}</h4>

@@ -1,7 +1,4 @@
-"""
-Enterprise Security Enhancements
-Query injection prevention, row-level security, and comprehensive audit logging
-"""
+"""Enterprise Security Enhancements"""
 
 import re
 import hashlib
@@ -101,7 +98,6 @@ class RLSPolicy:
     
     def generate_sql_filter(self, context: SecurityContext) -> str:
         """Generate SQL filter based on context"""
-        # Replace placeholders with actual values
         filter_sql = self.filter_condition
         filter_sql = filter_sql.replace('{tenant_id}', f"'{context.tenant_id}'")
         filter_sql = filter_sql.replace('{user_id}', f"'{context.user_id}'")
@@ -144,9 +140,7 @@ class AuditLogEntry:
 
 
 class EnterpriseSecurity:
-    """
-    Enterprise security system with injection prevention, RLS, and audit logging
-    """
+    """Enterprise security system with injection prevention, RLS, and audit logging"""
     
     def __init__(self):
         self._initialize_patterns()
@@ -160,43 +154,31 @@ class EnterpriseSecurity:
     def _initialize_patterns(self):
         """Initialize SQL injection patterns"""
         
-        # SQL Injection patterns
         self.injection_patterns = [
-            # Comments
             (r'--[^\n]*', 'SQL comment detected'),
             (r'/\*.*?\*/', 'Multi-line comment detected'),
             
-            # Union attacks
             (r'\bUNION\b.*\bSELECT\b', 'UNION SELECT detected'),
             
-            # Stacked queries
             (r';\s*(?:DELETE|UPDATE|INSERT|DROP|CREATE|ALTER)', 'Stacked query detected'),
             
-            # Boolean-based blind
             (r'\bOR\b\s+\d+\s*=\s*\d+', 'Boolean injection detected'),
             (r'\bAND\b\s+\d+\s*=\s*\d+', 'Boolean injection detected'),
             (r"'\s*OR\s+'[^']*'\s*=\s*'", 'String injection detected'),
             
-            # Time-based blind
             (r'\b(?:SLEEP|WAITFOR|PG_SLEEP|BENCHMARK)\b', 'Time-based injection detected'),
             
-            # System functions
             (r'\b(?:VERSION|DATABASE|USER|CURRENT_USER|SESSION_USER)\s*\(', 'System function detected'),
             
-            # File operations
             (r'\b(?:LOAD_FILE|INTO\s+OUTFILE|INTO\s+DUMPFILE)\b', 'File operation detected'),
             
-            # Dangerous functions
             (r'\b(?:EXEC|EXECUTE|SP_EXECUTESQL|XP_CMDSHELL)\b', 'Dangerous function detected'),
             
-            # Hex encoding
             (r'0x[0-9a-fA-F]+', 'Hex encoding detected'),
             
-            # Special characters in suspicious positions
             (r"['\"].*?(?:;|--|\*/|/\*)", 'Suspicious character sequence detected'),
         ]
         
-        # Whitelisted query patterns (safe patterns)
         self.safe_patterns = [
             r'^SELECT\s+[\w\s,.*]+\s+FROM\s+\w+(?:\s+WHERE\s+[\w\s=<>]+)?$',
             r'^INSERT\s+INTO\s+\w+\s*\([^)]+\)\s+VALUES\s*\([^)]+\)$',
@@ -240,19 +222,15 @@ class EnterpriseSecurity:
         context: Optional[SecurityContext] = None,
         allow_dangerous: bool = False
     ) -> QuerySanitizationResult:
-        """
-        Sanitize query to prevent SQL injection
-        """
+        """Sanitize query to prevent SQL injection"""
         
         issues = []
         risk_level = QueryRiskLevel.SAFE
         parameters = {}
         
-        # Normalize query
         normalized_query = query.strip()
         original_query = normalized_query
         
-        # Check if query is whitelisted
         query_hash = hashlib.sha256(normalized_query.encode()).hexdigest()
         if query_hash in self.query_whitelist:
             return QuerySanitizationResult(
@@ -264,13 +242,11 @@ class EnterpriseSecurity:
                 is_safe=True
             )
         
-        # Check against injection patterns
         for pattern, message in self.injection_patterns:
             if re.search(pattern, normalized_query, re.IGNORECASE):
                 issues.append(message)
                 risk_level = max(risk_level, QueryRiskLevel.HIGH)
         
-        # Check for blocked patterns
         for pattern in self.blocked_patterns:
             if re.search(pattern, normalized_query, re.IGNORECASE):
                 return QuerySanitizationResult(
@@ -283,23 +259,19 @@ class EnterpriseSecurity:
                     blocked_reason="Query contains blocked pattern"
                 )
         
-        # Parse query for detailed analysis
         try:
             parsed = sqlparse.parse(normalized_query)[0]
             
-            # Check for multiple statements
             if len(sqlparse.split(normalized_query)) > 1:
                 issues.append("Multiple statements detected")
                 risk_level = max(risk_level, QueryRiskLevel.CRITICAL)
             
-            # Check query type
             query_type = parsed.get_type()
             if query_type in ['DROP', 'CREATE', 'ALTER', 'TRUNCATE']:
                 if not allow_dangerous:
                     issues.append(f"DDL statement not allowed: {query_type}")
                     risk_level = QueryRiskLevel.CRITICAL
             
-            # Extract and parameterize values
             sanitized_query, extracted_params = self._parameterize_query(normalized_query)
             parameters.update(extracted_params)
             
@@ -308,13 +280,11 @@ class EnterpriseSecurity:
             risk_level = max(risk_level, QueryRiskLevel.MEDIUM)
             sanitized_query = normalized_query
         
-        # Determine final risk level
         if len(issues) == 0:
             risk_level = QueryRiskLevel.SAFE
         elif len(issues) <= 2 and risk_level < QueryRiskLevel.HIGH:
             risk_level = QueryRiskLevel.LOW
         
-        # Block if critical
         is_safe = risk_level not in [QueryRiskLevel.CRITICAL, QueryRiskLevel.BLOCKED]
         
         if not is_safe and not allow_dangerous:
@@ -331,14 +301,11 @@ class EnterpriseSecurity:
         )
     
     def _parameterize_query(self, query: str) -> Tuple[str, Dict[str, Any]]:
-        """
-        Convert query to parameterized form
-        """
+        """Convert query to parameterized form"""
         
         parameters = {}
         param_count = 0
         
-        # Replace string literals
         def replace_string(match):
             nonlocal param_count
             param_count += 1
@@ -346,10 +313,8 @@ class EnterpriseSecurity:
             parameters[param_name] = match.group(1)
             return f":{param_name}"
         
-        # Replace single-quoted strings
         parameterized = re.sub(r"'([^']*)'", replace_string, query)
         
-        # Replace numeric literals
         def replace_number(match):
             nonlocal param_count
             param_count += 1
@@ -358,7 +323,6 @@ class EnterpriseSecurity:
             parameters[param_name] = float(value) if '.' in value else int(value)
             return f":{param_name}"
         
-        # Replace numbers not part of identifiers
         parameterized = re.sub(r'\b\d+\.?\d*\b', replace_number, parameterized)
         
         return parameterized, parameters
@@ -369,40 +333,31 @@ class EnterpriseSecurity:
         context: SecurityContext,
         tables: List[str]
     ) -> str:
-        """
-        Apply Row-Level Security policies to query
-        """
+        """Apply Row-Level Security policies to query"""
         
-        # Parse query
         try:
             parsed = sqlparse.parse(query)[0]
             query_type = parsed.get_type()
             
-            # Only apply to SELECT, UPDATE, DELETE
             if query_type not in ['SELECT', 'UPDATE', 'DELETE']:
                 return query
             
-            # Find applicable policies
             applicable_policies = []
             for policy in self.rls_policies.values():
                 if not policy.enabled:
                     continue
                     
-                # Check if policy applies to role
                 if policy.applies_to_roles and context.role not in policy.applies_to_roles:
-                    if context.role != 'admin':  # Admin bypasses RLS
+                    if context.role != 'admin':
                         continue
                 
-                # Check if policy applies to tables
                 for table in tables:
                     if self._table_matches_pattern(table, policy.table_name):
                         applicable_policies.append((table, policy))
             
-            # Apply policies
             if not applicable_policies:
                 return query
             
-            # Build WHERE clause additions
             where_conditions = []
             for table, policy in applicable_policies:
                 condition = policy.generate_sql_filter(context)
@@ -410,11 +365,9 @@ class EnterpriseSecurity:
                     condition = f"{table}.{condition}"
                 where_conditions.append(f"({condition})")
             
-            # Add to query
             if where_conditions:
                 rls_filter = ' AND '.join(where_conditions)
                 
-                # Simple WHERE clause addition (would need proper SQL parsing for complex queries)
                 if 'WHERE' in query.upper():
                     query = re.sub(
                         r'(WHERE\s+)',
@@ -423,7 +376,6 @@ class EnterpriseSecurity:
                         flags=re.IGNORECASE
                     )
                 else:
-                    # Add WHERE clause before ORDER BY, GROUP BY, or end
                     for keyword in ['ORDER BY', 'GROUP BY', 'LIMIT', ';', '$']:
                         pattern = f'({keyword})'
                         if keyword in query.upper() or keyword in [';', '$']:
@@ -444,7 +396,6 @@ class EnterpriseSecurity:
             
         except Exception as e:
             logger.error(f"Error applying RLS: {e}")
-            # Return original query if RLS fails (safer to deny)
             raise ValueError(f"Failed to apply row-level security: {e}")
         
         return query
@@ -464,9 +415,7 @@ class EnterpriseSecurity:
         context: SecurityContext,
         masking_rules: Optional[Dict[str, DataMaskingType]] = None
     ) -> Any:
-        """
-        Mask sensitive data based on rules and context
-        """
+        """Mask sensitive data based on rules and context"""
         
         if masking_rules is None:
             masking_rules = self._get_default_masking_rules()
@@ -486,7 +435,6 @@ class EnterpriseSecurity:
             return [self.mask_sensitive_data(item, context, masking_rules) for item in data]
             
         else:
-            # Check if data needs masking based on content
             if self._is_sensitive_value(str(data)):
                 return self._apply_masking(data, DataMaskingType.PARTIAL, context)
             return data
@@ -508,21 +456,17 @@ class EnterpriseSecurity:
             return value
             
         elif masking_type == DataMaskingType.PARTIAL:
-            # Show first and last characters
             if len(value_str) <= 4:
                 return '*' * len(value_str)
             return value_str[0] + '*' * (len(value_str) - 2) + value_str[-1]
             
         elif masking_type == DataMaskingType.HASH:
-            # Return hash of value
             return hashlib.sha256(value_str.encode()).hexdigest()[:8]
             
         elif masking_type == DataMaskingType.REDACT:
-            # Complete redaction
             return '[REDACTED]'
             
         elif masking_type == DataMaskingType.ENCRYPT:
-            # Would use actual encryption here
             return f"[ENCRYPTED:{len(value_str)}]"
             
         return value
@@ -554,12 +498,11 @@ class EnterpriseSecurity:
     def _is_sensitive_value(self, value: str) -> bool:
         """Check if value appears to be sensitive"""
         
-        # Patterns for sensitive data
         patterns = [
-            r'\b\d{3}-\d{2}-\d{4}\b',  # SSN
-            r'\b\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{4}\b',  # Credit card
-            r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b',  # Email
-            r'\b\d{3}[-.]?\d{3}[-.]?\d{4}\b',  # Phone
+            r'\b\d{3}-\d{2}-\d{4}\b',
+            r'\b\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{4}\b',
+            r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b',
+            r'\b\d{3}[-.]?\d{3}[-.]?\d{4}\b',
         ]
         
         for pattern in patterns:
@@ -581,26 +524,19 @@ class EnterpriseSecurity:
         error_message: Optional[str] = None,
         risk_level: QueryRiskLevel = QueryRiskLevel.SAFE
     ) -> AuditLogEntry:
-        """
-        Create comprehensive audit log entry
-        """
+        """Create comprehensive audit log entry"""
         
-        # Determine compliance tags
         compliance_tags = []
         
-        # GDPR compliance
         if resource_type in ['user_data', 'personal_information']:
             compliance_tags.append('GDPR')
             
-        # HIPAA compliance
         if resource_type in ['medical_records', 'health_data']:
             compliance_tags.append('HIPAA')
             
-        # PCI compliance
         if resource_type in ['payment_data', 'credit_card']:
             compliance_tags.append('PCI-DSS')
             
-        # SOC2 compliance
         if action in ['DELETE', 'UPDATE'] or not success:
             compliance_tags.append('SOC2')
         
@@ -612,7 +548,7 @@ class EnterpriseSecurity:
             action=action,
             resource_type=resource_type,
             resource_id=resource_id,
-            query=query[:1000] if query else None,  # Truncate long queries
+            query=query[:1000] if query else None,
             data_accessed=data_accessed or [],
             data_modified=data_modified or {},
             security_context={
@@ -630,10 +566,8 @@ class EnterpriseSecurity:
             compliance_tags=compliance_tags
         )
         
-        # Store in audit log
         self.audit_log.append(entry)
         
-        # Log high-risk actions
         if risk_level in [QueryRiskLevel.HIGH, QueryRiskLevel.CRITICAL]:
             logger.warning(
                 "High-risk action logged",
@@ -643,7 +577,6 @@ class EnterpriseSecurity:
                 resource_type=resource_type
             )
         
-        # Alert on failures
         if not success:
             logger.error(
                 "Action failed",
@@ -660,9 +593,7 @@ class EnterpriseSecurity:
         end_date: datetime,
         compliance_type: str = 'all'
     ) -> Dict[str, Any]:
-        """
-        Generate compliance report from audit logs
-        """
+        """Generate compliance report from audit logs"""
         
         relevant_logs = [
             log for log in self.audit_log
@@ -675,7 +606,6 @@ class EnterpriseSecurity:
                 if compliance_type in log.compliance_tags
             ]
         
-        # Analyze logs
         report = {
             'period': {
                 'start': start_date.isoformat(),
@@ -705,7 +635,6 @@ class EnterpriseSecurity:
             for data in log.data_accessed:
                 report['data_access_summary'][data] += 1
         
-        # Check for violations
         if report['failed_actions'] > len(relevant_logs) * 0.1:
             report['compliance_violations'].append({
                 'type': 'high_failure_rate',
@@ -720,7 +649,6 @@ class EnterpriseSecurity:
                 'severity': 'high'
             })
         
-        # Add recommendations
         if report['compliance_violations']:
             report['recommendations'].append("Review and address compliance violations immediately")
             report['recommendations'].append("Implement additional access controls for high-risk operations")
@@ -766,19 +694,16 @@ class EnterpriseSecurity:
         if format == 'json':
             return json.dumps([log.to_json() for log in logs], indent=2)
         elif format == 'csv':
-            # Simple CSV export
             import csv
             import io
             output = io.StringIO()
             writer = csv.writer(output)
             
-            # Header
             writer.writerow([
                 'timestamp', 'user_id', 'action', 'resource_type',
                 'success', 'risk_level', 'compliance_tags'
             ])
             
-            # Data
             for log in logs:
                 writer.writerow([
                     log.timestamp.isoformat(),
@@ -795,5 +720,4 @@ class EnterpriseSecurity:
         return ""
 
 
-# Global security instance
 enterprise_security = EnterpriseSecurity()

@@ -1,7 +1,4 @@
-"""
-Enhanced Schema Cache Service with better multi-database support
-and automatic invalidation on schema changes
-"""
+"""Enhanced Schema Cache Service with better multi-database support"""
 
 from typing import Dict, Any, Optional, List
 from datetime import datetime, timedelta
@@ -14,31 +11,22 @@ import structlog
 logger = structlog.get_logger()
 
 class EnhancedSchemaCacheService:
-    """
-    Enhanced caching strategy for multiple databases with:
-    - Separate cache files per connection (current approach)
-    - Smart invalidation based on schema fingerprint
-    - Configurable validation thresholds
-    - Support for multiple database types
-    """
+    """Enhanced caching strategy for multiple databases with:"""
     
-    # Configuration
     CACHE_DIR = Path("/app/cache/schemas") if Path("/app").exists() else Path("cache/schemas")
     
-    # Different expiry times for different environments
     CACHE_EXPIRY = {
-        'development': timedelta(hours=1),   # 1 hour in dev
-        'staging': timedelta(days=1),        # 1 day in staging
-        'production': timedelta(days=7)      # 7 days in production
+        'development': timedelta(hours=1),
+        'staging': timedelta(days=1),
+        'production': timedelta(days=7)
     }
     
-    # Validation thresholds per database type
     VALIDATION_THRESHOLDS = {
-        'postgresql': 0.85,  # 85% match required
+        'postgresql': 0.85,
         'mysql': 0.85,
         'mssql': 0.85,
-        'supabase': 0.90,    # Stricter for managed databases
-        'excel': 0.95,       # Very strict for files
+        'supabase': 0.90,
+        'excel': 0.95,
         'csv': 0.95
     }
     
@@ -50,25 +38,12 @@ class EnhancedSchemaCacheService:
         """Create cache directory structure"""
         self.CACHE_DIR.mkdir(parents=True, exist_ok=True)
         
-        # Create subdirectories for different types
         (self.CACHE_DIR / 'databases').mkdir(exist_ok=True)
         (self.CACHE_DIR / 'files').mkdir(exist_ok=True)
         (self.CACHE_DIR / 'metadata').mkdir(exist_ok=True)
     
     def get_cache_path(self, connection_id: UUID, database_name: str, db_type: str) -> Path:
-        """
-        Get cache file path based on connection type
-        
-        Structure:
-        /cache/schemas/
-          /databases/
-            postgresql_adventureworks_530ec46b_schema.json
-            mysql_orders_abc123_schema.json
-          /files/
-            excel_sales_data_def456_schema.json
-          /metadata/
-            530ec46b_meta.json (stores fingerprints, versions, etc.)
-        """
+        """Get cache file path based on connection type"""
         safe_name = database_name.replace('/', '_').replace('\\', '_')
         
         if db_type in ['postgresql', 'mysql', 'mssql', 'supabase']:
@@ -86,11 +61,7 @@ class EnhancedSchemaCacheService:
         return self.CACHE_DIR / 'metadata' / f"{connection_id}_meta.json"
     
     def compute_schema_fingerprint(self, schema_info: Dict) -> str:
-        """
-        Compute a fingerprint of the schema structure
-        This helps detect when schema has changed
-        """
-        # Extract key structural elements
+        """Compute a fingerprint of the schema structure"""
         fingerprint_data = {
             'tables': sorted([
                 f"{t.get('schema', 'public')}.{t['name']}" 
@@ -104,7 +75,6 @@ class EnhancedSchemaCacheService:
             'relationships': len(schema_info.get('relationships', []))
         }
         
-        # Create hash of the structure
         fingerprint_str = json.dumps(fingerprint_data, sort_keys=True)
         return hashlib.sha256(fingerprint_str.encode()).hexdigest()[:16]
     
@@ -115,14 +85,8 @@ class EnhancedSchemaCacheService:
         cached_schema: Dict,
         db_type: str
     ) -> bool:
-        """
-        Determine if cache should be refreshed based on:
-        1. Time expiry
-        2. Schema fingerprint changes
-        3. Significant structural changes
-        """
+        """Determine if cache should be refreshed based on:"""
         
-        # Check time expiry
         cache_time = datetime.fromisoformat(cached_schema.get('cached_at', '2000-01-01'))
         expiry_time = self.CACHE_EXPIRY.get(self.environment, timedelta(days=1))
         
@@ -132,7 +96,6 @@ class EnhancedSchemaCacheService:
                        age=(datetime.now() - cache_time).total_seconds() / 3600)
             return True
         
-        # Check fingerprint
         cached_fingerprint = cached_schema.get('fingerprint')
         current_fingerprint = self.compute_schema_fingerprint(current_schema)
         
@@ -143,11 +106,9 @@ class EnhancedSchemaCacheService:
                        new_fingerprint=current_fingerprint)
             return True
         
-        # Check table count difference
         cached_table_count = cached_schema.get('statistics', {}).get('total_tables', 0)
         current_table_count = len(current_schema.get('tables', []))
         
-        # Allow some flexibility based on database type
         threshold = self.VALIDATION_THRESHOLDS.get(db_type, 0.85)
         
         if cached_table_count > 0:
@@ -172,7 +133,6 @@ class EnhancedSchemaCacheService:
     ):
         """Save schema cache with metadata for better tracking"""
         
-        # Add metadata to schema
         enhanced_schema = {
             **schema,
             'cached_at': datetime.now().isoformat(),
@@ -188,14 +148,12 @@ class EnhancedSchemaCacheService:
             }
         }
         
-        # Save main cache
         cache_path = self.get_cache_path(connection_id, database_name, db_type)
         cache_path.parent.mkdir(parents=True, exist_ok=True)
         
         with open(cache_path, 'w') as f:
             json.dump(enhanced_schema, f, indent=2, default=str)
         
-        # Save metadata separately for quick checks
         metadata = {
             'connection_id': str(connection_id),
             'database_name': database_name,
@@ -227,7 +185,6 @@ class EnhancedSchemaCacheService:
             'connections': []
         }
         
-        # Check metadata directory
         metadata_dir = self.CACHE_DIR / 'metadata'
         if metadata_dir.exists():
             for meta_file in metadata_dir.glob('*_meta.json'):
@@ -248,7 +205,6 @@ class EnhancedSchemaCacheService:
     
     def clear_connection_cache(self, connection_id: UUID):
         """Clear cache for a specific connection"""
-        # Find and remove cache files
         for subdir in ['databases', 'files']:
             cache_dir = self.CACHE_DIR / subdir
             if cache_dir.exists():
@@ -256,7 +212,6 @@ class EnhancedSchemaCacheService:
                     cache_file.unlink()
                     logger.info(f"Removed cache file: {cache_file}")
         
-        # Remove metadata
         metadata_path = self.get_metadata_path(connection_id)
         if metadata_path.exists():
             metadata_path.unlink()
@@ -284,7 +239,6 @@ class EnhancedSchemaCacheService:
                         with open(cache_file, 'r') as f:
                             schema = json.load(f)
                         
-                        # Check if expired
                         cached_at = datetime.fromisoformat(schema.get('cached_at', '2000-01-01'))
                         if datetime.now() - cached_at > expiry_time:
                             health_report['expired'] += 1

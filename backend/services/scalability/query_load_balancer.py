@@ -1,8 +1,4 @@
-"""Query Load Balancer for intelligent routing and distribution.
-
-This module provides advanced load balancing capabilities for database queries,
-including read/write splitting, replica selection, and health-aware routing.
-"""
+"""Query Load Balancer for intelligent routing and distribution."""
 
 import asyncio
 import random
@@ -60,7 +56,7 @@ class DatabaseNode:
     response_times: List[float] = field(default_factory=list)
     last_health_check: Optional[datetime] = None
     is_healthy: bool = True
-    lag_bytes: int = 0  # For replicas
+    lag_bytes: int = 0
     capabilities: Set[str] = field(default_factory=set)
     metadata: Dict[str, Any] = field(default_factory=dict)
     
@@ -76,12 +72,10 @@ class DatabaseNode:
         connection_ratio = self.current_connections / self.max_connections
         avg_response = self.get_avg_response_time()
         
-        # Weight factors
         score = (connection_ratio * 0.4 + 
-                min(avg_response / 1000, 1.0) * 0.3 +  # Normalize to 0-1
-                (self.lag_bytes / 1_000_000) * 0.3)  # MB of lag
+                min(avg_response / 1000, 1.0) * 0.3 +
+                (self.lag_bytes / 1_000_000) * 0.3)
         
-        # Apply weight inversely (higher weight = lower score = more preferred)
         return score / self.weight
 
 
@@ -102,19 +96,18 @@ class QueryLoadBalancer:
     def __init__(self):
         self.nodes: Dict[str, DatabaseNode] = {}
         self.node_groups: Dict[NodeRole, List[DatabaseNode]] = defaultdict(list)
-        self.sticky_sessions: Dict[str, str] = {}  # session_id -> node_id
-        self.query_cache: Dict[str, Tuple[str, datetime]] = {}  # query_hash -> (node_id, timestamp)
+        self.sticky_sessions: Dict[str, str] = {}
+        self.query_cache: Dict[str, Tuple[str, datetime]] = {}
         self.round_robin_counters: Dict[NodeRole, int] = defaultdict(int)
         self.consistent_hash_ring: Dict[int, str] = {}
         self.query_patterns: Dict[str, QueryType] = {}
         self._health_check_task: Optional[asyncio.Task] = None
         self._stats_task: Optional[asyncio.Task] = None
         
-        # Configuration
         self.default_strategy = LoadBalancingStrategy.LEAST_CONNECTIONS
         self.read_preference = NodeRole.REPLICA
         self.analytics_preference = NodeRole.ANALYTICS
-        self.max_lag_bytes = 10_000_000  # 10MB max replication lag
+        self.max_lag_bytes = 10_000_000
         self.sticky_session_ttl = timedelta(minutes=5)
         self.query_cache_ttl = timedelta(seconds=60)
         
@@ -122,11 +115,9 @@ class QueryLoadBalancer:
         """Initialize the load balancer."""
         logger.info("Initializing query load balancer")
         
-        # Start background tasks
         self._health_check_task = asyncio.create_task(self._health_check_loop())
         self._stats_task = asyncio.create_task(self._stats_collection_loop())
         
-        # Build consistent hash ring
         self._rebuild_hash_ring()
     
     def add_node(self, node: DatabaseNode):
@@ -139,7 +130,6 @@ class QueryLoadBalancer:
                    role=node.role.value,
                    host=node.host)
         
-        # Rebuild hash ring when nodes change
         self._rebuild_hash_ring()
     
     def remove_node(self, node_id: str):
@@ -149,7 +139,6 @@ class QueryLoadBalancer:
             self.node_groups[node.role].remove(node)
             del self.nodes[node_id]
             
-            # Clean up sticky sessions
             sessions_to_remove = [
                 session_id for session_id, n_id in self.sticky_sessions.items()
                 if n_id == node_id
@@ -169,25 +158,19 @@ class QueryLoadBalancer:
     ) -> QueryRoutingDecision:
         """Route a query to the appropriate database node."""
         
-        # Analyze query type
         query_type = self._analyze_query_type(query)
         
-        # Determine target node role
         target_role = self._determine_target_role(query_type, constraints)
         
-        # Get available nodes
         available_nodes = self._get_available_nodes(target_role, constraints)
         
         if not available_nodes:
-            # Fallback to master if no suitable nodes
             available_nodes = self._get_available_nodes(NodeRole.MASTER, constraints)
             if not available_nodes:
                 raise RuntimeError("No available database nodes")
         
-        # Select strategy
         strategy = preferred_strategy or self._select_strategy(query_type, session_id)
         
-        # Route based on strategy
         selected_node = await self._route_by_strategy(
             strategy,
             available_nodes,
@@ -196,10 +179,8 @@ class QueryLoadBalancer:
             target_role
         )
         
-        # Update connection count
         selected_node.current_connections += 1
         
-        # Build routing decision
         decision = QueryRoutingDecision(
             selected_node=selected_node,
             query_type=query_type,
@@ -222,12 +203,10 @@ class QueryLoadBalancer:
     
     def _analyze_query_type(self, query: str) -> QueryType:
         """Analyze query to determine its type."""
-        # Parse query
         parsed = sqlparse.parse(query)[0] if sqlparse.parse(query) else None
         if not parsed:
             return QueryType.READ
         
-        # Get first meaningful token
         first_token = None
         for token in parsed.tokens:
             if not token.is_whitespace:
@@ -237,9 +216,7 @@ class QueryLoadBalancer:
         if not first_token:
             return QueryType.READ
         
-        # Classify based on SQL command
         if first_token in ['SELECT', 'WITH']:
-            # Check for analytics patterns
             query_upper = query.upper()
             if any(pattern in query_upper for pattern in [
                 'GROUP BY', 'HAVING', 'WINDOW', 'PARTITION BY',
@@ -267,20 +244,16 @@ class QueryLoadBalancer:
     ) -> NodeRole:
         """Determine target node role based on query type."""
         
-        # Check constraints for explicit role
         if constraints and 'node_role' in constraints:
             return NodeRole(constraints['node_role'])
         
-        # Route based on query type
         if query_type in [QueryType.WRITE, QueryType.DDL, QueryType.TRANSACTION]:
             return NodeRole.MASTER
         elif query_type == QueryType.ANALYTICS:
-            # Prefer analytics nodes, fallback to replicas
             if self.node_groups[NodeRole.ANALYTICS]:
                 return NodeRole.ANALYTICS
             return NodeRole.REPLICA
-        else:  # READ queries
-            # Prefer replicas for reads
+        else:
             if self.node_groups[NodeRole.REPLICA]:
                 return NodeRole.REPLICA
             return NodeRole.MASTER
@@ -293,22 +266,17 @@ class QueryLoadBalancer:
         """Get available nodes for a given role."""
         nodes = self.node_groups[role].copy()
         
-        # Filter by health
         nodes = [n for n in nodes if n.is_healthy]
         
-        # Apply constraints
         if constraints:
-            # Filter by max lag
             if 'max_lag_bytes' in constraints:
                 max_lag = constraints['max_lag_bytes']
                 nodes = [n for n in nodes if n.lag_bytes <= max_lag]
             
-            # Filter by capabilities
             if 'required_capabilities' in constraints:
                 required = set(constraints['required_capabilities'])
                 nodes = [n for n in nodes if required.issubset(n.capabilities)]
             
-            # Filter by connection limit
             if 'max_connection_ratio' in constraints:
                 max_ratio = constraints['max_connection_ratio']
                 nodes = [
@@ -325,19 +293,15 @@ class QueryLoadBalancer:
     ) -> LoadBalancingStrategy:
         """Select load balancing strategy based on context."""
         
-        # Use sticky sessions if session exists
         if session_id and session_id in self.sticky_sessions:
             return LoadBalancingStrategy.STICKY_SESSION
         
-        # Use consistent hashing for analytics queries (better cache locality)
         if query_type == QueryType.ANALYTICS:
             return LoadBalancingStrategy.CONSISTENT_HASH
         
-        # Use response time for read queries
         if query_type == QueryType.READ:
             return LoadBalancingStrategy.RESPONSE_TIME
         
-        # Default strategy
         return self.default_strategy
     
     async def _route_by_strategy(
@@ -369,7 +333,6 @@ class QueryLoadBalancer:
             return self._sticky_session_select(nodes, session_id)
             
         else:
-            # Fallback to least connections
             return self._least_connections_select(nodes)
     
     def _round_robin_select(
@@ -406,15 +369,12 @@ class QueryLoadBalancer:
         query: str
     ) -> DatabaseNode:
         """Select node using consistent hashing."""
-        # Hash the query
         query_hash = int(hashlib.md5(query.encode()).hexdigest(), 16)
         
-        # Find closest node in hash ring
         ring_keys = sorted(self.consistent_hash_ring.keys())
         if not ring_keys:
             return nodes[0]
         
-        # Binary search for closest key
         idx = 0
         for i, key in enumerate(ring_keys):
             if key >= query_hash:
@@ -423,12 +383,10 @@ class QueryLoadBalancer:
         
         node_id = self.consistent_hash_ring[ring_keys[idx]]
         
-        # Find node in available nodes
         for node in nodes:
             if node.node_id == node_id:
                 return node
         
-        # Fallback if exact node not available
         return nodes[0]
     
     def _sticky_session_select(
@@ -440,14 +398,12 @@ class QueryLoadBalancer:
         if not session_id:
             return self._least_connections_select(nodes)
         
-        # Check existing session
         if session_id in self.sticky_sessions:
             node_id = self.sticky_sessions[session_id]
             for node in nodes:
                 if node.node_id == node_id:
                     return node
         
-        # Create new sticky session
         selected = self._least_connections_select(nodes)
         self.sticky_sessions[session_id] = selected.node_id
         
@@ -458,8 +414,7 @@ class QueryLoadBalancer:
         self.consistent_hash_ring.clear()
         
         for node in self.nodes.values():
-            # Add multiple points for better distribution
-            for i in range(150):  # Virtual nodes
+            for i in range(150):
                 key = f"{node.node_id}:{i}"
                 hash_val = int(hashlib.md5(key.encode()).hexdigest(), 16)
                 self.consistent_hash_ring[hash_val] = node.node_id
@@ -487,10 +442,8 @@ class QueryLoadBalancer:
             node = self.nodes[node_id]
             node.current_connections = max(0, node.current_connections - 1)
             
-            # Record response time
             if response_time is not None:
                 node.response_times.append(response_time)
-                # Keep only recent times
                 if len(node.response_times) > 100:
                     node.response_times = node.response_times[-100:]
     
@@ -518,10 +471,9 @@ class QueryLoadBalancer:
         """Background task for health checking."""
         while True:
             try:
-                await asyncio.sleep(10)  # Check every 10 seconds
+                await asyncio.sleep(10)
                 
                 for node in self.nodes.values():
-                    # Check if health check is stale
                     if node.last_health_check:
                         age = datetime.utcnow() - node.last_health_check
                         if age > timedelta(seconds=30):
@@ -529,18 +481,14 @@ class QueryLoadBalancer:
                                          node_id=node.node_id,
                                          age_seconds=age.total_seconds())
                             
-                            # Mark unhealthy if too stale
                             if age > timedelta(minutes=1):
                                 node.is_healthy = False
                 
-                # Clean up old sticky sessions
                 now = datetime.utcnow()
                 sessions_to_remove = []
                 for session_id in list(self.sticky_sessions.keys()):
-                    # Simple TTL check (would need to track timestamps properly)
                     sessions_to_remove.append(session_id)
                 
-                # Clean up old query cache
                 cache_to_remove = [
                     k for k, (_, ts) in self.query_cache.items()
                     if now - ts > self.query_cache_ttl
@@ -555,7 +503,7 @@ class QueryLoadBalancer:
         """Background task for statistics collection."""
         while True:
             try:
-                await asyncio.sleep(60)  # Collect every minute
+                await asyncio.sleep(60)
                 
                 stats = self.get_stats()
                 logger.info("Load balancer statistics",
@@ -596,13 +544,11 @@ class QueryLoadBalancer:
         """Shutdown the load balancer."""
         logger.info("Shutting down query load balancer")
         
-        # Cancel background tasks
         if self._health_check_task:
             self._health_check_task.cancel()
         if self._stats_task:
             self._stats_task.cancel()
         
-        # Clear data structures
         self.nodes.clear()
         self.node_groups.clear()
         self.sticky_sessions.clear()

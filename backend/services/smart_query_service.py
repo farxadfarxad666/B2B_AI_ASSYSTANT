@@ -1,6 +1,4 @@
-"""
-Smart Query Service - Intelligently routes between MCP and LLM based on request type
-"""
+"""Smart Query Service - Intelligently routes between MCP and LLM based on request type"""
 from domain.entities.query import Query
 from domain.value_objects.query_result import QueryResult
 from infrastructure.repositories.query_repository import QueryRepository
@@ -19,13 +17,7 @@ logger = structlog.get_logger()
 
 
 class SmartQueryService:
-    """
-    Smart service that routes queries intelligently:
-    1. Direct SQL queries -> MCP only
-    2. Schema inspection -> MCP only  
-    3. Natural language questions -> MCP first, LLM fallback if needed
-    4. Complex analytics -> LLM for generation, MCP for execution
-    """
+    """Smart service that routes queries intelligently:"""
     
     def __init__(self, query_repository: QueryRepository, llm_service: LLMService, connection_repository: ConnectionRepository):
         self.query_repository = query_repository
@@ -42,12 +34,10 @@ class SmartQueryService:
         """Execute direct SQL query via MCP only - no LLM needed"""
         
         try:
-            # Get connection details
             connection = await self.connection_repository.get_by_id(connection_id)
             if not connection:
                 raise QueryExecutionError(f"Connection {connection_id} not found")
             
-            # Build database config
             db_config = {
                 'database_type': connection.database_type.value,
                 'host': connection.host,
@@ -59,12 +49,10 @@ class SmartQueryService:
             
             connection_id_str = str(connection_id)
             
-            # Connect to database via MCP
             mcp_connected = await mcp_bridge.connect_to_database(connection_id_str, db_config)
             if not mcp_connected:
                 raise QueryExecutionError("Failed to connect to database")
             
-            # Execute SQL directly
             result = await mcp_bridge.execute_query(
                 connection_id=connection_id_str,
                 sql=sql,
@@ -99,11 +87,8 @@ class SmartQueryService:
         question: str,
         use_llm: bool = True
     ) -> UUID:
-        """
-        Process natural language question - MCP for execution, LLM only when requested
-        """
+        """Process natural language question - MCP for execution, LLM only when requested"""
         
-        # Create query record
         query = Query(
             tenant_id=tenant_id,
             user_id=user_id,
@@ -111,7 +96,6 @@ class SmartQueryService:
             question=question
         )
         
-        # Save initial query
         created_query = await self.query_repository.create(
             tenant_id=query.tenant_id,
             user_id=query.user_id,
@@ -123,12 +107,10 @@ class SmartQueryService:
         query.id = created_query.id
         
         try:
-            # Get connection details
             connection = await self.connection_repository.get_by_id(connection_id)
             if not connection:
                 raise QueryExecutionError(f"Connection {connection_id} not found")
             
-            # Build database config
             db_config = {
                 'database_type': connection.database_type.value,
                 'host': connection.host,
@@ -140,14 +122,11 @@ class SmartQueryService:
             
             connection_id_str = str(connection_id)
             
-            # Try MCP connection first
             mcp_connected = await mcp_bridge.connect_to_database(connection_id_str, db_config)
             
             if mcp_connected and use_llm:
-                # Get schema context from MCP
                 schema_context = await mcp_bridge.get_schema_context(connection_id_str)
                 
-                # Use LLM to generate SQL from natural language
                 sql_result = await self.llm_service.generate_sql(
                     question=question,
                     schema_context=schema_context,
@@ -157,7 +136,6 @@ class SmartQueryService:
                 query.generated_sql = sql_result["sql"]
                 query.set_llm_usage(sql_result["tokens_used"], sql_result["cost"])
                 
-                # Execute generated SQL via MCP
                 result = await mcp_bridge.execute_query(
                     connection_id=connection_id_str,
                     sql=query.generated_sql,
@@ -178,7 +156,6 @@ class SmartQueryService:
                     raise QueryExecutionError(f"Query execution failed: {result.error_message}")
             
             elif mcp_connected and not use_llm:
-                # MCP available but LLM disabled - return schema for user to write SQL
                 schema_context = await mcp_bridge.get_schema_context(connection_id_str)
                 
                 query.complete_successfully(
@@ -192,7 +169,6 @@ class SmartQueryService:
                            table_count=len(schema_context))
             
             else:
-                # MCP not available - use mock response
                 query.complete_successfully(
                     result_preview=json.dumps([{"message": "Database not available - please check connection"}]),
                     result_storage_url=f"memory://mock_result/{query.id}",
@@ -201,7 +177,6 @@ class SmartQueryService:
                 )
                 logger.warning("Using mock result - MCP not available", question=question[:100])
             
-            # Update query record
             await self.query_repository.update(
                 query.id,
                 generated_sql=query.generated_sql,
@@ -215,7 +190,6 @@ class SmartQueryService:
                 completed_at=query.completed_at
             )
             
-            # Send webhook notification
             try:
                 await webhook_service.send_query_completed_webhook(
                     tenant_id=str(query.tenant_id),
@@ -242,7 +216,6 @@ class SmartQueryService:
                         question=question[:100],
                         error=str(e))
             
-            # Update query as failed
             query.fail(str(e))
             await self.query_repository.update(query.id, 
                                              status=query.status.value,
@@ -269,7 +242,6 @@ class SmartQueryService:
             
             connection_id_str = str(connection_id)
             
-            # Connect and get schema via MCP
             mcp_connected = await mcp_bridge.connect_to_database(connection_id_str, db_config)
             if not mcp_connected:
                 raise QueryExecutionError("Failed to connect to database")
@@ -284,7 +256,7 @@ class SmartQueryService:
                 "success": True,
                 "schema": schema_context,
                 "connection_id": str(connection_id),
-                "retrieved_at": None,  # Would set timestamp here
+                "retrieved_at": None,
                 "table_count": len(schema_context)
             }
             
@@ -303,7 +275,7 @@ class SmartQueryService:
         
         return QueryResult(
             data=json.loads(query_data.result_preview or "[]"),
-            columns=["column1"],  # Would parse from result
+            columns=["column1"],
             row_count=query_data.row_count or 0,
             execution_time_ms=query_data.execution_time_ms or 0,
             query_id=str(query_data.id),

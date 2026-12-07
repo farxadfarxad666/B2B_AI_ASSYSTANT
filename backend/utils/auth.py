@@ -1,6 +1,4 @@
-"""
-Authentication and authorization utilities
-"""
+"""Authentication and authorization utilities"""
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -21,10 +19,8 @@ async def get_current_user(
 ):
     """Get current authenticated user from JWT token."""
     try:
-        # Decode the JWT token
         payload = jwt_service.decode_access_token(credentials.credentials)
         
-        # Try both 'sub' and 'user_id' fields for compatibility
         user_id = payload.get("sub") or payload.get("user_id")
         
         if user_id is None:
@@ -34,7 +30,6 @@ async def get_current_user(
                 detail="Could not validate credentials"
             )
         
-        # Convert to UUID if it's a string
         from uuid import UUID
         if isinstance(user_id, str):
             try:
@@ -46,7 +41,6 @@ async def get_current_user(
                     detail="Invalid user ID format"
                 )
         
-        # Get user from database
         user_repo = UserRepository(db)
         user = await user_repo.get_by_id(user_id)
         
@@ -77,7 +71,6 @@ async def get_current_admin_user(
 ):
     """Get current user and verify admin permissions."""
     
-    # Check if user has admin or super_admin role
     if current_user.role not in [UserRole.ADMIN, UserRole.SUPER_ADMIN]:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -92,7 +85,6 @@ async def get_current_super_admin_user(
 ):
     """Get current user and verify super admin permissions."""
     
-    # Check if user has super_admin role
     if current_user.role != UserRole.SUPER_ADMIN:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

@@ -1,6 +1,4 @@
-"""
-Comprehensive tests for multi-database federation and cross-database querying
-"""
+"""Comprehensive tests for multi-database federation and cross-database querying"""
 
 import asyncio
 import pytest
@@ -45,7 +43,6 @@ class TestDatabaseOptimizer:
             schema_info
         )
         
-        # Check that optimizations were applied
         assert len(hints) > 0
         assert any('parallel' in hint.lower() for hint in hints)
         assert any('index' in hint.lower() or 'partition' in hint.lower() for hint in hints)
@@ -62,7 +59,6 @@ class TestDatabaseOptimizer:
             {}
         )
         
-        # Check MySQL-specific hints
         assert len(hints) > 0
         assert any('CACHE' in hint or 'MAX_EXECUTION' in hint for hint in hints)
         
@@ -81,9 +77,7 @@ class TestDatabaseOptimizer:
             schema_info
         )
         
-        # Check MongoDB pipeline conversion
         if optimized_query.startswith('['):
-            # Pipeline was created
             pipeline = json.loads(optimized_query)
             assert isinstance(pipeline, list)
             assert any('$match' in stage for stage in pipeline)
@@ -101,7 +95,6 @@ class TestDatabaseOptimizer:
             {}
         )
         
-        # Check Supabase-specific optimizations
         assert any('row_security' in hint.lower() or 'realtime' in hint.lower() for hint in hints)
         
         print(f"Supabase Optimizations Applied: {hints}")
@@ -110,18 +103,15 @@ class TestDatabaseOptimizer:
         """Test optimization configuration settings"""
         configs = self.optimizer.optimizations
         
-        # Verify PostgreSQL config
         pg_config = configs[DatabaseType.POSTGRESQL]
         assert pg_config.parallel_workers == 4
         assert pg_config.enable_partitioning == True
         assert 'work_mem' in pg_config.custom_settings
         
-        # Verify MySQL config
         mysql_config = configs[DatabaseType.MYSQL]
         assert mysql_config.query_cache == True
         assert mysql_config.optimizer_hints == True
         
-        # Verify MongoDB config
         mongo_config = configs[DatabaseType.MONGODB]
         assert mongo_config.aggregation_pipeline == True
         assert mongo_config.index_hints == True
@@ -195,21 +185,18 @@ class TestEnhancedCrossDatabaseFederation:
         """Test federated query execution with caching"""
         query = "SELECT COUNT(*) FROM users"
         
-        # Mock execution results
         for session in mock_sessions.values():
             mock_result = MagicMock()
             mock_result.fetchall.return_value = [(100,)]
             mock_result.keys.return_value = ['count']
             session.execute.return_value = mock_result
         
-        # First execution
         result1 = await federation.federated_query(query, database_configs, mock_sessions)
         
         assert result1.success == True
         assert result1.cache_hits == 0
         assert result1.execution_time_ms > 0
         
-        # Second execution (should hit cache)
         result2 = await federation.federated_query(query, database_configs, mock_sessions)
         
         assert result2.success == True
@@ -235,7 +222,6 @@ class TestEnhancedCrossDatabaseFederation:
             optimization_applied=[]
         )
         
-        # Mock results
         for db_id, session in mock_sessions.items():
             if db_id in decomposition.sub_queries:
                 mock_result = MagicMock()
@@ -259,7 +245,6 @@ class TestEnhancedCrossDatabaseFederation:
     
     def test_join_strategy_selection(self, federation):
         """Test join strategy selection based on data characteristics"""
-        # Small-large join (should select broadcast)
         results_broadcast = {
             'db1': [{'id': i} for i in range(100)],
             'db2': [{'id': i} for i in range(50000)]
@@ -267,7 +252,6 @@ class TestEnhancedCrossDatabaseFederation:
         strategy = federation._choose_join_strategy(results_broadcast, [{}])
         assert strategy == JoinStrategy.BROADCAST_JOIN
         
-        # Similar size join (should select hash)
         results_hash = {
             'db1': [{'id': i} for i in range(5000)],
             'db2': [{'id': i} for i in range(8000)]
@@ -301,7 +285,7 @@ class TestEnhancedCrossDatabaseFederation:
         
         joined = federation._optimized_hash_join(results, join_condition)
         
-        assert len(joined) == 4  # Alice has 2 orders, Bob has 1
+        assert len(joined) == 4
         assert all('name' in row and 'order' in row for row in joined)
         
         print(f"✓ Hash join produced {len(joined)} results")
@@ -317,7 +301,7 @@ class TestEnhancedCrossDatabaseFederation:
         
         joined = federation._broadcast_join(results, join_condition)
         
-        assert len(joined) == 100  # All large_db rows joined with small_db
+        assert len(joined) == 100
         
         print(f"✓ Broadcast join produced {len(joined)} results")
     
@@ -351,7 +335,6 @@ class TestEnhancedCrossDatabaseFederation:
         """Test CTE optimization for complex queries"""
         query = "SELECT * FROM users JOIN orders JOIN products GROUP BY category"
         
-        # Test PostgreSQL CTE
         should_use = federation._should_use_cte(query, DatabaseType.POSTGRESQL)
         assert should_use == True
         
@@ -359,7 +342,6 @@ class TestEnhancedCrossDatabaseFederation:
         assert 'WITH' in wrapped
         assert 'MATERIALIZED' in wrapped
         
-        # Test MySQL CTE
         wrapped_mysql = federation._wrap_with_cte(query, DatabaseType.MYSQL)
         assert 'WITH' in wrapped_mysql
         
@@ -403,7 +385,6 @@ class TestIntegrationScenarios:
     @pytest.mark.asyncio
     async def test_multi_database_analytics_query(self, federation):
         """Test complex analytics query across multiple databases"""
-        # Setup mock databases with different types
         database_configs = {
             'sales_pg': {
                 'type': 'postgresql',
@@ -428,7 +409,6 @@ class TestIntegrationScenarios:
             }
         }
         
-        # Complex analytics query
         query = """
         SELECT 
             c.region,
@@ -446,14 +426,11 @@ class TestIntegrationScenarios:
         
         decomposition = await federation.decompose_by_database(query, database_configs)
         
-        # Verify decomposition
         assert len(decomposition.sub_queries) > 0
         assert len(decomposition.optimization_applied) > 0
         
-        # Check for filter pushdown
         assert any('pushdown' in opt.lower() for opt in decomposition.optimization_applied)
         
-        # Check for column pruning
         assert any('pruning' in opt.lower() for opt in decomposition.optimization_applied)
         
         print(f"✓ Complex analytics query decomposed successfully")
@@ -484,11 +461,9 @@ class TestIntegrationScenarios:
         
         decomposition = await federation.decompose_by_database(query, database_configs)
         
-        # Check for Supabase-specific optimizations
         supabase_queries = decomposition.sub_queries.get('supabase_realtime', [])
         assert len(supabase_queries) > 0
         
-        # Verify realtime optimizations applied
         assert any('realtime' in opt.lower() for opt in decomposition.optimization_applied if opt)
         
         print("✓ Real-time federation configured correctly")
@@ -507,7 +482,6 @@ class TestIntegrationScenarios:
             }
         }
         
-        # Simulate large data transfer scenario
         decomposition = QueryDecomposition(
             original_query="SELECT * FROM huge_table",
             sub_queries={'warehouse_1': ["SELECT * FROM huge_table"]},
@@ -515,7 +489,7 @@ class TestIntegrationScenarios:
             aggregations=[],
             filters_pushed_down={},
             projections={},
-            estimated_data_transfer_mb=500.0,  # Large transfer
+            estimated_data_transfer_mb=500.0,
             optimization_applied=[]
         )
         
@@ -524,11 +498,10 @@ class TestIntegrationScenarios:
             database_configs
         )
         
-        # Verify all optimizations are enabled for large transfer
         assert optimization_plan['use_cte'] == True
         assert optimization_plan['use_temp_tables'] == True
         assert optimization_plan['data_compression'] == True
-        assert optimization_plan['estimated_savings_mb'] >= 300  # 60% compression
+        assert optimization_plan['estimated_savings_mb'] >= 300
         
         print(f"✓ Large-scale data movement optimizations:")
         print(f"  Original size: 500 MB")
@@ -544,7 +517,6 @@ def run_all_tests():
     print("MULTI-DATABASE FEDERATION TEST SUITE")
     print("="*60 + "\n")
     
-    # Test Database Optimizer
     print("1. Testing Database-Specific Optimizations")
     print("-"*40)
     optimizer_tests = TestDatabaseOptimizer()
@@ -556,13 +528,11 @@ def run_all_tests():
     optimizer_tests.test_optimization_config_settings()
     print()
     
-    # Test Federation Core
     print("2. Testing Enhanced Federation Core")
     print("-"*40)
     federation_tests = TestEnhancedCrossDatabaseFederation()
     federation = federation_tests.federation()
     
-    # Test join strategies
     federation_tests.test_join_strategy_selection(federation)
     federation_tests.test_hash_join(federation)
     federation_tests.test_broadcast_join(federation)
@@ -570,13 +540,11 @@ def run_all_tests():
     federation_tests.test_aggregation_application(federation)
     print()
     
-    # Test Integration Scenarios
     print("3. Testing Integration Scenarios")
     print("-"*40)
     integration_tests = TestIntegrationScenarios()
     federation = integration_tests.federation()
     
-    # Run async tests
     loop = asyncio.get_event_loop()
     loop.run_until_complete(
         integration_tests.test_multi_database_analytics_query(federation)

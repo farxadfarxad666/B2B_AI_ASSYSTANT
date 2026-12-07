@@ -77,7 +77,6 @@ async def login(
         login_use_case = LoginUseCase(user_repo, jwt_service)
         result = await login_use_case.execute(login_request.email, login_request.password)
         
-        # Log successful login activity
         await activity_service.log_user_login(
             user_id=result["user"]["id"],
             tenant_id=result["user"]["tenant_id"],
@@ -98,7 +97,6 @@ async def login(
         )
         
     except AIAnalystException as e:
-        # Log failed login attempt
         activity_service = ActivityService(db)
         await activity_service.log_activity(
             activity_type=ActivityType.SYSTEM_ERROR,
@@ -146,7 +144,6 @@ async def register(
             role=UserRole(register_request.role) if register_request.role else UserRole.VIEWER
         )
         
-        # Log user registration activity
         await activity_service.log_user_registration(
             user_id=user.id,
             tenant_id=user.tenant_id,
@@ -187,7 +184,6 @@ async def register_with_organization(
         user_repo = UserRepository(db)
         tenant_repo = TenantRepository(db)
         
-        # First, check if organization name already exists
         existing_org = await tenant_repo.get_by_name(request.organization_name)
         if existing_org:
             raise HTTPException(
@@ -195,7 +191,6 @@ async def register_with_organization(
                 detail="Organization with this name already exists"
             )
         
-        # Check if user already exists
         existing_user = await user_repo.get_by_email(request.email)
         if existing_user:
             raise HTTPException(
@@ -203,7 +198,6 @@ async def register_with_organization(
                 detail="User with this email already exists"
             )
         
-        # Create organization first
         from domain.entities.tenant import Tenant
         organization = Tenant.create(
             name=request.organization_name,
@@ -212,24 +206,20 @@ async def register_with_organization(
         
         created_org = await tenant_repo.create(organization)
         
-        # Set the user as the owner of the organization
-        created_org.created_by = created_org.id  # Will be updated after user creation
+        created_org.created_by = created_org.id
         
-        # Create user with the new organization
         register_use_case = RegisterUserUseCase(user_repo, tenant_repo)
         user = await register_use_case.execute(
             tenant_id=created_org.id,
             email=request.email,
             password=request.password,
             full_name=request.full_name,
-            role=UserRole.ADMIN  # First user in org should be admin
+            role=UserRole.ADMIN
         )
         
-        # Update organization to show this user as creator
         created_org.created_by = user.id
         await tenant_repo.update(created_org)
         
-        # Auto-login the user
         login_use_case = LoginUseCase(user_repo, tenant_repo)
         login_result = await login_use_case.execute(
             email=request.email,
@@ -314,10 +304,8 @@ async def logout(
         tenant_id = None
         user_email = None
         
-        # If access token is provided in header, blacklist it too
         if credentials and credentials.credentials:
             try:
-                # Decode to get JTI and user info
                 payload_dict = jwt.decode(
                     credentials.credentials, 
                     jwt_service.secret_key, 
@@ -329,7 +317,6 @@ async def logout(
                 user_email = payload_dict.get("email")
                 
                 if access_jti:
-                    # Blacklist the access token
                     exp = payload_dict.get("exp", int(datetime.now().timestamp()) + 3600)
                     await jwt_service.redis_token_repository.revoke_token(
                         access_jti, 
@@ -339,11 +326,9 @@ async def logout(
             except Exception as e:
                 logger.warning("Could not blacklist access token", error=str(e))
         
-        # Revoke refresh token
         logout_use_case = LogoutUseCase(jwt_service)
         success = await logout_use_case.execute(logout_request.refresh_token)
         
-        # Log logout activity if we have user info
         if user_id and success:
             activity_service = ActivityService(db)
             await activity_service.log_activity(
@@ -361,7 +346,7 @@ async def logout(
         
     except Exception as e:
         logger.error("Logout failed", error=str(e))
-        return {"message": "Logout completed"}  # Always return success for logout
+        return {"message": "Logout completed"}
 
 
 @auth_router.post("/logout-all")

@@ -15,10 +15,8 @@ class TestConnectionRequest(BaseModel):
     password: Optional[str] = None
     schema: Optional[str] = None
     ssl_enabled: Optional[bool] = False
-    # MongoDB specific
     mongodb_connection_string: Optional[str] = None
     mongodb_auth_database: Optional[str] = None
-    # Supabase specific
     supabase_url: Optional[str] = None
     supabase_key: Optional[str] = None
     
@@ -26,19 +24,16 @@ class TestConnectionRequest(BaseModel):
     def validate_database_field(cls, values):
         database_type = values.get('database_type')
         
-        # MongoDB validation
         if database_type == 'mongodb':
             if not values.get('mongodb_connection_string'):
                 raise ValueError('MongoDB connection string is required')
             return values
         
-        # Supabase validation
         if database_type == 'supabase':
             if not values.get('supabase_url') and not values.get('supabase_key'):
                 raise ValueError('Either Supabase URL or API key is required')
             return values
         
-        # Traditional database validation
         database = values.get('database')
         database_name = values.get('database_name')
         
@@ -61,13 +56,10 @@ class ConnectionRequest(BaseModel):
     password: Optional[str] = None
     schema: Optional[str] = None
     ssl_enabled: Optional[bool] = False
-    # MongoDB specific
     mongodb_connection_string: Optional[str] = None
     mongodb_auth_database: Optional[str] = None
-    # Supabase specific
     supabase_url: Optional[str] = None
     supabase_key: Optional[str] = None
-    # Excel specific (handled via file upload typically)
     excel_file: Optional[bytes] = None
     
     @field_validator('port')
@@ -80,19 +72,16 @@ class ConnectionRequest(BaseModel):
     def validate_database_field(cls, values):
         database_type = values.get('database_type')
         
-        # MongoDB validation
         if database_type == 'mongodb':
             if not values.get('mongodb_connection_string'):
                 raise ValueError('MongoDB connection string is required')
             return values
         
-        # Supabase validation
         if database_type == 'supabase':
             if not values.get('supabase_url') and not values.get('supabase_key'):
                 raise ValueError('Either Supabase URL or API key is required')
             return values
         
-        # Traditional database validation
         database = values.get('database')
         database_name = values.get('database_name')
         
@@ -118,13 +107,10 @@ class ConnectionResponse(BaseModel):
     last_scan_at: Optional[datetime]
     created_at: datetime
     updated_at: datetime
-    # MongoDB specific
     mongodb_connection_string: Optional[str] = None
     mongodb_auth_database: Optional[str] = None
-    # Supabase specific
     supabase_url: Optional[str] = None
     supabase_key: Optional[str] = None
-    # Excel specific
     excel_file_name: Optional[str] = None
     excel_file_size: Optional[int] = None
 

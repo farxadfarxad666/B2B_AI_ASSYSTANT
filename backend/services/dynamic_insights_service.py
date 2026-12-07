@@ -1,6 +1,4 @@
-"""
-Dynamic Insights Service - Generates real-time insights from query results
-"""
+"""Dynamic Insights Service - Generates real-time insights from query results"""
 import asyncio
 from typing import Dict, List, Any, Optional, Tuple
 from uuid import UUID
@@ -24,7 +22,7 @@ class InsightMetric:
     name: str
     value: Any
     percentage_change: Optional[float] = None
-    trend: str = "stable"  # "up", "down", "stable"
+    trend: str = "stable"
     category: str = "general"
     description: str = ""
 
@@ -63,17 +61,14 @@ class DynamicInsightsService:
                    user_query=user_query,
                    base_data_count=len(base_data) if base_data else 0)
         
-        # If no base data provided, execute a comprehensive query
         if not base_data:
             base_data = await self._execute_comprehensive_query(connection_id, user_query)
         
-        # Convert to DataFrame for analysis
         df = pd.DataFrame(base_data) if base_data else pd.DataFrame()
         
         if df.empty:
             return self._create_empty_insights()
         
-        # Generate insights in parallel
         tasks = [
             self._analyze_departments(connection_id, df),
             self._analyze_customers(connection_id, df),
@@ -84,10 +79,8 @@ class DynamicInsightsService:
         
         departments, customers, sales, key_metrics, charts = await asyncio.gather(*tasks)
         
-        # Generate AI-powered recommendations
         recommendations = await self._generate_recommendations(df, user_query)
         
-        # Create comprehensive summary
         summary = await self._generate_summary(departments, customers, sales, key_metrics)
         
         return DashboardInsights(
@@ -104,16 +97,13 @@ class DynamicInsightsService:
     async def _execute_comprehensive_query(self, connection_id: UUID, user_query: str) -> List[Dict[str, Any]]:
         """Execute a comprehensive query to gather data for analysis"""
         
-        # Get database connection to understand schema
         connection = await self.connection_repository.get_by_id(connection_id)
         if not connection:
             return []
         
         try:
-            # Generate a comprehensive SQL query based on user intent
             comprehensive_sql = await self._generate_comprehensive_sql(connection_id, user_query)
             
-            # Execute the query using our query service
             from infrastructure.database.customer_db import CustomerDatabaseService
             from domain.value_objects.database_connection import DatabaseConnection
             
@@ -138,7 +128,6 @@ class DynamicInsightsService:
         """Generate comprehensive SQL dynamically based on cached schema for ANY database"""
         
         try:
-            # Get cached schema
             from services.schema_cache_service import SchemaCacheService
             schema_service = SchemaCacheService(self.connection_repository)
             cached_schema = await schema_service.get_or_discover_schema(connection_id)
@@ -147,14 +136,11 @@ class DynamicInsightsService:
                 logger.error("No cached schema available")
                 return "SELECT 1 as id, 'No schema' as message"
             
-            # Use LLM to generate comprehensive insights query based on the schema
             insights_queries = await self._generate_insights_queries_from_schema(cached_schema, user_query)
             
             if not insights_queries:
-                # Fallback to a simple query
                 return self._generate_fallback_query(cached_schema)
             
-            # Combine queries into a comprehensive result set
             return self._combine_insights_queries(insights_queries, cached_schema)
             
         except Exception as e:
@@ -164,7 +150,6 @@ class DynamicInsightsService:
     async def _generate_insights_queries_from_schema(self, cached_schema: Any, user_query: str) -> List[str]:
         """Use LLM to generate insights queries based on the database schema"""
         
-        # Build a concise schema summary for the LLM
         schema_summary = self._build_schema_summary_for_insights(cached_schema)
         
         prompt = f"""
@@ -205,10 +190,9 @@ class DynamicInsightsService:
             )
             
             queries_text = response.choices[0].message.content
-            # Parse queries from response
             queries = [q.strip() for q in queries_text.split(';') if q.strip() and 'SELECT' in q.upper()]
             
-            return queries[:5]  # Limit to 5 queries
+            return queries[:5]
             
         except Exception as e:
             logger.error("Failed to generate insights queries via LLM", error=str(e))
@@ -222,7 +206,6 @@ class DynamicInsightsService:
         summary_lines.append(f"Total Tables: {cached_schema.statistics.get('total_tables', 0)}")
         summary_lines.append("\nKey Tables:")
         
-        # Focus on tables likely to contain business data
         business_keywords = ['customer', 'order', 'sale', 'product', 'employee', 'department', 
                            'invoice', 'payment', 'transaction', 'user', 'account', 'inventory',
                            'supplier', 'vendor', 'purchase', 'revenue', 'person', 'staff']
@@ -234,7 +217,6 @@ class DynamicInsightsService:
                 if any(keyword in table_name_lower for keyword in business_keywords):
                     relevant_tables.append(table)
         
-        # Show up to 10 most relevant tables
         for table in relevant_tables[:10]:
             key_columns = [col.name for col in table.columns if col.is_primary_key or col.is_foreign_key or 
                           any(k in col.name.lower() for k in ['amount', 'price', 'total', 'count', 'date', 'name'])]
@@ -248,10 +230,8 @@ class DynamicInsightsService:
         if not queries:
             return self._generate_fallback_query(cached_schema)
         
-        # If we have multiple queries, combine them with UNION ALL
         combined_parts = []
         for i, query in enumerate(queries):
-            # Wrap each query to ensure consistent column names
             wrapped = f"""
             SELECT 
                 COALESCE(DataType, 'Unknown') as DataType,
@@ -272,7 +252,6 @@ class DynamicInsightsService:
     def _generate_fallback_query(self, cached_schema: Any) -> str:
         """Generate a simple fallback query when LLM fails"""
         
-        # Find the first table with data
         for schema_name, tables in cached_schema.schemas.items():
             if tables:
                 table = tables[0]
@@ -295,7 +274,6 @@ class DynamicInsightsService:
     async def _analyze_departments(self, connection_id: UUID, df: pd.DataFrame) -> Dict[str, Any]:
         """Analyze organizational/department-like data dynamically"""
         
-        # Look for department-like data (could be Department, Organization, Division, Team, etc.)
         dept_keywords = ['department', 'division', 'team', 'organization', 'branch', 'office', 'group']
         dept_data = pd.DataFrame()
         
@@ -309,7 +287,6 @@ class DynamicInsightsService:
                     break
         
         if dept_data.empty and 'DataType' in df.columns:
-            # Try with uppercase column
             for keyword in dept_keywords:
                 mask = df['DataType'].str.lower().str.contains(keyword, na=False)
                 if mask.any():
@@ -317,10 +294,8 @@ class DynamicInsightsService:
                     break
         
         if dept_data.empty:
-            # No department-like data found, try to infer from data patterns
             return self._infer_organizational_insights(df)
         
-        # Process department data dynamically
         total_count = dept_data['Value1'].sum() if 'Value1' in dept_data.columns else len(dept_data)
         total_value = dept_data['Value3'].sum() if 'Value3' in dept_data.columns else 0
         
@@ -339,7 +314,6 @@ class DynamicInsightsService:
                 "payroll_percentage": round((value / total_value * 100) if total_value > 0 else 0, 1)
             })
         
-        # Sort by count
         breakdown.sort(key=lambda x: x["employee_count"], reverse=True)
         
         insights = [
@@ -352,27 +326,24 @@ class DynamicInsightsService:
             "total_departments": len(breakdown),
             "total_employees": int(total_count),
             "total_payroll": round(float(total_value), 2),
-            "breakdown": breakdown[:10],  # Limit to top 10
+            "breakdown": breakdown[:10],
             "insights": insights
         }
     
     def _infer_organizational_insights(self, df: pd.DataFrame) -> Dict[str, Any]:
         """Infer organizational insights from generic data"""
         
-        # Try to find any grouping or categorical data
         if df.empty:
             return {"total_departments": 0, "breakdown": [], "insights": ["No organizational data available"]}
         
-        # Look for categorical columns that might represent groups
         categorical_cols = []
         for col in df.columns:
-            if df[col].dtype == 'object' and df[col].nunique() < 50:  # Reasonable number of categories
+            if df[col].dtype == 'object' and df[col].nunique() < 50:
                 categorical_cols.append(col)
         
         if not categorical_cols:
             return {"total_departments": 0, "breakdown": [], "insights": ["No categorical data found"]}
         
-        # Use the first categorical column as proxy for departments
         group_col = categorical_cols[0]
         grouped = df.groupby(group_col).size().reset_index(name='count')
         
@@ -405,7 +376,6 @@ class DynamicInsightsService:
     async def _analyze_customers(self, connection_id: UUID, df: pd.DataFrame) -> Dict[str, Any]:
         """Analyze customer/person/user data dynamically"""
         
-        # Look for customer-like data
         customer_keywords = ['customer', 'client', 'person', 'user', 'account', 'member', 'contact', 'buyer']
         customer_data = pd.DataFrame()
         
@@ -418,16 +388,13 @@ class DynamicInsightsService:
                     break
         
         if customer_data.empty:
-            # Try to find any entity that looks like customer data
             return self._infer_customer_insights(df)
         
-        # Process customer data dynamically
         total_customers = len(customer_data)
         total_revenue = customer_data['Value2'].sum() if 'Value2' in customer_data.columns else 0
         total_orders = customer_data['Value1'].sum() if 'Value1' in customer_data.columns else total_customers
         avg_value = customer_data['Value5'].mean() if 'Value5' in customer_data.columns else 0
         
-        # Group by category if available
         category_col = 'Value4' if 'Value4' in customer_data.columns else None
         customer_breakdown = []
         
@@ -441,7 +408,6 @@ class DynamicInsightsService:
                     "revenue": float(customer_data[customer_data[category_col] == category]['Value2'].sum() if 'Value2' in customer_data.columns else 0)
                 })
         else:
-            # Create a simple breakdown by value ranges
             if 'Value2' in customer_data.columns:
                 top_customers = customer_data.nlargest(10, 'Value2')
                 for _, row in top_customers.iterrows():
@@ -480,11 +446,9 @@ class DynamicInsightsService:
         if df.empty:
             return {"total_customers": 0, "metrics": {}, "top_customers": [], "insights": ["No customer data available"]}
         
-        # Use any name-like column as proxy for customers
         name_cols = [col for col in df.columns if 'name' in col.lower() or col.lower() in ['name', 'title', 'description']]
         
         if name_cols:
-            # Count unique values in name column
             total = df[name_cols[0]].nunique()
             top_items = df[name_cols[0]].value_counts().head(10)
             
@@ -522,7 +486,6 @@ class DynamicInsightsService:
     async def _analyze_sales(self, connection_id: UUID, df: pd.DataFrame) -> Dict[str, Any]:
         """Analyze sales/revenue/product data dynamically"""
         
-        # Look for sales-like data
         sales_keywords = ['sale', 'order', 'revenue', 'product', 'invoice', 'transaction', 'payment', 'purchase']
         sales_data = pd.DataFrame()
         
@@ -535,17 +498,14 @@ class DynamicInsightsService:
                     break
         
         if sales_data.empty:
-            # Try to infer from numeric columns
             return self._infer_sales_insights(df)
         
-        # Process sales data dynamically
         total_items = len(sales_data)
         total_revenue = sales_data['Value2'].sum() if 'Value2' in sales_data.columns else sales_data['Value1'].sum() if 'Value1' in sales_data.columns else 0
         total_cost = sales_data['Value3'].sum() if 'Value3' in sales_data.columns else 0
         avg_price = sales_data['Value2'].mean() if 'Value2' in sales_data.columns else 0
         avg_cost = sales_data['Value3'].mean() if 'Value3' in sales_data.columns else 0
         
-        # Category breakdown
         category_breakdown = []
         if 'Value4' in sales_data.columns:
             categories = sales_data['Value4'].value_counts()
@@ -561,11 +521,9 @@ class DynamicInsightsService:
         
         category_breakdown.sort(key=lambda x: x.get('revenue', x['product_count']), reverse=True)
         
-        # Calculate metrics
         profit_margin = ((avg_price - avg_cost) / avg_price * 100) if avg_price > 0 else 0
         high_value_items = len(sales_data[sales_data['Value2'] >= avg_price]) if 'Value2' in sales_data.columns and avg_price > 0 else 0
         
-        # Create trends (could be enhanced with date analysis if DateValue column has real dates)
         trends = []
         if 'DateValue' in sales_data.columns:
             try:
@@ -587,7 +545,6 @@ class DynamicInsightsService:
                 pass
         
         if not trends:
-            # Create a single summary trend
             trends = [{
                 "period": "Current Period",
                 "revenue": round(float(total_revenue), 2),
@@ -596,14 +553,13 @@ class DynamicInsightsService:
                 "avg_order_value": round(float(avg_price), 2)
             }]
         
-        # Calculate growth rate
         growth_rate = 0
         if len(trends) >= 2:
             latest = trends[-1]['revenue']
             previous = trends[-2]['revenue']
             growth_rate = ((latest - previous) / previous * 100) if previous > 0 else 0
         elif profit_margin > 0:
-            growth_rate = profit_margin  # Use profit margin as proxy
+            growth_rate = profit_margin
         
         insights = [
             f"Total items analyzed: {total_items}",
@@ -614,10 +570,10 @@ class DynamicInsightsService:
         
         return {
             "total_revenue": round(float(total_revenue), 2),
-            "monthly_trends": trends[:12],  # Limit to 12 months
+            "monthly_trends": trends[:12],
             "growth_rate": round(growth_rate, 1),
             "best_month": max(trends, key=lambda x: x['revenue']) if trends else None,
-            "product_categories": category_breakdown[:10],  # Top 10 categories
+            "product_categories": category_breakdown[:10],
             "metrics": {
                 "total_items": total_items,
                 "avg_price": round(float(avg_price), 2),
@@ -634,13 +590,11 @@ class DynamicInsightsService:
         if df.empty:
             return {"total_revenue": 0, "trends": [], "growth_rate": 0, "insights": ["No sales data available"]}
         
-        # Find numeric columns that might represent values
         numeric_cols = df.select_dtypes(include=[np.number]).columns.tolist()
         
         if not numeric_cols:
             return {"total_revenue": 0, "trends": [], "growth_rate": 0, "insights": ["No numeric data found"]}
         
-        # Use the first numeric column as revenue proxy
         value_col = numeric_cols[0]
         total_value = df[value_col].sum()
         avg_value = df[value_col].mean()
@@ -676,7 +630,6 @@ class DynamicInsightsService:
         
         metrics = []
         
-        # Department metrics
         dept_data = df[df['DataType'] == 'Department'] if 'DataType' in df.columns else pd.DataFrame()
         if not dept_data.empty:
             total_employees = dept_data['Value1'].sum() if 'Value1' in dept_data.columns else 0
@@ -703,7 +656,6 @@ class DynamicInsightsService:
                 )
             ])
         
-        # Customer metrics
         customer_data = df[df['DataType'] == 'Customer'] if 'DataType' in df.columns else pd.DataFrame()
         if not customer_data.empty:
             total_customers = len(customer_data)
@@ -731,10 +683,8 @@ class DynamicInsightsService:
                 )
             ])
         
-        # Sales metrics  
         sales_data = df[df['DataType'] == 'Sales'] if 'DataType' in df.columns else pd.DataFrame()
         if not sales_data.empty and len(sales_data) >= 2:
-            # Calculate month-over-month growth
             latest_revenue = float(sales_data.iloc[-1]['Value2']) if 'Value2' in sales_data.columns else 0
             previous_revenue = float(sales_data.iloc[-2]['Value2']) if 'Value2' in sales_data.columns else 0
             mom_growth = ((latest_revenue - previous_revenue) / previous_revenue * 100) if previous_revenue > 0 else 0
@@ -757,15 +707,14 @@ class DynamicInsightsService:
         
         charts = []
         
-        # Department Distribution Chart
         dept_data = df[df['DataType'] == 'Department'] if 'DataType' in df.columns else pd.DataFrame()
         if not dept_data.empty:
             dept_chart_data = []
             for _, row in dept_data.iterrows():
                 dept_chart_data.append({
                     "name": row.get('Name', 'Unknown'),
-                    "value": int(row.get('Value1', 0) or 0),  # Employee count
-                    "percentage": 0  # Will be calculated on frontend
+                    "value": int(row.get('Value1', 0) or 0),
+                    "percentage": 0
                 })
             
             charts.append({
@@ -776,7 +725,6 @@ class DynamicInsightsService:
                 "description": "Breakdown of employees across departments"
             })
         
-        # Person Types Chart
         person_data = df[df['DataType'] == 'Person'] if 'DataType' in df.columns else pd.DataFrame()
         if not person_data.empty:
             person_types = person_data['Value4'].value_counts() if 'Value4' in person_data.columns else {}
@@ -805,7 +753,6 @@ class DynamicInsightsService:
                 "description": "Breakdown of different person types in the system"
             })
         
-        # Product Price Analysis Chart
         product_data = df[df['DataType'] == 'Product'] if 'DataType' in df.columns else pd.DataFrame()
         if not product_data.empty:
             top_products = product_data.nlargest(10, 'Value2') if 'Value2' in product_data.columns else product_data.head(10)
@@ -839,14 +786,12 @@ class DynamicInsightsService:
         """Generate AI-powered business recommendations"""
         
         try:
-            # Create a summary of the data for the LLM
             data_summary = {
                 "total_records": len(df),
                 "data_types": df['DataType'].value_counts().to_dict() if 'DataType' in df.columns else {},
                 "user_query": user_query
             }
             
-            # Use LLM to generate insights
             prompt = f"""
             Based on this business data analysis, provide 3-5 specific, actionable business recommendations:
             
@@ -871,19 +816,17 @@ class DynamicInsightsService:
                 )
                 
                 recommendations_text = response.choices[0].message.content
-                # Parse into list
                 recommendations = [
                     line.strip().lstrip('-').lstrip('•').strip() 
                     for line in recommendations_text.split('\n') 
                     if line.strip() and not line.strip().startswith('#')
                 ]
                 
-                return recommendations[:5]  # Limit to 5 recommendations
+                return recommendations[:5]
             
         except Exception as e:
             logger.warning("Failed to generate AI recommendations", error=str(e))
         
-        # Fallback recommendations
         return [
             "Analyze top-performing departments for best practices to replicate",
             "Focus on high-value customer retention strategies",
@@ -903,7 +846,6 @@ class DynamicInsightsService:
         summary = f"Analysis reveals {dept_count} departments with {employee_count} total employees, "
         summary += f"{customer_count} active customers generating ${total_revenue:,.2f} in revenue. "
         
-        # Add growth insight if available
         growth_metrics = [m for m in metrics if m.percentage_change is not None]
         if growth_metrics:
             best_growth = max(growth_metrics, key=lambda x: x.percentage_change or 0)

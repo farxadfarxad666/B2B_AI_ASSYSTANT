@@ -1,7 +1,4 @@
-"""
-Query Refiner - Iterative refinement system for achieving 95%+ accuracy
-Uses feedback loops and validation to continuously improve queries
-"""
+"""Query Refiner - Iterative refinement system for achieving 95%+ accuracy"""
 
 import re
 from typing import Dict, List, Any, Optional, Tuple
@@ -13,17 +10,13 @@ logger = structlog.get_logger()
 
 
 class QueryRefiner:
-    """
-    Iterative refinement system that takes generated SQL and refines it
-    through multiple passes to ensure accuracy and performance.
-    """
+    """Iterative refinement system that takes generated SQL and refines it"""
     
     def __init__(self, llm_service=None):
         self.llm_service = llm_service
         self.max_iterations = 3
         self.confidence_threshold = 0.95
         
-        # Refinement strategies
         self.refinement_strategies = [
             self._refine_date_handling,
             self._refine_aggregations,
@@ -32,7 +25,6 @@ class QueryRefiner:
             self._refine_performance,
         ]
         
-        # Common SQL patterns that need fixing
         self.problem_patterns = {
             'missing_date_filter': r'(?i)WHERE(?!.*(?:orderdate|date|created|modified))',
             'division_without_nullif': r'(?i)(?<!NULLIF\()[^/]*\/[^)]*(?!\))',
@@ -41,7 +33,6 @@ class QueryRefiner:
             'implicit_conversion': r'(?i)(?:WHERE|JOIN).*\'[0-9]+\'.*=.*(?:id|_id)',
         }
         
-        # Validation rules for business logic
         self.business_rules = {
             'sales_queries': {
                 'required_tables': ['salesorderheader', 'salesorderdetail'],
@@ -65,10 +56,7 @@ class QueryRefiner:
         schema: Dict,
         execution_result: Optional[Dict] = None
     ) -> Tuple[str, Dict]:
-        """
-        Main refinement entry point
-        Returns refined SQL and metadata about refinements made
-        """
+        """Main refinement entry point"""
         if not initial_sql:
             return initial_sql, {'error': 'No SQL to refine'}
         
@@ -84,7 +72,6 @@ class QueryRefiner:
         for iteration in range(self.max_iterations):
             logger.info(f"🔄 Refinement iteration {iteration + 1}")
             
-            # Step 1: Detect problems
             problems = self._detect_problems(current_sql, original_question)
             
             if not problems:
@@ -92,7 +79,6 @@ class QueryRefiner:
                 refinement_metadata['validation_passed'] = True
                 break
             
-            # Step 2: Apply refinements
             for problem in problems:
                 refined_sql, improvement = await self._apply_refinement(
                     current_sql, 
@@ -105,7 +91,6 @@ class QueryRefiner:
                     current_sql = refined_sql
                     refinement_metadata['improvements'].append(improvement)
             
-            # Step 3: Validate refinements
             is_valid, validation_errors = self._validate_query(
                 current_sql, 
                 original_question,
@@ -127,7 +112,6 @@ class QueryRefiner:
             
             refinement_metadata['iterations'] = iteration + 1
         
-        # Final semantic validation
         if self.llm_service and refinement_metadata['confidence'] < self.confidence_threshold:
             current_sql = await self._semantic_refinement(
                 current_sql,
@@ -143,7 +127,6 @@ class QueryRefiner:
         sql_lower = sql.lower()
         question_lower = question.lower()
         
-        # Check for pattern-based problems
         for problem_name, pattern in self.problem_patterns.items():
             if re.search(pattern, sql):
                 problems.append({
@@ -152,7 +135,6 @@ class QueryRefiner:
                     'pattern': pattern
                 })
         
-        # Check for semantic problems
         if 'monthly' in question_lower and 'date_trunc' not in sql_lower:
             problems.append({
                 'type': 'missing_date_truncation',
@@ -174,7 +156,6 @@ class QueryRefiner:
                 'description': 'Growth calculation without LAG function'
             })
         
-        # Check for performance problems
         if sql.count('JOIN') > 5:
             problems.append({
                 'type': 'excessive_joins',
@@ -227,15 +208,12 @@ class QueryRefiner:
         question_lower = question.lower()
         
         if 'monthly' in question_lower:
-            # Ensure DATE_TRUNC is used for monthly grouping
             if 'GROUP BY' in sql.upper() and 'date_trunc' not in sql.lower():
-                # Find date column
                 date_pattern = r'(\w+\.)?(\w*date\w*)'
                 date_match = re.search(date_pattern, sql, re.IGNORECASE)
                 
                 if date_match:
                     date_col = date_match.group(0)
-                    # Replace date column with DATE_TRUNC in SELECT and GROUP BY
                     sql = re.sub(
                         f'SELECT(.*)({date_col})',
                         f"SELECT\\1DATE_TRUNC('month', {date_col}) as month",
@@ -253,12 +231,10 @@ class QueryRefiner:
     
     def _refine_aggregations(self, sql: str, question: str) -> str:
         """Refine aggregation functions"""
-        # Ensure proper aggregations are used
         if 'average' in question.lower() and 'AVG(' not in sql.upper():
             sql = re.sub(r'SUM\(', 'AVG(', sql, count=1, flags=re.IGNORECASE)
         
         if 'total' in question.lower() and 'SUM(' not in sql.upper():
-            # Find numeric columns and add SUM
             numeric_pattern = r'(\w+\.(amount|total|price|cost|due|quantity))'
             numeric_match = re.search(numeric_pattern, sql, re.IGNORECASE)
             if numeric_match:
@@ -276,7 +252,6 @@ class QueryRefiner:
     
     def _refine_joins(self, sql: str, question: str) -> str:
         """Refine JOIN conditions"""
-        # Ensure proper JOIN syntax
         sql = re.sub(
             r'FROM\s+(\w+)\s*,\s*(\w+)',
             r'FROM \1 CROSS JOIN \2',
@@ -284,16 +259,13 @@ class QueryRefiner:
             flags=re.IGNORECASE
         )
         
-        # Convert implicit joins to explicit
         if ',' in re.search(r'FROM\s+([^WHERE]+)', sql, re.IGNORECASE).group(1):
-            # Has comma-separated tables
             sql = self._convert_to_explicit_joins(sql)
         
         return sql
     
     def _refine_null_handling(self, sql: str, question: str) -> str:
         """Add proper NULL handling"""
-        # Add NULLIF for division operations
         division_pattern = r'(\w+)\s*/\s*(\w+)(?!\))'
         
         def add_nullif(match):
@@ -301,7 +273,6 @@ class QueryRefiner:
         
         sql = re.sub(division_pattern, add_nullif, sql)
         
-        # Add COALESCE for potential NULL values in calculations
         if 'percentage' in question.lower():
             sql = re.sub(
                 r'(\w+)\s*\*\s*100',
@@ -314,11 +285,9 @@ class QueryRefiner:
     
     def _refine_performance(self, sql: str, question: str) -> str:
         """Add performance optimizations"""
-        # Add LIMIT if missing
         if 'LIMIT' not in sql.upper():
             sql += '\nLIMIT 1000'
         
-        # Add index hints for large tables
         if 'salesorderheader' in sql.lower():
             if '/*+ INDEX' not in sql:
                 sql = '/*+ INDEX(salesorderheader idx_orderdate) */' + sql
@@ -327,7 +296,6 @@ class QueryRefiner:
     
     def _add_percentage_calculation(self, sql: str, question: str) -> str:
         """Add percentage calculation to query"""
-        # Find the main calculation
         calc_pattern = r'(SUM|COUNT|AVG)\(([^)]+)\)\s+as\s+(\w+)'
         calc_match = re.search(calc_pattern, sql, re.IGNORECASE)
         
@@ -336,14 +304,12 @@ class QueryRefiner:
             col = calc_match.group(2)
             alias = calc_match.group(3)
             
-            # Add percentage calculation
             percentage_calc = f"""
             ROUND(
                 ({func}({col}) * 100.0 / SUM({func}({col})) OVER ())::numeric,
                 2
             ) as {alias}_percentage"""
             
-            # Insert after the original calculation
             insert_pos = calc_match.end()
             sql = sql[:insert_pos] + ',' + percentage_calc + sql[insert_pos:]
         
@@ -352,7 +318,6 @@ class QueryRefiner:
     def _add_growth_calculation(self, sql: str, question: str) -> str:
         """Add growth calculation using window functions"""
         if 'LAG' not in sql.upper():
-            # Find the metric column
             metric_pattern = r'(SUM|COUNT|AVG)\(([^)]+)\)\s+as\s+(\w+)'
             metric_match = re.search(metric_pattern, sql, re.IGNORECASE)
             
@@ -361,7 +326,6 @@ class QueryRefiner:
                 col = metric_match.group(2)
                 alias = metric_match.group(3)
                 
-                # Add LAG calculation
                 growth_calc = f"""
                 LAG({alias}) OVER (ORDER BY month) as prev_{alias},
                 ROUND(
@@ -370,7 +334,6 @@ class QueryRefiner:
                     2
                 ) as {alias}_growth"""
                 
-                # Wrap in CTE if needed
                 if 'WITH' not in sql.upper():
                     sql = f"""
 WITH base_data AS (
@@ -385,14 +348,10 @@ ORDER BY month"""
     
     def _optimize_joins(self, sql: str, schema: Dict) -> str:
         """Optimize JOIN structure"""
-        # Count JOINs
         join_count = sql.upper().count('JOIN')
         
         if join_count > 5:
-            # Try to use CTEs to break up complex joins
             logger.info("Converting to CTE structure for better performance")
-            # This would require more complex parsing
-            # For now, just add optimization hint
             if '/*+ HASH JOIN' not in sql:
                 sql = '/*+ HASH JOIN */' + sql
         
@@ -400,8 +359,6 @@ ORDER BY month"""
     
     def _convert_to_explicit_joins(self, sql: str) -> str:
         """Convert implicit joins to explicit JOIN syntax"""
-        # This is a simplified version
-        # In production, would use SQL parser
         from_match = re.search(r'FROM\s+([^WHERE]+)', sql, re.IGNORECASE)
         if from_match:
             from_clause = from_match.group(1)
@@ -425,7 +382,6 @@ ORDER BY month"""
         """Validate the refined query"""
         errors = []
         
-        # Check for required components based on question type
         question_lower = question.lower()
         
         if 'monthly' in question_lower:
@@ -440,14 +396,12 @@ ORDER BY month"""
             if 'lag' not in sql.lower():
                 errors.append("Missing growth calculation")
         
-        # Check for SQL syntax basics
         if 'SELECT' not in sql.upper():
             errors.append("Missing SELECT clause")
         
         if 'FROM' not in sql.upper():
             errors.append("Missing FROM clause")
         
-        # Check for division by zero protection
         if '/' in sql and 'NULLIF' not in sql.upper():
             errors.append("Division without NULL protection")
         
@@ -459,7 +413,6 @@ ORDER BY month"""
         question_lower = question.lower()
         sql_lower = sql.lower()
         
-        # Check for required elements
         checks = [
             ('monthly' in question_lower and 'date_trunc' in sql_lower, 0.2),
             ('percentage' in question_lower and ('* 100' in sql or '%' in sql), 0.2),
@@ -475,7 +428,6 @@ ORDER BY month"""
             if not check:
                 confidence -= weight
         
-        # Penalize for potential issues
         if sql.upper().count('JOIN') > 5:
             confidence -= 0.1
         

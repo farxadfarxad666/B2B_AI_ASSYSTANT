@@ -1,17 +1,10 @@
-"""add dashboard models
-
-Revision ID: add_dashboard_models
-Revises: 6fc57f875ea2
-Create Date: 2025-08-26 03:25:00.000000
-
-"""
+"""add dashboard models"""
 from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
-# revision identifiers, used by Alembic.
 revision: str = 'add_dashboard_models'
 down_revision: Union[str, None] = '6fc57f875ea2'
 branch_labels: Union[str, Sequence[str], None] = None
@@ -19,7 +12,6 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # Create collections table
     op.create_table('collections',
         sa.Column('id', sa.Integer(), nullable=False),
         sa.Column('name', sa.String(length=255), nullable=False),
@@ -31,7 +23,6 @@ def upgrade() -> None:
     )
     op.create_index(op.f('ix_collections_id'), 'collections', ['id'], unique=False)
     
-    # Create dashboards table
     op.create_table('dashboards',
         sa.Column('id', sa.Integer(), nullable=False),
         sa.Column('name', sa.String(length=255), nullable=False),
@@ -44,7 +35,6 @@ def upgrade() -> None:
     )
     op.create_index(op.f('ix_dashboards_id'), 'dashboards', ['id'], unique=False)
     
-    # Create cards table
     op.create_table('cards',
         sa.Column('id', sa.Integer(), nullable=False),
         sa.Column('name', sa.String(length=255), nullable=False),
@@ -62,7 +52,6 @@ def upgrade() -> None:
     )
     op.create_index(op.f('ix_cards_id'), 'cards', ['id'], unique=False)
     
-    # Create dashboard_tiles table
     op.create_table('dashboard_tiles',
         sa.Column('id', sa.Integer(), nullable=False),
         sa.Column('dashboard_id', sa.Integer(), nullable=False),

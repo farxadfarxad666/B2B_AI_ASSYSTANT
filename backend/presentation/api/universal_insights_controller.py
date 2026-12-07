@@ -1,7 +1,4 @@
-"""
-Universal Insights API Controller
-Handles insights for ANY database schema dynamically
-"""
+"""Universal Insights API Controller"""
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from typing import Dict, Any, Optional
@@ -24,15 +21,11 @@ async def analyze_data(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_internal_db)
 ):
-    """
-    Analyze data from ANY database dynamically.
-    No hardcoded schemas, tables, or business logic.
-    """
+    """Analyze data from ANY database dynamically."""
     try:
         connection_id = request.get('connection_id')
         query_result = request.get('query_result', [])
         
-        # Analyze the data structure dynamically
         if not query_result:
             return {
                 "success": False,
@@ -43,7 +36,6 @@ async def analyze_data(
                 }
             }
         
-        # Analyze columns and data types
         insights = analyze_query_result(query_result)
         
         return {
@@ -57,24 +49,17 @@ async def analyze_data(
         raise HTTPException(status_code=500, detail=str(e))
 
 def analyze_query_result(data: list) -> Dict[str, Any]:
-    """
-    Analyze query result to generate insights dynamically.
-    Works with any data structure.
-    """
+    """Analyze query result to generate insights dynamically."""
     if not data:
         return {"tabs": [], "summary": {"total_entities": 0}}
     
-    # Get column info
     first_row = data[0]
     columns = list(first_row.keys())
     
-    # Detect entity types
     entity_type = detect_entity_type(columns)
     
-    # Create dynamic tabs based on data
     tabs = []
     
-    # Overview tab
     overview_tab = {
         "id": "overview",
         "name": "Data Overview",
@@ -93,11 +78,9 @@ def analyze_query_result(data: list) -> Dict[str, Any]:
         ]
     }
     
-    # Add distribution for categorical columns
-    for col in columns[:5]:  # Analyze first 5 columns
+    for col in columns[:5]:
         values = [row.get(col) for row in data if row.get(col) is not None]
         if values and isinstance(values[0], str):
-            # Categorical data - create distribution
             from collections import Counter
             value_counts = Counter(values)
             distribution = [
@@ -109,7 +92,6 @@ def analyze_query_result(data: list) -> Dict[str, Any]:
     
     tabs.append(overview_tab)
     
-    # Add entity-specific tabs
     if entity_type in ['users', 'customers']:
         tabs.append(create_user_tab(data, columns))
     elif entity_type == 'products':
@@ -160,7 +142,6 @@ def create_user_tab(data: list, columns: list) -> Dict:
 
 def create_product_tab(data: list, columns: list) -> Dict:
     """Create product analysis tab."""
-    # Look for price columns
     price_cols = [c for c in columns if 'price' in c.lower() or 'cost' in c.lower()]
     
     metrics = [{"label": "Total Products", "value": len(data)}]
@@ -187,7 +168,6 @@ def create_product_tab(data: list, columns: list) -> Dict:
 
 def create_transaction_tab(data: list, columns: list) -> Dict:
     """Create transaction analysis tab."""
-    # Look for amount columns
     amount_cols = [c for c in columns if 'amount' in c.lower() or 'total' in c.lower()]
     
     metrics = [{"label": "Total Transactions", "value": len(data)}]

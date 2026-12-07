@@ -1,6 +1,4 @@
-"""
-Webhook Related Tasks
-"""
+"""Webhook Related Tasks"""
 
 from celery_app import celery_app
 from datetime import datetime
@@ -13,14 +11,8 @@ logger = structlog.get_logger()
 
 @celery_app.task(bind=True)
 def send_webhook_async(self, payload_data: dict):
-    """
-    Send webhook asynchronously via Celery
-    
-    Args:
-        payload_data: Webhook payload as dictionary
-    """
+    """Send webhook asynchronously via Celery"""
     try:
-        # Check if webhooks are enabled
         webhook_enabled = os.getenv('WEBHOOK_ENABLED', 'false').lower() == 'true'
         
         if not webhook_enabled:
@@ -38,7 +30,6 @@ def send_webhook_async(self, payload_data: dict):
                    tenant_id=payload_data.get('tenant_id'),
                    query_id=payload_data.get('query_id'))
         
-        # Get webhook URL from environment
         webhook_url = os.getenv('N8N_WEBHOOK_URL', 'https://riadsultanov.app.n8n.cloud/webhook/296540a4-aca7-4c6a-a5a8-384decc4b624')
         
         async def send_webhook():
@@ -54,7 +45,6 @@ def send_webhook_async(self, payload_data: dict):
                     'response': response.text if response.status_code != 200 else 'OK'
                 }
         
-        # Run the async webhook call
         result = asyncio.run(send_webhook())
         
         if result['success']:
@@ -84,17 +74,13 @@ def send_webhook_async(self, payload_data: dict):
 
 @celery_app.task
 def health_check():
-    """
-    Periodic health check task
-    """
+    """Periodic health check task"""
     try:
         logger.info("Running periodic health check")
         
-        # Check if webhooks are enabled before testing
         webhook_enabled = os.getenv('WEBHOOK_ENABLED', 'false').lower() == 'true'
         
         if webhook_enabled:
-            # Test webhook connectivity
             test_payload = {
                 "tenant_id": "health_check",
                 "query_id": "health_check_" + datetime.now().strftime("%Y%m%d_%H%M%S"),
@@ -107,7 +93,6 @@ def health_check():
                 "timestamp": datetime.now().isoformat()
             }
             
-            # Schedule webhook task
             send_webhook_async.delay(test_payload)
         
         health_status = {
@@ -132,19 +117,13 @@ def health_check():
 
 @celery_app.task
 def batch_webhook_notifications(webhook_payloads: list):
-    """
-    Send multiple webhooks in batch
-    
-    Args:
-        webhook_payloads: List of webhook payload dictionaries
-    """
+    """Send multiple webhooks in batch"""
     try:
         logger.info("Processing batch webhook notifications", count=len(webhook_payloads))
         
         results = []
         for payload_data in webhook_payloads:
             try:
-                # Schedule individual webhook tasks
                 result = send_webhook_async.delay(payload_data)
                 results.append({
                     'task_id': result.id,

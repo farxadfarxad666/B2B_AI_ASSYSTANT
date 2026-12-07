@@ -43,7 +43,6 @@ const MessageHistory = () => {
   const [typeFilter, setTypeFilter] = useState('all');
   const [timeFilter, setTimeFilter] = useState('all');
   
-  // Helper functions to get display labels
   const getStatusLabel = (value: string) => {
     const labels: Record<string, string> = {
       all: t('messageHistory.allStatus'),
@@ -135,11 +134,9 @@ const MessageHistory = () => {
 
   const handleRegenerate = async (message: HistoryMessage) => {
     try {
-      // Fetch the full query details including conversation history
       const response = await api.get(`/queries/${message.id}`);
       const queryDetails = response.data;
       
-      // Build conversation history from the query
       const conversationHistory: ConversationMessage[] = [
         {
           id: '1',
@@ -150,7 +147,6 @@ const MessageHistory = () => {
         }
       ];
       
-      // Add the assistant's response based on status
       if (message.status === 'completed') {
         conversationHistory.push({
           id: '2',
@@ -183,18 +179,15 @@ const MessageHistory = () => {
         });
       }
       
-      // Store the complete conversation context
       sessionStorage.setItem('continueConversation', JSON.stringify({
         queryId: message.id,
         messages: conversationHistory,
         queryDetails: queryDetails
       }));
       
-      // Navigate to AI Assistant page
       navigate('/assistant');
     } catch (error) {
       console.error('Failed to load conversation history:', error);
-      // Fallback to basic regenerate
       sessionStorage.setItem('regenerateQuery', JSON.stringify({
         id: message.id,
         question: message.question,
@@ -210,22 +203,21 @@ const MessageHistory = () => {
     const { status, row_count, error_message, question } = queryResponse;
     
     if (status === 'failed') {
-      return `I apologize, but I ran into some trouble analyzing your data. 😔\n\nThe issue seems to be: ${error_message || 'Unknown error'}\n\nLet me try a different approach, or you can rephrase your question to help me understand better. I'm here to help! 💪`;
+      return `I apologize, but I ran into some trouble analyzing your data. \n\nThe issue seems to be: ${error_message || 'Unknown error'}\n\nLet me try a different approach, or you can rephrase your question to help me understand better. I'm here to help! `;
     }
     
     if (status === 'completed') {
-      // Generate human-friendly responses based on the question context
       const questionLower = (question || '').toLowerCase();
       const rowText = row_count === 1 ? 'record' : 'records';
       
       if (questionLower.includes('sales') || questionLower.includes('revenue')) {
-        return `Fantastic! 📊 I've successfully analyzed your sales data and found some interesting insights!\n\nI discovered ${row_count || 0} ${rowText} that match your criteria. The data shows valuable patterns in your sales performance that could help drive your business decisions.\n\n🚀 Ready to dive deeper? I can help you create interactive dashboards, identify trends, or explore specific metrics that matter most to your business!`;
+        return `Fantastic! I've successfully analyzed your sales data and found some interesting insights!\n\nI discovered ${row_count || 0} ${rowText} that match your criteria. The data shows valuable patterns in your sales performance that could help drive your business decisions.\n\nReady to dive deeper? I can help you create interactive dashboards, identify trends, or explore specific metrics that matter most to your business!`;
       } else if (questionLower.includes('customer') || questionLower.includes('client')) {
-        return `Excellent! 👥 I've completed the customer data analysis successfully!\n\nFound ${row_count || 0} customer ${rowText} with valuable insights about your customer base. This data reveals important patterns in customer behavior, preferences, and engagement that can help you build stronger relationships.\n\n💡 Want to explore further? I can help you segment customers, analyze their journey, or create personalized strategies based on these insights!`;
+        return `Excellent! I've completed the customer data analysis successfully!\n\nFound ${row_count || 0} customer ${rowText} with valuable insights about your customer base. This data reveals important patterns in customer behavior, preferences, and engagement that can help you build stronger relationships.\n\nWant to explore further? I can help you segment customers, analyze their journey, or create personalized strategies based on these insights!`;
       } else if (questionLower.includes('product') || questionLower.includes('inventory')) {
-        return `Perfect! 📦 Your product analysis is complete and the results are impressive!\n\nI analyzed ${row_count || 0} product ${rowText} and uncovered key insights about your inventory performance, popular items, and market trends. This information can help optimize your product strategy and inventory management.\n\n🎯 Let's take this further! I can help you identify top performers, seasonal trends, or create product recommendations based on this data.`;
+        return `Perfect! Your product analysis is complete and the results are impressive!\n\nI analyzed ${row_count || 0} product ${rowText} and uncovered key insights about your inventory performance, popular items, and market trends. This information can help optimize your product strategy and inventory management.\n\nLet's take this further! I can help you identify top performers, seasonal trends, or create product recommendations based on this data.`;
       } else {
-        return `Amazing! ✅ I've successfully processed your request and the analysis is complete!\n\nI found ${row_count || 0} relevant ${rowText} that provide valuable insights into your data. The analysis reveals important patterns and trends that can support your business decisions.\n\n🔍 Ready for more insights? I can help you visualize this data, explore specific aspects, or answer follow-up questions to get even deeper insights!`;
+        return `Amazing! I've successfully processed your request and the analysis is complete!\n\nI found ${row_count || 0} relevant ${rowText} that provide valuable insights into your data. The analysis reveals important patterns and trends that can support your business decisions.\n\nReady for more insights? I can help you visualize this data, explore specific aspects, or answer follow-up questions to get even deeper insights!`;
       }
     }
     
@@ -235,10 +227,8 @@ const MessageHistory = () => {
   const filteredMessages = historyMessages.filter(message => {
     const matchesSearch = message.question.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStatus = selectedFilter === 'all' || message.status === selectedFilter;
-    // Since all messages in history are queries, only show them when "all" or "query" is selected
     const matchesType = typeFilter === 'all' || typeFilter === 'query';
     
-    // Time filtering
     let matchesTime = true;
     if (timeFilter !== 'all') {
       const messageDate = new Date(message.created_at);
@@ -271,7 +261,6 @@ const MessageHistory = () => {
     return matchesSearch && matchesStatus && matchesType && matchesTime;
   });
   
-  // Pagination
   const totalMessages = filteredMessages.length;
   const totalPages = Math.ceil(totalMessages / pageSize);
   const paginatedMessages = filteredMessages.slice(
@@ -279,7 +268,6 @@ const MessageHistory = () => {
     (currentPage + 1) * pageSize
   );
   
-  // Reset to first page when search or filter changes
   useEffect(() => {
     setCurrentPage(0);
   }, [searchTerm, selectedFilter, typeFilter, timeFilter, pageSize]);
@@ -361,7 +349,6 @@ const MessageHistory = () => {
           ? 'bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900'
           : 'bg-gradient-to-br from-slate-50 to-blue-50'
       }`}>
-      {/* Cosmic Background Effects */}
       {resolvedTheme === 'cosmic' && (
         <>
           <div className="absolute inset-0 bg-gradient-to-r from-purple-500/5 via-transparent to-cyan-500/5 animate-pulse"></div>
@@ -370,7 +357,6 @@ const MessageHistory = () => {
           <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-indigo-500/5 rounded-full blur-2xl animate-pulse" style={{animationDelay: '4s'}}></div>
         </>
       )}
-      {/* Fixed Header - removed overflow-hidden to allow dropdowns to overflow */}
       <div className="px-8 pt-8 pb-4 relative z-10">
         <div className="mb-6">
           <h1 className={`text-3xl font-bold mb-2 ${
@@ -389,7 +375,6 @@ const MessageHistory = () => {
           }`}>{t('messageHistory.subtitle')}</p>
         </div>
 
-        {/* Search and Filter - Fixed at top with higher z-index */}
         <div 
           className={`backdrop-blur-sm rounded-xl p-6 shadow-lg relative z-50 ${
             resolvedTheme === 'cosmic'
@@ -427,9 +412,7 @@ const MessageHistory = () => {
               />
             </div>
             
-            {/* Filter Dropdowns */}
             <div className="flex flex-wrap gap-3">
-              {/* Status Filter */}
               <Select value={selectedFilter} onValueChange={setSelectedFilter}>
                 <SelectTrigger className={`w-[180px] ${
                   resolvedTheme === 'cosmic' ? 'cosmic-input' : ''
@@ -485,7 +468,6 @@ const MessageHistory = () => {
                 </SelectContent>
               </Select>
 
-              {/* Type Filter */}
               <Select value={typeFilter} onValueChange={setTypeFilter}>
                 <SelectTrigger className={`w-[180px] ${
                   resolvedTheme === 'cosmic' ? 'cosmic-input' : ''
@@ -536,7 +518,6 @@ const MessageHistory = () => {
                 </SelectContent>
               </Select>
 
-              {/* Time Filter */}
               <Select value={timeFilter} onValueChange={setTimeFilter}>
                 <SelectTrigger className={`w-[180px] ${
                   resolvedTheme === 'cosmic' ? 'cosmic-input' : ''
@@ -577,7 +558,6 @@ const MessageHistory = () => {
         </div>
       </div>
 
-      {/* Scrollable Message List */}
       <div className="flex-1 overflow-y-auto px-8 pb-4 relative z-10">
         <div className="space-y-4">
         {paginatedMessages.map((message) => (
@@ -784,7 +764,6 @@ const MessageHistory = () => {
         )}
       </div>
 
-      {/* Fixed Pagination Controls at Bottom */}
       {totalMessages > pageSize && (
         <div 
           className={`px-8 py-4 backdrop-blur-sm shadow-lg relative z-10 ${
@@ -859,7 +838,6 @@ const MessageHistory = () => {
                 {t('messageHistory.previous')}
               </button>
               
-              {/* Page Numbers */}
               <div className="flex items-center gap-1">
                 {(() => {
                   const pages = [];
@@ -867,12 +845,10 @@ const MessageHistory = () => {
                   let startPage = Math.max(0, currentPage - Math.floor(showPages / 2));
                   let endPage = Math.min(totalPages - 1, startPage + showPages - 1);
                   
-                  // Adjust start if we're near the end
                   if (endPage - startPage < showPages - 1) {
                     startPage = Math.max(0, endPage - showPages + 1);
                   }
                   
-                  // Add first page if not visible
                   if (startPage > 0) {
                     pages.push(
                       <button
@@ -900,7 +876,6 @@ const MessageHistory = () => {
                     }
                   }
                   
-                  // Add visible page numbers
                   for (let i = startPage; i <= endPage; i++) {
                     pages.push(
                       <button
@@ -925,7 +900,6 @@ const MessageHistory = () => {
                     );
                   }
                   
-                  // Add last page if not visible
                   if (endPage < totalPages - 1) {
                     if (endPage < totalPages - 2) {
                       pages.push(<span key="dots-2" className={`px-2 ${
@@ -987,7 +961,6 @@ const MessageHistory = () => {
             </div>
           </div>
           
-          {/* Page Size Selector and Jump to Page */}
           <div className={`flex items-center justify-between mt-4 pt-4 ${
             resolvedTheme === 'cosmic'
               ? 'border-t border-cyan-500/30'
@@ -1060,7 +1033,6 @@ const MessageHistory = () => {
         </div>
       )}
 
-      {/* Delete Confirmation Modal */}
       {deleteModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fadeIn">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setDeleteModalOpen(false)} />
@@ -1072,7 +1044,6 @@ const MessageHistory = () => {
               : 'bg-white/95'
           }`}>
             <div className="relative overflow-hidden rounded-2xl">
-              {/* Gradient Header */}
               <div className={`p-6 text-white ${
                 resolvedTheme === 'cosmic'
                   ? 'bg-gradient-to-br from-red-500 via-red-600 to-pink-600 cosmic-glow'
@@ -1109,7 +1080,6 @@ const MessageHistory = () => {
                 <p className="text-white/90 text-sm">This action cannot be undone</p>
               </div>
 
-              {/* Content */}
               <div className="p-6">
                 <div className="mb-6">
                   <p className={`mb-4 ${
@@ -1154,7 +1124,6 @@ const MessageHistory = () => {
                   )}
                 </div>
 
-                {/* Actions */}
                 <div className="flex space-x-3">
                   <button
                     onClick={() => setDeleteModalOpen(false)}
@@ -1199,7 +1168,6 @@ const MessageHistory = () => {
         </div>
       )}
 
-      {/* View Details Modal */}
       {viewModalOpen && selectedMessage && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fadeIn">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setViewModalOpen(false)} />
@@ -1210,7 +1178,6 @@ const MessageHistory = () => {
               ? 'bg-gray-900/95 border border-gray-700'
               : 'bg-white/95'
           }`}>
-            {/* Header */}
             <div className={`p-6 text-white ${
               resolvedTheme === 'cosmic'
                 ? 'bg-gradient-to-br from-blue-500 via-blue-600 to-purple-600 cosmic-glow'
@@ -1243,10 +1210,8 @@ const MessageHistory = () => {
               </div>
             </div>
 
-            {/* Content */}
             <div className="overflow-y-auto max-h-[calc(90vh-120px)]">
               <div className="p-6 space-y-6">
-                {/* Query Question */}
                 <div className="bg-gradient-to-r from-blue-50 to-purple-50 rounded-xl p-5 border border-blue-200">
                   <div className="flex items-center space-x-2 mb-3">
                     <MessageSquare className="w-5 h-5 text-blue-600" />
@@ -1255,7 +1220,6 @@ const MessageHistory = () => {
                   <p className="text-gray-700 text-lg">{selectedMessage.question}</p>
                 </div>
 
-                {/* Status and Metrics */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="bg-white rounded-xl p-4 border border-gray-200 shadow-sm">
                     <div className="flex items-center space-x-3">
@@ -1310,7 +1274,6 @@ const MessageHistory = () => {
                   )}
                 </div>
 
-                {/* Generated SQL */}
                 {selectedMessage.generated_sql && (
                   <div className="bg-gray-900 rounded-xl p-5 shadow-lg">
                     <div className="flex items-center justify-between mb-3">
@@ -1331,7 +1294,6 @@ const MessageHistory = () => {
                   </div>
                 )}
 
-                {/* Error Message */}
                 {selectedMessage.error_message && (
                   <div className="bg-red-50 border border-red-200 rounded-xl p-5">
                     <div className="flex items-center space-x-2 mb-3">
@@ -1342,7 +1304,6 @@ const MessageHistory = () => {
                   </div>
                 )}
 
-                {/* Timestamps */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="bg-gray-50 rounded-xl p-4">
                     <div className="flex items-center space-x-2 mb-2">
@@ -1367,7 +1328,6 @@ const MessageHistory = () => {
                   )}
                 </div>
 
-                {/* Action Buttons */}
                 <div className="border-t pt-6 flex justify-end space-x-3">
                   <button
                     onClick={() => setViewModalOpen(false)}

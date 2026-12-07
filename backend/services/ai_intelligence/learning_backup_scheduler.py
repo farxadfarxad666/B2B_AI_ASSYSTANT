@@ -1,8 +1,4 @@
-"""
-Learning Backup Scheduler Service
-Handles automated backups and maintenance of AI learning data
-Uses Celery Beat for scheduling (configured separately in celery tasks)
-"""
+"""Learning Backup Scheduler Service"""
 
 import asyncio
 import os
@@ -17,10 +13,7 @@ logger = structlog.get_logger()
 
 
 class LearningBackupScheduler:
-    """
-    Automated backup scheduler for AI learning data
-    Handles periodic backups, cleanup, and health monitoring
-    """
+    """Automated backup scheduler for AI learning data"""
     
     def __init__(self, persistence_service: Optional[LearningPersistenceService] = None):
         self.persistence = persistence_service
@@ -36,7 +29,6 @@ class LearningBackupScheduler:
     async def initialize(self):
         """Initialize the backup scheduler service"""
         try:
-            # Initialize persistence service if not provided
             if not self.persistence:
                 self.persistence = LearningPersistenceService()
                 await self.persistence.initialize()
@@ -44,7 +36,6 @@ class LearningBackupScheduler:
             logger.info("✅ Learning Backup Scheduler service initialized")
             logger.info("📅 Note: Backup scheduling should be configured in Celery Beat tasks")
             
-            # Log current configuration
             logger.info(f"Backup configuration: hourly={self.backup_config['hourly_backup']}, daily={self.backup_config['daily_backup']}, weekly={self.backup_config['weekly_backup']}")
             
         except Exception as e:
@@ -55,15 +46,13 @@ class LearningBackupScheduler:
         try:
             logger.info("🔄 Starting hourly backup process")
             
-            # Get very active tenants (activity in last hour)
             active_tenants = await self._get_active_tenants(hours=1)
             
             for tenant_id in active_tenants:
                 try:
-                    # Create incremental backup
                     backup = await self.persistence.create_backup(
                         tenant_id=tenant_id,
-                        retention_days=7  # Short retention for hourly backups
+                        retention_days=7
                     )
                     logger.info(f"✅ Hourly backup created for tenant {tenant_id}: {backup.backup_id}")
                 except Exception as e:
@@ -79,19 +68,16 @@ class LearningBackupScheduler:
         try:
             logger.info("🔄 Starting daily backup process")
             
-            # Get tenants active in last 24 hours
             active_tenants = await self._get_active_tenants(hours=24)
             
             success_count = 0
             for tenant_id in active_tenants:
                 try:
-                    # Create version snapshot
                     version = await self.persistence.create_version(
                         tenant_id=tenant_id,
                         description="Daily automatic snapshot"
                     )
                     
-                    # Create backup
                     backup = await self.persistence.create_backup(
                         tenant_id=tenant_id,
                         version_id=version.version_id,
@@ -106,7 +92,6 @@ class LearningBackupScheduler:
             
             logger.info(f"✅ Completed daily backup: {success_count}/{len(active_tenants)} successful")
             
-            # Send notification if needed
             await self._send_backup_notification('daily', success_count, len(active_tenants))
             
         except Exception as e:
@@ -117,7 +102,6 @@ class LearningBackupScheduler:
         try:
             logger.info("🔄 Starting weekly full backup process")
             
-            # Get all tenants with any activity in last week
             all_tenants = await self._get_all_tenants_with_data()
             
             success_count = 0
@@ -125,16 +109,14 @@ class LearningBackupScheduler:
             
             for tenant_id in all_tenants:
                 try:
-                    # Create comprehensive backup
                     backup = await self.persistence.create_backup(
                         tenant_id=tenant_id,
-                        retention_days=self.backup_config['retention_days'] * 2  # Longer retention for weekly
+                        retention_days=self.backup_config['retention_days'] * 2
                     )
                     
                     success_count += 1
                     total_size += backup.size_bytes
                     
-                    # Clean old backups for this tenant
                     await self._cleanup_tenant_backups(tenant_id)
                     
                     logger.info(f"✅ Weekly backup created for tenant {tenant_id}")
@@ -144,7 +126,6 @@ class LearningBackupScheduler:
             
             logger.info(f"✅ Completed weekly backup: {success_count}/{len(all_tenants)} successful, Total size: {total_size / 1024 / 1024:.2f} MB")
             
-            # Generate backup report
             await self._generate_backup_report('weekly', success_count, len(all_tenants), total_size)
             
         except Exception as e:
@@ -155,10 +136,8 @@ class LearningBackupScheduler:
         try:
             logger.info("🧹 Starting backup cleanup process")
             
-            # Clean expired backups
             cleaned = await self.persistence.cleanup_expired_backups()
             
-            # Also clean orphaned files
             orphaned = await self._cleanup_orphaned_files()
             
             logger.info(f"✅ Cleanup completed: {cleaned} expired backups, {orphaned} orphaned files removed")
@@ -173,17 +152,14 @@ class LearningBackupScheduler:
             
             issues = []
             
-            # Check for tenants without recent backups
             tenants_without_backups = await self._find_tenants_without_recent_backups()
             if tenants_without_backups:
                 issues.append(f"{len(tenants_without_backups)} tenants without recent backups")
             
-            # Check backup storage usage
             storage_usage = await self._check_storage_usage()
-            if storage_usage > 0.8:  # Alert if > 80% used
+            if storage_usage > 0.8:
                 issues.append(f"High storage usage: {storage_usage * 100:.1f}%")
             
-            # Check for failed backups
             failed_backups = await self._check_failed_backups()
             if failed_backups:
                 issues.append(f"{len(failed_backups)} failed backups detected")
@@ -202,12 +178,10 @@ class LearningBackupScheduler:
         try:
             logger.info("📸 Creating versions for active tenants")
             
-            # Get tenants active in last 4 hours
             active_tenants = await self._get_active_tenants(hours=4)
             
             for tenant_id in active_tenants:
                 try:
-                    # Check if version exists for today
                     has_recent_version = await self._has_recent_version(tenant_id, hours=4)
                     
                     if not has_recent_version:
@@ -230,17 +204,15 @@ class LearningBackupScheduler:
     ) -> Dict:
         """Trigger a manual backup for a specific tenant"""
         try:
-            # Create version
             version = await self.persistence.create_version(
                 tenant_id=tenant_id,
                 description=description
             )
             
-            # Create backup
             backup = await self.persistence.create_backup(
                 tenant_id=tenant_id,
                 version_id=version.version_id,
-                retention_days=self.backup_config['retention_days'] * 3  # Longer retention for manual
+                retention_days=self.backup_config['retention_days'] * 3
             )
             
             logger.info(f"✅ Manual backup created for tenant {tenant_id}")
@@ -260,7 +232,6 @@ class LearningBackupScheduler:
                 'error': str(e)
             }
     
-    # Helper methods
     
     async def _get_active_tenants(self, hours: int = 24) -> List[UUID]:
         """Get list of active tenants in the specified time window"""
@@ -318,7 +289,6 @@ class LearningBackupScheduler:
         max_backups = self.backup_config['max_backups_per_tenant']
         
         async with self.persistence.pool.acquire() as conn:
-            # Get old backups beyond the limit
             old_backups = await conn.fetch("""
                 SELECT backup_id, storage_path
                 FROM learning_backups
@@ -329,11 +299,9 @@ class LearningBackupScheduler:
             
             for backup in old_backups:
                 try:
-                    # Delete file
                     if os.path.exists(backup['storage_path']):
                         os.remove(backup['storage_path'])
                     
-                    # Delete record
                     await conn.execute("""
                         DELETE FROM learning_backups
                         WHERE backup_id = $1
@@ -349,14 +317,12 @@ class LearningBackupScheduler:
         
         orphaned_count = 0
         
-        # Get all backup files
         for root, dirs, files in os.walk(self.persistence.backup_dir):
             for file in files:
                 if file.endswith(('.gz', '.json')):
                     file_path = os.path.join(root, file)
                     backup_id = file.split('.')[0]
                     
-                    # Check if record exists
                     if self.persistence.pool:
                         async with self.persistence.pool.acquire() as conn:
                             exists = await conn.fetchval("""
@@ -402,7 +368,6 @@ class LearningBackupScheduler:
                 for file in files:
                     total_size += os.path.getsize(os.path.join(root, file))
             
-            # Get available space
             stat = os.statvfs(self.persistence.backup_dir)
             total_space = stat.f_blocks * stat.f_frsize
             
@@ -428,12 +393,10 @@ class LearningBackupScheduler:
     
     async def _send_backup_notification(self, backup_type: str, success: int, total: int):
         """Send backup completion notification"""
-        # This would integrate with your notification system
         logger.info(f"📧 Backup notification: {backup_type} - {success}/{total} successful")
     
     async def _send_health_alert(self, issues: List[str]):
         """Send health alert notification"""
-        # This would integrate with your alerting system
         logger.warning(f"🚨 Health alert: {', '.join(issues)}")
     
     async def _generate_backup_report(self, report_type: str, success: int, total: int, size: int):
@@ -447,7 +410,6 @@ class LearningBackupScheduler:
             'success_rate': (success / total * 100) if total > 0 else 0
         }
         
-        # Save report or send to monitoring system
         logger.info(f"📊 Backup report: {report}")
     
     async def shutdown(self):

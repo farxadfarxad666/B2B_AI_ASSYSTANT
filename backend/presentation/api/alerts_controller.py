@@ -1,6 +1,4 @@
-"""
-Alerts controller for handling Prometheus AlertManager webhooks.
-"""
+"""Alerts controller for handling Prometheus AlertManager webhooks."""
 
 from fastapi import APIRouter, HTTPException, BackgroundTasks
 from pydantic import BaseModel
@@ -44,7 +42,6 @@ class AlertManagerWebhook(BaseModel):
 async def process_alert_async(alert_data: AlertManagerWebhook):
     """Process alert asynchronously."""
     try:
-        # Log alert details
         for alert in alert_data.alerts:
             severity = alert.labels.get('severity', 'unknown')
             alert_name = alert.labels.get('alertname', 'unknown')
@@ -58,10 +55,6 @@ async def process_alert_async(alert_data: AlertManagerWebhook):
                 starts_at=alert.startsAt
             )
             
-            # TODO: Implement actual alert handling logic here
-            # - Send notifications (email, slack, etc.)
-            # - Store in database for audit trail
-            # - Trigger automated remediation if configured
             
     except Exception as e:
         logger.error(f"Failed to process alert: {str(e)}", error=str(e))
@@ -81,7 +74,6 @@ async def receive_critical_alert(
             alerts_count=len(alert_data.alerts)
         )
         
-        # Process alert in background
         background_tasks.add_task(process_alert_async, alert_data)
         
         return {
@@ -109,7 +101,6 @@ async def receive_warning_alert(
             alerts_count=len(alert_data.alerts)
         )
         
-        # Process alert in background
         background_tasks.add_task(process_alert_async, alert_data)
         
         return {
@@ -137,7 +128,6 @@ async def receive_info_alert(
             alerts_count=len(alert_data.alerts)
         )
         
-        # Process alert in background
         background_tasks.add_task(process_alert_async, alert_data)
         
         return {

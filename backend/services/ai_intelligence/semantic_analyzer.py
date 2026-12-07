@@ -1,7 +1,4 @@
-"""
-Semantic Analyzer - Deep understanding of user intent for 95%+ accuracy
-Analyzes natural language to extract precise business requirements
-"""
+"""Semantic Analyzer - Deep understanding of user intent for 95%+ accuracy"""
 
 import re
 from typing import Dict, List, Any, Optional, Tuple
@@ -12,13 +9,9 @@ logger = structlog.get_logger()
 
 
 class SemanticAnalyzer:
-    """
-    Advanced semantic analysis for understanding complex business queries.
-    Maps natural language to precise SQL requirements.
-    """
+    """Advanced semantic analysis for understanding complex business queries."""
     
     def __init__(self):
-        # Intent patterns with confidence scores
         self.intent_patterns = {
             'trend_analysis': {
                 'patterns': [
@@ -76,7 +69,6 @@ class SemanticAnalyzer:
             }
         }
         
-        # Business metric mappings
         self.metric_mappings = {
             'revenue': {
                 'aliases': ['sales', 'income', 'earnings', 'turnover'],
@@ -116,7 +108,6 @@ class SemanticAnalyzer:
             }
         }
         
-        # Time period extraction patterns
         self.time_patterns = {
             'specific_date': r'(?:on |for )?(\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4})',
             'specific_year': r'(?:in |for |during )?(\d{4})',
@@ -128,7 +119,6 @@ class SemanticAnalyzer:
             'comparison_period': r'(compared to|versus|vs) (last|previous) (month|quarter|year)',
         }
         
-        # Business entity recognition
         self.entity_patterns = {
             'product': r'(?:product|item|sku|article|goods?)\s*(?:code|id|name)?[:=]?\s*["\']?([^"\',\s]+)',
             'customer': r'(?:customer|client|account)\s*(?:id|name|code)?[:=]?\s*["\']?([^"\',\s]+)',
@@ -138,10 +128,7 @@ class SemanticAnalyzer:
         }
         
     def analyze_query(self, question: str, schema: Dict) -> Dict[str, Any]:
-        """
-        Perform deep semantic analysis on the user's question
-        Returns comprehensive understanding of the query intent
-        """
+        """Perform deep semantic analysis on the user's question"""
         question_lower = question.lower()
         
         analysis = {
@@ -157,10 +144,8 @@ class SemanticAnalyzer:
             'confidence': 0.0
         }
         
-        # Calculate overall confidence
         analysis['confidence'] = self._calculate_confidence(analysis)
         
-        # Add recommendations based on analysis
         analysis['recommendations'] = self._generate_recommendations(analysis)
         
         logger.info(f"📊 Semantic analysis complete", 
@@ -189,18 +174,15 @@ class SemanticAnalyzer:
                 scores[intent_type] = min(score, 1.0)
         
         if scores:
-            # Primary intent is the highest scoring one
             primary = max(scores.items(), key=lambda x: x[1])
             intents['primary'] = primary[0]
             intents['confidence_scores'] = scores
             
-            # Secondary intents are others with score > 0.5
             intents['secondary'] = [
                 intent for intent, score in scores.items()
                 if intent != primary[0] and score > 0.5
             ]
         else:
-            # Default to simple retrieval
             intents['primary'] = 'data_retrieval'
             intents['confidence_scores'] = {'data_retrieval': 0.5}
         
@@ -211,7 +193,6 @@ class SemanticAnalyzer:
         metrics = []
         
         for metric_name, config in self.metric_mappings.items():
-            # Check metric name and aliases
             terms_to_check = [metric_name] + config['aliases']
             
             for term in terms_to_check:
@@ -227,7 +208,6 @@ class SemanticAnalyzer:
                     metrics.append(metric_info)
                     break
         
-        # Sort by position in question
         metrics.sort(key=lambda x: x['position'])
         
         return metrics
@@ -262,7 +242,6 @@ class SemanticAnalyzer:
             'granularity': None
         }
         
-        # Check for time patterns
         for pattern_name, pattern in self.time_patterns.items():
             matches = re.finditer(pattern, question, re.IGNORECASE)
             for match in matches:
@@ -274,7 +253,6 @@ class SemanticAnalyzer:
                 }
                 time_context['periods'].append(period_info)
         
-        # Determine granularity
         if 'daily' in question or 'day' in question:
             time_context['granularity'] = 'day'
         elif 'weekly' in question or 'week' in question:
@@ -286,7 +264,6 @@ class SemanticAnalyzer:
         elif 'yearly' in question or 'year' in question or 'annual' in question:
             time_context['granularity'] = 'year'
         
-        # Check for comparison periods
         if 'compared to' in question or 'versus' in question or 'vs' in question:
             time_context['comparison'] = 'period_over_period'
         
@@ -295,12 +272,11 @@ class SemanticAnalyzer:
     def _determine_aggregation_level(self, question: str) -> Dict[str, Any]:
         """Determine the level of aggregation needed"""
         aggregation = {
-            'level': 'summary',  # detail, summary, or overview
+            'level': 'summary',
             'grouping_dimensions': [],
             'requires_subtotals': False
         }
         
-        # Check for grouping keywords
         grouping_patterns = [
             (r'by (\w+)', 1),
             (r'per (\w+)', 1),
@@ -315,7 +291,6 @@ class SemanticAnalyzer:
                 dimension = match.group(group_idx)
                 aggregation['grouping_dimensions'].append(dimension)
         
-        # Determine level
         if 'detail' in question or 'individual' in question or 'each' in question:
             aggregation['level'] = 'detail'
         elif 'summary' in question or 'total' in question or 'overall' in question:
@@ -323,7 +298,6 @@ class SemanticAnalyzer:
         elif 'overview' in question or 'dashboard' in question:
             aggregation['level'] = 'overview'
         
-        # Check for subtotals
         if 'subtotal' in question or 'with totals' in question:
             aggregation['requires_subtotals'] = True
         
@@ -332,13 +306,12 @@ class SemanticAnalyzer:
     def _determine_output_requirements(self, question: str) -> Dict[str, Any]:
         """Determine output format and presentation requirements"""
         output = {
-            'format': 'table',  # table, chart, pivot, report
+            'format': 'table',
             'sorting': None,
             'limit': None,
             'highlighting': []
         }
         
-        # Check for format hints
         if 'chart' in question or 'graph' in question or 'visualiz' in question:
             output['format'] = 'chart'
         elif 'pivot' in question or 'cross-tab' in question:
@@ -346,19 +319,16 @@ class SemanticAnalyzer:
         elif 'report' in question or 'export' in question:
             output['format'] = 'report'
         
-        # Check for sorting
         if 'sort' in question or 'order' in question:
             if 'desc' in question or 'high' in question or 'most' in question:
                 output['sorting'] = 'DESC'
             elif 'asc' in question or 'low' in question or 'least' in question:
                 output['sorting'] = 'ASC'
         
-        # Check for limits
         limit_match = re.search(r'(?:top|bottom|first|last) (\d+)', question, re.IGNORECASE)
         if limit_match:
             output['limit'] = int(limit_match.group(1))
         
-        # Check for highlighting requirements
         if 'highlight' in question or 'mark' in question or 'flag' in question:
             output['highlighting'].append('conditional_formatting')
         
@@ -368,18 +338,17 @@ class SemanticAnalyzer:
         """Calculate query complexity score (1-10)"""
         complexity = 1
         
-        # Factors that increase complexity
         complexity_factors = [
-            (len(question.split()) > 30, 2),  # Long question
-            ('and' in question or 'also' in question, 1),  # Multiple requirements
-            (bool(re.search(r'\d{4}', question)), 1),  # Specific dates
-            ('percentage' in question or 'growth' in question, 2),  # Calculations
-            ('compare' in question or 'versus' in question, 2),  # Comparisons
-            ('trend' in question or 'over time' in question, 2),  # Time series
-            ('correlation' in question, 3),  # Statistical analysis
-            (question.count(',') > 2, 1),  # Multiple items
-            ('nested' in question or 'within' in question, 2),  # Nested queries
-            ('except' in question or 'excluding' in question, 1),  # Exclusions
+            (len(question.split()) > 30, 2),
+            ('and' in question or 'also' in question, 1),
+            (bool(re.search(r'\d{4}', question)), 1),
+            ('percentage' in question or 'growth' in question, 2),
+            ('compare' in question or 'versus' in question, 2),
+            ('trend' in question or 'over time' in question, 2),
+            ('correlation' in question, 3),
+            (question.count(',') > 2, 1),
+            ('nested' in question or 'within' in question, 2),
+            ('except' in question or 'excluding' in question, 1),
         ]
         
         for condition, score in complexity_factors:
@@ -402,19 +371,15 @@ class SemanticAnalyzer:
             'ctes_needed': False
         }
         
-        # Determine if CTEs are needed
         if any(keyword in question for keyword in ['then', 'after that', 'subsequently', 'followed by']):
             sql_map['ctes_needed'] = True
         
-        # Check for window functions
         if any(keyword in question for keyword in ['running total', 'cumulative', 'rank', 'dense rank', 'row number', 'moving average']):
             sql_map['window_functions'].append('required')
         
-        # Growth calculations need LAG
         if 'growth' in question or 'change' in question or 'increase' in question or 'decrease' in question:
             sql_map['window_functions'].append('LAG')
         
-        # Percentage of total needs window function
         if 'percentage of total' in question or '% of total' in question:
             sql_map['window_functions'].append('SUM() OVER()')
         
@@ -430,9 +395,9 @@ class SemanticAnalyzer:
             parsed['end'] = f"{year}-12-31"
             
         elif pattern_type == 'relative_period':
-            direction = match.group(1)  # last/next
+            direction = match.group(1)
             quantity = int(match.group(2))
-            unit = match.group(3).rstrip('s')  # remove plural
+            unit = match.group(3).rstrip('s')
             
             today = datetime.now()
             if direction in ['last', 'past', 'previous']:
@@ -458,9 +423,8 @@ class SemanticAnalyzer:
     
     def _calculate_confidence(self, analysis: Dict) -> float:
         """Calculate overall confidence in the semantic analysis"""
-        confidence = 0.5  # Base confidence
+        confidence = 0.5
         
-        # Boost confidence based on detected elements
         if analysis['intent']['primary']:
             confidence += 0.2
         
@@ -473,7 +437,6 @@ class SemanticAnalyzer:
         if analysis['entities']:
             confidence += 0.1
         
-        # Reduce confidence for high complexity
         if analysis['complexity_score'] > 7:
             confidence -= 0.2
         elif analysis['complexity_score'] > 5:
@@ -485,7 +448,6 @@ class SemanticAnalyzer:
         """Generate recommendations based on semantic analysis"""
         recommendations = []
         
-        # Intent-based recommendations
         if analysis['intent']['primary'] == 'trend_analysis':
             recommendations.append({
                 'type': 'visualization',
@@ -507,7 +469,6 @@ class SemanticAnalyzer:
                 'priority': 'medium'
             })
         
-        # Complexity-based recommendations
         if analysis['complexity_score'] > 7:
             recommendations.append({
                 'type': 'performance',
@@ -515,7 +476,6 @@ class SemanticAnalyzer:
                 'priority': 'high'
             })
         
-        # Time-based recommendations
         if analysis['time_context']['has_time_element'] and not analysis['time_context']['periods']:
             recommendations.append({
                 'type': 'clarification',

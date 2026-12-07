@@ -100,19 +100,18 @@ class VizSpecResponse(BaseModel):
     actions: List[str] = ["save_as_card", "add_to_dashboard"]
 
 
-# Business Intelligence Dashboard Schemas
 class DashboardMetricData(BaseModel):
     """Individual metric data point."""
     title: str
     value: str
-    change: Optional[str] = None  # e.g., "+15%"
-    trend: Optional[str] = None   # "up", "down", "stable"
+    change: Optional[str] = None
+    trend: Optional[str] = None
     color: Optional[str] = None
 
 
 class DashboardChartData(BaseModel):
     """Chart data structure."""
-    type: str  # 'bar', 'line', 'pie', 'metric'
+    type: str
     title: str
     data: List[Dict[str, Any]]
     insight: str

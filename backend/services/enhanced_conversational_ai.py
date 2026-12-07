@@ -1,7 +1,4 @@
-"""
-Enhanced Conversational AI Service with LLM-based Intent Classification
-No hardcoded patterns - pure AI understanding
-"""
+"""Enhanced Conversational AI Service with LLM-based Intent Classification"""
 
 from typing import Dict, Any, Optional, Tuple, List
 from datetime import datetime
@@ -12,20 +9,15 @@ logger = structlog.get_logger()
 
 
 class EnhancedConversationalAI:
-    """
-    Enhanced conversational AI that uses LLM for intent classification
-    instead of hardcoded patterns
-    """
+    """Enhanced conversational AI that uses LLM for intent classification"""
     
     def __init__(self, llm_service=None):
         self.llm_service = llm_service
         self.llm_classifier = LLMIntentClassifier(llm_service) if llm_service else None
         
-        # Cache for recent classifications (for performance)
         self.classification_cache = {}
-        self.cache_ttl_seconds = 300  # 5 minutes
+        self.cache_ttl_seconds = 300
         
-        # Session context
         self.session_context = {}
         
     async def determine_intent(
@@ -34,12 +26,8 @@ class EnhancedConversationalAI:
         connection_id: Optional[str] = None,
         schema: Optional[Dict] = None
     ) -> Tuple[QueryIntent, float]:
-        """
-        Determine query intent using AI
-        Returns (intent, confidence)
-        """
+        """Determine query intent using AI"""
         
-        # Check cache first
         cache_key = f"{query[:100]}_{connection_id}"
         if cache_key in self.classification_cache:
             cached = self.classification_cache[cache_key]
@@ -47,30 +35,24 @@ class EnhancedConversationalAI:
                 logger.info("Using cached intent classification")
                 return cached['intent'], cached['confidence']
                 
-        # Use LLM classifier if available
         if self.llm_classifier:
             try:
-                # Build context
                 context = {
                     'database_connected': connection_id is not None,
                     'has_schema': schema is not None,
                 }
                 
-                # Get schema info if available
                 if schema:
                     context['tables_available'] = list(schema.keys()) if isinstance(schema, dict) else []
                     
-                # Add session context
                 if connection_id in self.session_context:
                     session = self.session_context[connection_id]
                     context['previous_queries'] = session.get('recent_queries', [])[-5:]
                     
-                # Classify with LLM
                 intent, confidence, metadata = await self.llm_classifier.classify_intent(
                     query, context
                 )
                 
-                # Cache the result
                 self.classification_cache[cache_key] = {
                     'intent': intent,
                     'confidence': confidence,
@@ -78,7 +60,6 @@ class EnhancedConversationalAI:
                     'timestamp': datetime.now()
                 }
                 
-                # Update session context
                 if connection_id:
                     if connection_id not in self.session_context:
                         self.session_context[connection_id] = {
@@ -88,7 +69,6 @@ class EnhancedConversationalAI:
                     self.session_context[connection_id]['recent_queries'].append(query)
                     self.session_context[connection_id]['recent_intents'].append(intent.value)
                     
-                    # Keep only last 10 queries
                     self.session_context[connection_id]['recent_queries'] = \
                         self.session_context[connection_id]['recent_queries'][-10:]
                     self.session_context[connection_id]['recent_intents'] = \
@@ -98,19 +78,14 @@ class EnhancedConversationalAI:
                 
             except Exception as e:
                 logger.error(f"LLM intent classification failed: {e}")
-                # Fall back to simple heuristics
                 return self._simple_intent_detection(query)
         else:
-            # No LLM available, use simple detection
             return self._simple_intent_detection(query)
             
     def _simple_intent_detection(self, query: str) -> Tuple[QueryIntent, float]:
-        """
-        Simple fallback intent detection when LLM is not available
-        """
+        """Simple fallback intent detection when LLM is not available"""
         query_lower = query.lower().strip()
         
-        # Very basic checks - minimal hardcoding
         if len(query_lower) < 10 and any(g in query_lower for g in ['hi', 'hello', 'hey']):
             return QueryIntent.GREETING, 0.7
         elif len(query_lower) < 15 and any(f in query_lower for f in ['bye', 'goodbye', 'thanks']):
@@ -118,7 +93,6 @@ class EnhancedConversationalAI:
         elif '?' in query and 'help' in query_lower:
             return QueryIntent.HELP_REQUEST, 0.6
         else:
-            # Assume it's likely a data query if it contains common data words
             data_words = ['show', 'get', 'find', 'data', 'report', 'chart']
             if any(word in query_lower for word in data_words):
                 return QueryIntent.DATA_QUERY, 0.5
@@ -131,12 +105,8 @@ class EnhancedConversationalAI:
         intent: QueryIntent,
         context: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Any]:
-        """
-        Generate appropriate response based on intent
-        Uses LLM for natural responses when possible
-        """
+        """Generate appropriate response based on intent"""
         
-        # For non-data queries, generate appropriate response
         if intent == QueryIntent.GREETING:
             return await self._handle_greeting(query, context)
         elif intent == QueryIntent.FAREWELL:
@@ -148,7 +118,6 @@ class EnhancedConversationalAI:
         elif intent == QueryIntent.GENERAL_QUESTION:
             return await self._handle_general_question(query, context)
         else:
-            # DATA_QUERY - should be handled by query processing
             return {
                 'response': "I'll help you get that data. Processing your query...",
                 'requires_sql': True,
@@ -159,7 +128,6 @@ class EnhancedConversationalAI:
         """Generate greeting response"""
         
         if self.llm_service:
-            # Use LLM for natural greeting
             prompt = f"""Generate a friendly, professional greeting response to: "{query}"
             
 Keep it brief (1-2 sentences). Mention you're an AI data analyst assistant.
@@ -185,7 +153,6 @@ Context: {context.get('user_name', 'User') if context else 'User'}"""
             except:
                 pass
                 
-        # Fallback response
         hour = datetime.now().hour
         greeting = "Good morning" if hour < 12 else "Good afternoon" if hour < 17 else "Good evening"
         
@@ -254,7 +221,6 @@ Just describe what data you want to see, and I'll help you get it!"""
         """Handle general questions"""
         
         if self.llm_service:
-            # Use LLM to generate contextual response
             prompt = f"""The user asked: "{query}"
             
 This seems to be a general question (not specifically asking for data).
@@ -281,7 +247,6 @@ Keep it brief and professional."""
             except:
                 pass
                 
-        # Fallback response
         return {
             'response': "I'm specialized in data analysis and can help you explore your business data. Would you like to see some reports or analyze specific metrics?",
             'suggestions': [
@@ -306,25 +271,19 @@ Keep it brief and professional."""
             logger.info(f"Session context cleared for connection {connection_id}")
             
     def should_generate_sql(self, intent: QueryIntent, confidence: float) -> bool:
-        """
-        Determine if SQL should be generated based on intent
-        """
-        # Data queries should generate SQL
+        """Determine if SQL should be generated based on intent"""
         if intent == QueryIntent.DATA_QUERY:
             return True
             
-        # System commands might need SQL
         if intent == QueryIntent.SYSTEM_COMMAND:
-            return False  # Usually no SQL needed
+            return False
             
-        # All conversational intents don't need SQL
         if intent in [QueryIntent.GREETING, QueryIntent.FAREWELL, 
                       QueryIntent.HELP_REQUEST, QueryIntent.CLARIFICATION,
                       QueryIntent.GENERAL_QUESTION]:
             return False
             
-        # If confidence is very low, might be a data query
         if confidence < 0.3:
-            return True  # Try SQL generation as fallback
+            return True
             
         return False

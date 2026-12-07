@@ -37,7 +37,6 @@ const BusinessDashboardAI: React.FC<BusinessDashboardAIProps> = ({ isOpen, onClo
   const [isLoading, setIsLoading] = useState(false);
   const [autoRotate, setAutoRotate] = useState(true);
 
-  // Sample dashboard variants
   const dashboards: DashboardVariant[] = [
     {
       id: 'sales-performance',
@@ -186,7 +185,6 @@ const BusinessDashboardAI: React.FC<BusinessDashboardAIProps> = ({ isOpen, onClo
     }
   ];
 
-  // Auto-rotate dashboards every 10 seconds
   useEffect(() => {
     if (autoRotate && isOpen) {
       const interval = setInterval(() => {
@@ -198,7 +196,6 @@ const BusinessDashboardAI: React.FC<BusinessDashboardAIProps> = ({ isOpen, onClo
 
   const handleRefresh = async () => {
     setIsLoading(true);
-    // Simulate AI analysis
     await new Promise(resolve => setTimeout(resolve, 2000));
     setIsLoading(false);
   };
@@ -327,7 +324,6 @@ const BusinessDashboardAI: React.FC<BusinessDashboardAIProps> = ({ isOpen, onClo
       <div className="flex min-h-full items-center justify-center p-4">
         <div className="relative w-full max-w-7xl bg-white rounded-2xl shadow-2xl max-h-[95vh] overflow-hidden">
           
-          {/* Header */}
           <div className="flex items-center justify-between p-6 border-b border-gray-200 bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50">
             <div className="flex items-center space-x-4">
               <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-purple-600 rounded-xl flex items-center justify-center">
@@ -340,7 +336,6 @@ const BusinessDashboardAI: React.FC<BusinessDashboardAIProps> = ({ isOpen, onClo
             </div>
             
             <div className="flex items-center space-x-3">
-              {/* Dashboard Switcher */}
               <div className="flex items-center space-x-1 bg-white/80 backdrop-blur-sm rounded-lg p-1">
                 {dashboards.map((dashboard, index) => (
                   <button
@@ -358,7 +353,6 @@ const BusinessDashboardAI: React.FC<BusinessDashboardAIProps> = ({ isOpen, onClo
                 ))}
               </div>
               
-              {/* Controls */}
               <button
                 onClick={() => setAutoRotate(!autoRotate)}
                 className={`p-2 rounded-lg transition-colors ${
@@ -389,10 +383,8 @@ const BusinessDashboardAI: React.FC<BusinessDashboardAIProps> = ({ isOpen, onClo
             </div>
           </div>
 
-          {/* Dashboard Content */}
           <div className="p-6 space-y-8 max-h-[calc(95vh-88px)] overflow-y-auto">
             
-            {/* AI Insights Section */}
             <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-2xl p-6 border border-blue-100">
               <div className="flex items-start space-x-4">
                 <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center flex-shrink-0">
@@ -412,7 +404,6 @@ const BusinessDashboardAI: React.FC<BusinessDashboardAIProps> = ({ isOpen, onClo
               </div>
             </div>
 
-            {/* Charts Grid */}
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
               {currentDashboardData.charts.map((chart, index) => (
                 <div key={index} className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow">
@@ -426,7 +417,7 @@ const BusinessDashboardAI: React.FC<BusinessDashboardAIProps> = ({ isOpen, onClo
                   </div>
                   
                   <div className="pt-4 border-t border-gray-100">
-                    <p className="text-sm text-gray-600 italic">💡 {chart.insight}</p>
+                    <p className="text-sm text-gray-600 italic">{chart.insight}</p>
                   </div>
                 </div>
               ))}

@@ -1,6 +1,4 @@
-"""
-Advanced Visualization Engine with Intelligent Chart Selection and Auto-generation
-"""
+"""Advanced Visualization Engine with Intelligent Chart Selection and Auto-generation"""
 
 import pandas as pd
 import numpy as np
@@ -18,7 +16,6 @@ import structlog
 import warnings
 warnings.filterwarnings('ignore')
 
-# Optional imports for advanced features
 try:
     import seaborn as sns
     SEABORN_AVAILABLE = True
@@ -56,7 +53,6 @@ class DataType(Enum):
 
 class VisualizationType(Enum):
     """Extended visualization types"""
-    # Basic Charts
     BAR = "bar"
     LINE = "line"
     PIE = "pie"
@@ -65,7 +61,6 @@ class VisualizationType(Enum):
     BOX = "box"
     VIOLIN = "violin"
     
-    # Advanced Charts
     HEATMAP = "heatmap"
     CORRELATION_MATRIX = "correlation_matrix"
     AREA = "area"
@@ -76,29 +71,24 @@ class VisualizationType(Enum):
     GAUGE = "gauge"
     BULLET = "bullet"
     
-    # Time Series
     TIME_SERIES = "time_series"
     CANDLESTICK = "candlestick"
     SEASONAL_DECOMPOSITION = "seasonal_decomposition"
     
-    # Statistical
     REGRESSION = "regression"
     DISTRIBUTION = "distribution"
     QQ_PLOT = "qq_plot"
     
-    # Geographical
     CHOROPLETH = "choropleth"
     SCATTER_GEO = "scatter_geo"
     DENSITY_MAP = "density_map"
     
-    # Multi-dimensional
     PARALLEL_COORDINATES = "parallel_coordinates"
     PARALLEL_CATEGORIES = "parallel_categories"
     RADAR = "radar"
     SANKEY = "sankey"
     NETWORK = "network"
     
-    # Composite
     DASHBOARD = "dashboard"
     FACET_GRID = "facet_grid"
     SMALL_MULTIPLES = "small_multiples"
@@ -141,17 +131,13 @@ class EnhancedVisualizationResult:
     data_insights: List[str]
     recommendations: List[VisualizationRecommendation]
     interactive_features: Dict[str, Any]
-    export_formats: Dict[str, str]  # format -> base64 encoded data
+    export_formats: Dict[str, str]
 
 
 class AdvancedVisualizationEngine:
-    """
-    Intelligent visualization engine that automatically selects and generates
-    the best chart types based on data characteristics.
-    """
+    """Intelligent visualization engine that automatically selects and generates"""
     
     def __init__(self):
-        # Color palettes for different contexts
         self.color_palettes = {
             "business": ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd"],
             "professional": ["#2E86AB", "#A23B72", "#F18F01", "#C73E1D"],
@@ -163,13 +149,10 @@ class AdvancedVisualizationEngine:
             "diverging": px.colors.diverging.RdBu
         }
         
-        # Visualization selection rules
         self.selection_rules = self._initialize_selection_rules()
         
-        # Chart configuration templates
         self.chart_templates = self._initialize_chart_templates()
         
-        # Log available features
         available_features = []
         if SEABORN_AVAILABLE:
             available_features.append("seaborn")
@@ -209,7 +192,7 @@ class AdvancedVisualizationEngine:
         """Initialize chart configuration templates"""
         return {
             VisualizationType.BAR: {
-                "orientation": "auto",  # auto-detect based on data
+                "orientation": "auto",
                 "show_values": True,
                 "sort": "auto",
                 "limit_categories": 20
@@ -234,9 +217,7 @@ class AdvancedVisualizationEngine:
         }
     
     async def analyze_data(self, df: pd.DataFrame) -> DataProfile:
-        """
-        Comprehensive data analysis for intelligent visualization selection.
-        """
+        """Comprehensive data analysis for intelligent visualization selection."""
         profile = DataProfile(
             row_count=len(df),
             column_count=len(df.columns),
@@ -245,36 +226,27 @@ class AdvancedVisualizationEngine:
             missing_values={}
         )
         
-        # Analyze each column
         for col in df.columns:
-            # Determine data type
             profile.column_types[col] = self._detect_column_type(df[col])
             
-            # Calculate statistics
             profile.column_stats[col] = self._calculate_column_stats(df[col])
             
-            # Missing values
             profile.missing_values[col] = df[col].isnull().sum() / len(df)
             
-            # Unique values
             profile.unique_value_counts[col] = df[col].nunique()
             
-            # Detect outliers for numeric columns
             if profile.column_types[col] == DataType.NUMERIC:
                 profile.outliers[col] = self._detect_outliers(df[col])
         
-        # Detect patterns
         profile.time_series_detected = self._detect_time_series(df, profile.column_types)
         profile.geographical_data_detected = self._detect_geographical_data(df, profile.column_types)
         profile.hierarchical_data_detected = self._detect_hierarchical_data(df)
         
-        # Calculate correlations for numeric columns
         numeric_cols = [col for col, dtype in profile.column_types.items() 
                        if dtype == DataType.NUMERIC]
         if len(numeric_cols) > 1:
             profile.correlations = df[numeric_cols].corr()
         
-        # Detect distribution types
         for col in numeric_cols:
             profile.distribution_types[col] = self._detect_distribution_type(df[col])
         
@@ -282,17 +254,14 @@ class AdvancedVisualizationEngine:
     
     def _detect_column_type(self, series: pd.Series) -> DataType:
         """Detect the semantic type of a column"""
-        # Remove null values for analysis
         non_null = series.dropna()
         
         if len(non_null) == 0:
             return DataType.TEXT
         
-        # Check for boolean
         if series.dtype == bool or set(non_null.unique()) <= {True, False, 0, 1}:
             return DataType.BOOLEAN
         
-        # Check for temporal
         if pd.api.types.is_datetime64_any_dtype(series):
             return DataType.TEMPORAL
         
@@ -302,22 +271,18 @@ class AdvancedVisualizationEngine:
         except:
             pass
         
-        # Check for numeric
         if pd.api.types.is_numeric_dtype(series):
-            # Check if it's likely an identifier
             if series.nunique() / len(non_null) > 0.95:
                 return DataType.IDENTIFIER
             return DataType.NUMERIC
         
-        # Check for geographical
         geo_patterns = ['country', 'state', 'city', 'region', 'latitude', 'longitude', 
                        'lat', 'lon', 'lng', 'postal', 'zip']
         if any(pattern in str(series.name).lower() for pattern in geo_patterns):
             return DataType.GEOGRAPHICAL
         
-        # Check categorical vs text
         unique_ratio = series.nunique() / len(non_null)
-        if unique_ratio < 0.5:  # Less than 50% unique values
+        if unique_ratio < 0.5:
             return DataType.CATEGORICAL
         
         return DataType.TEXT
@@ -349,7 +314,6 @@ class AdvancedVisualizationEngine:
                 "range_days": (series.max() - series.min()).days
             })
         else:
-            # Categorical/text statistics
             value_counts = series.value_counts()
             stats.update({
                 "mode": str(value_counts.index[0]) if len(value_counts) > 0 else None,
@@ -386,13 +350,11 @@ class AdvancedVisualizationEngine:
         if not temporal_cols:
             return False
         
-        # Check if temporal column has regular intervals
         for col in temporal_cols:
             try:
                 dates = pd.to_datetime(df[col])
                 if len(dates) > 1:
                     intervals = dates.diff().dropna()
-                    # Check if intervals are relatively consistent
                     if intervals.std() / intervals.mean() < 0.1:
                         return True
             except:
@@ -406,7 +368,6 @@ class AdvancedVisualizationEngine:
     
     def _detect_hierarchical_data(self, df: pd.DataFrame) -> bool:
         """Detect if data has hierarchical structure"""
-        # Look for parent-child relationships or hierarchical naming patterns
         hierarchical_patterns = ['parent', 'child', 'category', 'subcategory', 
                                 'level', 'path', 'hierarchy']
         
@@ -414,7 +375,6 @@ class AdvancedVisualizationEngine:
             if any(pattern in str(col).lower() for pattern in hierarchical_patterns):
                 return True
         
-        # Check for path-like data (e.g., "A/B/C")
         for col in df.select_dtypes(include=['object']).columns:
             sample = df[col].dropna().head(10)
             if any('/' in str(val) or '\\' in str(val) or '>' in str(val) for val in sample):
@@ -431,12 +391,10 @@ class AdvancedVisualizationEngine:
         if len(data) < 30:
             return "unknown"
         
-        # Test for normality
         _, p_normal = stats.normaltest(data)
         if p_normal > 0.05:
             return "normal"
         
-        # Check for other distributions
         skewness = data.skew()
         kurtosis = data.kurtosis()
         
@@ -459,12 +417,9 @@ class AdvancedVisualizationEngine:
         user_intent: Optional[str] = None,
         constraints: Optional[Dict[str, Any]] = None
     ) -> List[VisualizationRecommendation]:
-        """
-        Intelligently select the best visualization types for the data.
-        """
+        """Intelligently select the best visualization types for the data."""
         recommendations = []
         
-        # Analyze data characteristics
         numeric_cols = [col for col, dtype in data_profile.column_types.items() 
                        if dtype == DataType.NUMERIC]
         categorical_cols = [col for col, dtype in data_profile.column_types.items() 
@@ -472,7 +427,6 @@ class AdvancedVisualizationEngine:
         temporal_cols = [col for col, dtype in data_profile.column_types.items() 
                         if dtype == DataType.TEMPORAL]
         
-        # Time series visualization
         if data_profile.time_series_detected and temporal_cols and numeric_cols:
             recommendations.append(VisualizationRecommendation(
                 visualization_type=VisualizationType.TIME_SERIES,
@@ -483,7 +437,6 @@ class AdvancedVisualizationEngine:
                 alternatives=[VisualizationType.AREA, VisualizationType.CANDLESTICK]
             ))
         
-        # Geographical visualization
         if data_profile.geographical_data_detected:
             geo_cols = [col for col, dtype in data_profile.column_types.items() 
                        if dtype == DataType.GEOGRAPHICAL]
@@ -496,7 +449,6 @@ class AdvancedVisualizationEngine:
                     alternatives=[VisualizationType.SCATTER_GEO, VisualizationType.DENSITY_MAP]
                 ))
         
-        # Correlation analysis
         if data_profile.correlations is not None and len(numeric_cols) > 2:
             recommendations.append(VisualizationRecommendation(
                 visualization_type=VisualizationType.CORRELATION_MATRIX,
@@ -506,7 +458,6 @@ class AdvancedVisualizationEngine:
                 alternatives=[VisualizationType.HEATMAP, VisualizationType.PARALLEL_COORDINATES]
             ))
         
-        # Distribution analysis
         if len(numeric_cols) == 1:
             recommendations.append(VisualizationRecommendation(
                 visualization_type=VisualizationType.HISTOGRAM,
@@ -517,7 +468,6 @@ class AdvancedVisualizationEngine:
                 alternatives=[VisualizationType.BOX, VisualizationType.VIOLIN]
             ))
         
-        # Categorical comparisons
         if categorical_cols and numeric_cols:
             if len(data_profile.unique_value_counts.get(categorical_cols[0], 0)) <= 10:
                 recommendations.append(VisualizationRecommendation(
@@ -528,7 +478,6 @@ class AdvancedVisualizationEngine:
                     alternatives=[VisualizationType.PIE, VisualizationType.TREEMAP]
                 ))
         
-        # Scatter plot for relationships
         if len(numeric_cols) >= 2:
             recommendations.append(VisualizationRecommendation(
                 visualization_type=VisualizationType.SCATTER,
@@ -540,7 +489,6 @@ class AdvancedVisualizationEngine:
                 alternatives=[VisualizationType.REGRESSION]
             ))
         
-        # Hierarchical data
         if data_profile.hierarchical_data_detected:
             recommendations.append(VisualizationRecommendation(
                 visualization_type=VisualizationType.TREEMAP,
@@ -550,10 +498,9 @@ class AdvancedVisualizationEngine:
                 alternatives=[VisualizationType.SUNBURST]
             ))
         
-        # Sort by confidence score
         recommendations.sort(key=lambda x: x.confidence_score, reverse=True)
         
-        return recommendations[:5]  # Return top 5 recommendations
+        return recommendations[:5]
     
     async def create_auto_visualization(
         self,
@@ -561,10 +508,7 @@ class AdvancedVisualizationEngine:
         visualization_type: Optional[VisualizationType] = None,
         config: Optional[Dict[str, Any]] = None
     ) -> EnhancedVisualizationResult:
-        """
-        Automatically create the best visualization for the data.
-        """
-        # Analyze data if visualization type not specified
+        """Automatically create the best visualization for the data."""
         if not visualization_type:
             data_profile = await self.analyze_data(df)
             recommendations = await self.select_visualization(data_profile)
@@ -573,17 +517,15 @@ class AdvancedVisualizationEngine:
                 visualization_type = recommendations[0].visualization_type
                 config = recommendations[0].configuration
             else:
-                visualization_type = VisualizationType.BAR  # Default fallback
+                visualization_type = VisualizationType.BAR
         
-        # Create primary visualization
         primary_chart = await self._create_visualization(df, visualization_type, config)
         
-        # Generate alternative visualizations
         alternative_charts = []
         data_profile = await self.analyze_data(df)
         recommendations = await self.select_visualization(data_profile)
         
-        for rec in recommendations[1:4]:  # Get 3 alternatives
+        for rec in recommendations[1:4]:
             try:
                 alt_chart = await self._create_visualization(
                     df, rec.visualization_type, rec.configuration
@@ -592,13 +534,10 @@ class AdvancedVisualizationEngine:
             except Exception as e:
                 logger.warning(f"Failed to create alternative chart: {e}")
         
-        # Generate insights
         insights = await self._generate_insights(df, data_profile)
         
-        # Create interactive features
         interactive_features = self._create_interactive_features(visualization_type)
         
-        # Generate export formats
         export_formats = await self._generate_export_formats(primary_chart)
         
         return EnhancedVisualizationResult(
@@ -619,7 +558,6 @@ class AdvancedVisualizationEngine:
         """Create a specific visualization type"""
         config = config or {}
         
-        # Map visualization types to creation methods
         viz_creators = {
             VisualizationType.BAR: self._create_bar_chart,
             VisualizationType.LINE: self._create_line_chart,
@@ -644,7 +582,6 @@ class AdvancedVisualizationEngine:
         creator = viz_creators.get(viz_type, self._create_bar_chart)
         fig = await creator(df, config)
         
-        # Apply universal styling
         fig = self._apply_universal_styling(fig, viz_type)
         
         return {
@@ -656,7 +593,6 @@ class AdvancedVisualizationEngine:
     
     async def _create_bar_chart(self, df: pd.DataFrame, config: Dict) -> go.Figure:
         """Create an intelligent bar chart"""
-        # Auto-detect best columns
         numeric_cols = df.select_dtypes(include=[np.number]).columns
         categorical_cols = df.select_dtypes(include=['object', 'category']).columns
         
@@ -664,14 +600,12 @@ class AdvancedVisualizationEngine:
             x_col = categorical_cols[0]
             y_col = numeric_cols[0]
             
-            # Auto-aggregate if needed
             if len(df) > 50:
                 df_agg = df.groupby(x_col)[y_col].mean().reset_index()
-                df_agg = df_agg.nlargest(20, y_col)  # Top 20
+                df_agg = df_agg.nlargest(20, y_col)
             else:
                 df_agg = df
             
-            # Determine orientation
             if df_agg[x_col].str.len().max() > 10 or df_agg[x_col].nunique() > 7:
                 orientation = 'h'
                 fig = px.bar(df_agg, y=x_col, x=y_col, orientation=orientation)
@@ -679,7 +613,6 @@ class AdvancedVisualizationEngine:
                 orientation = 'v'
                 fig = px.bar(df_agg, x=x_col, y=y_col, orientation=orientation)
             
-            # Add value labels
             fig.update_traces(texttemplate='%{value:,.0f}', textposition='outside')
             
         else:
@@ -689,10 +622,8 @@ class AdvancedVisualizationEngine:
     
     async def _create_line_chart(self, df: pd.DataFrame, config: Dict) -> go.Figure:
         """Create an intelligent line chart"""
-        # Detect time column
         time_cols = df.select_dtypes(include=['datetime64']).columns
         if len(time_cols) == 0:
-            # Try to convert
             for col in df.columns:
                 try:
                     df[col] = pd.to_datetime(df[col])
@@ -706,10 +637,9 @@ class AdvancedVisualizationEngine:
         if len(time_cols) > 0 and len(numeric_cols) > 0:
             x_col = time_cols[0]
             
-            # Create figure with multiple lines for each numeric column
             fig = go.Figure()
             
-            for y_col in numeric_cols[:5]:  # Limit to 5 lines
+            for y_col in numeric_cols[:5]:
                 fig.add_trace(go.Scatter(
                     x=df[x_col],
                     y=df[y_col],
@@ -734,10 +664,8 @@ class AdvancedVisualizationEngine:
             x_col = numeric_cols[0]
             y_col = numeric_cols[1]
             
-            # Add size dimension if available
             size_col = numeric_cols[2] if len(numeric_cols) > 2 else None
             
-            # Add color dimension if categorical data available
             categorical_cols = df.select_dtypes(include=['object', 'category']).columns
             color_col = categorical_cols[0] if len(categorical_cols) > 0 else None
             
@@ -752,7 +680,6 @@ class AdvancedVisualizationEngine:
                 marginal_y="histogram" if config.get("marginal_plots", False) else None
             )
             
-            # Add correlation coefficient
             corr = df[x_col].corr(df[y_col])
             fig.add_annotation(
                 text=f"Correlation: {corr:.3f}",
@@ -773,7 +700,6 @@ class AdvancedVisualizationEngine:
         numeric_cols = df.select_dtypes(include=[np.number]).columns
         
         if len(numeric_cols) > 1:
-            # Create correlation matrix
             corr_matrix = df[numeric_cols].corr()
             
             fig = px.imshow(
@@ -783,7 +709,6 @@ class AdvancedVisualizationEngine:
                 aspect="auto"
             )
             
-            # Add values
             if config.get("show_values", True):
                 fig.update_traces(text=corr_matrix.round(2), texttemplate="%{text}")
             
@@ -798,13 +723,11 @@ class AdvancedVisualizationEngine:
         numeric_cols = df.select_dtypes(include=[np.number]).columns
         
         if len(categorical_cols) > 0 and len(numeric_cols) > 0:
-            # Aggregate data
             label_col = categorical_cols[0]
             value_col = numeric_cols[0]
             
             df_agg = df.groupby(label_col)[value_col].sum().reset_index()
             
-            # Limit to top categories
             if len(df_agg) > 10:
                 df_agg = df_agg.nlargest(9, value_col)
                 others = df[value_col].sum() - df_agg[value_col].sum()
@@ -817,7 +740,7 @@ class AdvancedVisualizationEngine:
                 df_agg,
                 names=label_col,
                 values=value_col,
-                hole=0.3  # Donut chart
+                hole=0.3
             )
             
             fig.update_traces(
@@ -838,7 +761,6 @@ class AdvancedVisualizationEngine:
             
             fig = go.Figure()
             
-            # Add histogram
             fig.add_trace(go.Histogram(
                 x=df[col],
                 name='Histogram',
@@ -846,7 +768,6 @@ class AdvancedVisualizationEngine:
                 histnorm='probability density'
             ))
             
-            # Add KDE if requested
             if config.get("show_kde", True) and SCIPY_AVAILABLE:
                 data = df[col].dropna()
                 kde = gaussian_kde(data)
@@ -878,7 +799,6 @@ class AdvancedVisualizationEngine:
         
         if len(numeric_cols) > 0:
             if len(categorical_cols) > 0:
-                # Box plot by category
                 fig = px.box(
                     df,
                     x=categorical_cols[0],
@@ -886,7 +806,6 @@ class AdvancedVisualizationEngine:
                     points="outliers"
                 )
             else:
-                # Multiple box plots for numeric columns
                 fig = go.Figure()
                 for col in numeric_cols[:10]:
                     fig.add_trace(go.Box(y=df[col], name=col))
@@ -925,7 +844,6 @@ class AdvancedVisualizationEngine:
         if len(time_cols) > 0 and len(numeric_cols) > 0:
             time_col = time_cols[0]
             
-            # Sort by time
             df = df.sort_values(time_col)
             
             fig = make_subplots(
@@ -947,7 +865,6 @@ class AdvancedVisualizationEngine:
                     col=1
                 )
                 
-                # Add moving average
                 window = min(30, len(df) // 4)
                 if window > 1:
                     ma = df[col].rolling(window=window).mean()
@@ -977,7 +894,6 @@ class AdvancedVisualizationEngine:
         if numeric_df.shape[1] > 1:
             corr = numeric_df.corr()
             
-            # Create mask for upper triangle
             mask = np.triu(np.ones_like(corr), k=1)
             
             fig = go.Figure(data=go.Heatmap(
@@ -1008,8 +924,7 @@ class AdvancedVisualizationEngine:
         numeric_cols = df.select_dtypes(include=[np.number]).columns
         
         if len(categorical_cols) > 0 and len(numeric_cols) > 0:
-            # Prepare hierarchical data
-            path_cols = list(categorical_cols[:2])  # Use up to 2 categorical columns
+            path_cols = list(categorical_cols[:2])
             value_col = numeric_cols[0]
             
             fig = px.treemap(
@@ -1049,7 +964,6 @@ class AdvancedVisualizationEngine:
         numeric_cols = df.select_dtypes(include=[np.number]).columns
         
         if len(numeric_cols) > 2:
-            # Normalize data for better visualization
             if SKLEARN_AVAILABLE:
                 scaler = StandardScaler()
                 df_scaled = pd.DataFrame(
@@ -1057,14 +971,13 @@ class AdvancedVisualizationEngine:
                     columns=numeric_cols
                 )
             else:
-                # Fallback normalization without sklearn
                 df_scaled = pd.DataFrame()
                 for col in numeric_cols:
                     col_data = df[col]
                     df_scaled[col] = (col_data - col_data.mean()) / col_data.std()
             
             dimensions = []
-            for col in numeric_cols[:7]:  # Limit to 7 dimensions
+            for col in numeric_cols[:7]:
                 dimensions.append(
                     dict(
                         label=col,
@@ -1073,7 +986,6 @@ class AdvancedVisualizationEngine:
                     )
                 )
             
-            # Add color dimension if available
             categorical_cols = df.select_dtypes(include=['object', 'category']).columns
             if len(categorical_cols) > 0:
                 color_col = categorical_cols[0]
@@ -1103,11 +1015,10 @@ class AdvancedVisualizationEngine:
         if len(numeric_cols) > 2:
             fig = go.Figure()
             
-            # If we have categories, create one trace per category
             if len(categorical_cols) > 0 and df[categorical_cols[0]].nunique() <= 5:
                 for category in df[categorical_cols[0]].unique():
                     subset = df[df[categorical_cols[0]] == category]
-                    values = subset[numeric_cols[:8]].mean()  # Limit to 8 dimensions
+                    values = subset[numeric_cols[:8]].mean()
                     
                     fig.add_trace(go.Scatterpolar(
                         r=values,
@@ -1116,7 +1027,6 @@ class AdvancedVisualizationEngine:
                         name=str(category)
                     ))
             else:
-                # Single radar chart with mean values
                 values = df[numeric_cols[:8]].mean()
                 fig.add_trace(go.Scatterpolar(
                     r=values,
@@ -1152,7 +1062,6 @@ class AdvancedVisualizationEngine:
                 x = list(range(len(df)))
                 y = df[numeric_cols[0]].tolist()
             
-            # Calculate measures
             measures = ['absolute'] + ['relative'] * (len(y) - 2) + ['total']
             
             fig = go.Figure(go.Waterfall(
@@ -1204,18 +1113,13 @@ class AdvancedVisualizationEngine:
     
     async def _create_sankey_diagram(self, df: pd.DataFrame, config: Dict) -> go.Figure:
         """Create a Sankey diagram for flow visualization"""
-        # This requires specific data structure with source, target, and value
-        # For demo, we'll create a simple example
         fig = go.Figure()
         
-        # Would need proper flow data structure
-        # This is a placeholder
         
         return fig
     
     async def _create_choropleth_map(self, df: pd.DataFrame, config: Dict) -> go.Figure:
         """Create a choropleth map"""
-        # Look for geographical columns
         geo_cols = [col for col in df.columns 
                    if any(geo in col.lower() for geo in ['country', 'state', 'region'])]
         numeric_cols = df.select_dtypes(include=[np.number]).columns
@@ -1241,7 +1145,6 @@ class AdvancedVisualizationEngine:
     
     def _apply_universal_styling(self, fig: go.Figure, viz_type: VisualizationType) -> go.Figure:
         """Apply consistent styling across all chart types"""
-        # Universal layout updates
         fig.update_layout(
             font=dict(family="Arial, sans-serif", size=12),
             plot_bgcolor='rgba(240, 240, 240, 0.5)',
@@ -1262,7 +1165,6 @@ class AdvancedVisualizationEngine:
             )
         )
         
-        # Grid styling for certain chart types
         if viz_type in [VisualizationType.LINE, VisualizationType.SCATTER, VisualizationType.BAR]:
             fig.update_xaxes(showgrid=True, gridwidth=1, gridcolor='lightgray')
             fig.update_yaxes(showgrid=True, gridwidth=1, gridcolor='lightgray')
@@ -1273,17 +1175,13 @@ class AdvancedVisualizationEngine:
         """Generate intelligent insights from the data"""
         insights = []
         
-        # Basic statistics
         insights.append(f"Dataset contains {profile.row_count:,} records across {profile.column_count} columns")
         
-        # Missing data insights
         high_missing = [col for col, pct in profile.missing_values.items() if pct > 0.1]
         if high_missing:
             insights.append(f"High missing values (>10%) in: {', '.join(high_missing[:3])}")
         
-        # Correlation insights
         if profile.correlations is not None:
-            # Find strong correlations
             corr_matrix = profile.correlations
             strong_corr = []
             for i in range(len(corr_matrix.columns)):
@@ -1297,21 +1195,17 @@ class AdvancedVisualizationEngine:
             if strong_corr:
                 insights.append(f"Strong correlations found: {', '.join(strong_corr[:2])}")
         
-        # Distribution insights
         for col, dist_type in profile.distribution_types.items():
             if dist_type != "unknown":
                 insights.append(f"{col} follows a {dist_type} distribution")
         
-        # Outlier insights
         outlier_cols = [col for col, outliers in profile.outliers.items() if len(outliers) > 0]
         if outlier_cols:
             insights.append(f"Outliers detected in: {', '.join(outlier_cols[:3])}")
         
-        # Time series insights
         if profile.time_series_detected:
             insights.append("Time series pattern detected - consider trend analysis")
         
-        # Cardinality insights
         high_cardinality = [col for col, unique in profile.unique_value_counts.items() 
                           if unique > profile.row_count * 0.9]
         if high_cardinality:
@@ -1333,7 +1227,6 @@ class AdvancedVisualizationEngine:
             "fullscreen": True
         }
         
-        # Add specific features based on visualization type
         if viz_type == VisualizationType.TIME_SERIES:
             features["range_slider"] = True
             features["range_selector"] = True
@@ -1349,14 +1242,10 @@ class AdvancedVisualizationEngine:
         exports = {}
         
         try:
-            # HTML export is already in the chart
             exports["html"] = chart.get("html", "")
             
-            # JSON export
             exports["json"] = json.dumps(chart.get("figure", {}))
             
-            # SVG export would require additional processing
-            # PNG export would require kaleido or similar
             
         except Exception as e:
             logger.error(f"Export generation failed: {e}")
@@ -1364,5 +1253,4 @@ class AdvancedVisualizationEngine:
         return exports
 
 
-# Global instance
 visualization_engine = AdvancedVisualizationEngine()

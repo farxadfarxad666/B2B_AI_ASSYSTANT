@@ -1,7 +1,4 @@
-"""
-AI Model Orchestrator for Multi-Model Strategy
-Intelligently routes queries to appropriate models based on complexity, privacy, and requirements
-"""
+"""AI Model Orchestrator for Multi-Model Strategy"""
 
 import os
 import asyncio
@@ -49,7 +46,7 @@ class ModelConfig:
     latency_ms: float
     capabilities: List[str]
     privacy_level: PrivacyLevel
-    rate_limit: int  # requests per minute
+    rate_limit: int
 
 
 @dataclass
@@ -64,16 +61,12 @@ class QueryRouting:
 
 
 class AIModelOrchestrator:
-    """
-    Orchestrates multiple AI models for optimal query processing
-    Routes queries based on complexity, privacy requirements, and capabilities
-    """
+    """Orchestrates multiple AI models for optimal query processing"""
     
     def __init__(self):
         self.models = self._initialize_models()
         self.providers = self._initialize_providers()
         
-        # Performance tracking
         self.model_metrics = {
             model_name: {
                 'total_requests': 0,
@@ -86,7 +79,6 @@ class AIModelOrchestrator:
             for model_name in self.models
         }
         
-        # Rate limiting tracking
         self.rate_limits = {
             model_name: {
                 'requests_this_minute': 0,
@@ -95,16 +87,14 @@ class AIModelOrchestrator:
             for model_name in self.models
         }
         
-        # Model selection history for learning
         self.selection_history = []
         
-        # Configuration
         self.config = {
             'enable_fallback': True,
             'max_retries': 3,
             'timeout_seconds': 30,
-            'cost_threshold': 0.1,  # Maximum cost per query in USD
-            'latency_threshold': 5000,  # Maximum latency in ms
+            'cost_threshold': 0.1,
+            'latency_threshold': 5000,
             'quality_weight': 0.4,
             'cost_weight': 0.3,
             'latency_weight': 0.3
@@ -198,7 +188,7 @@ class AIModelOrchestrator:
                 model_id='llama-3-70b',
                 max_tokens=4096,
                 temperature=0.1,
-                cost_per_1k_tokens=0,  # Local model
+                cost_per_1k_tokens=0,
                 latency_ms=2000,
                 capabilities=['privacy_sensitive', 'offline', 'general'],
                 privacy_level=PrivacyLevel.RESTRICTED,
@@ -236,17 +226,14 @@ class AIModelOrchestrator:
         """Initialize AI provider clients"""
         providers = {}
         
-        # OpenAI
         openai_key = os.getenv('OPENAI_API_KEY')
         if openai_key:
             providers['openai'] = AsyncOpenAI(api_key=openai_key)
             
-        # Anthropic
         anthropic_key = os.getenv('ANTHROPIC_API_KEY')
         if anthropic_key:
             providers['anthropic'] = AsyncAnthropic(api_key=anthropic_key)
             
-        # Local models endpoint
         local_endpoint = os.getenv('LOCAL_MODEL_ENDPOINT')
         if local_endpoint:
             providers['local'] = local_endpoint
@@ -262,57 +249,46 @@ class AIModelOrchestrator:
         required_capabilities: List[str] = None,
         context: Optional[Dict] = None
     ) -> QueryRouting:
-        """
-        Route query to the most appropriate model based on requirements
-        """
+        """Route query to the most appropriate model based on requirements"""
         required_capabilities = required_capabilities or []
         
-        # Calculate scores for each model
         model_scores = {}
         
         for model_name, model_config in self.models.items():
-            # Check if model meets requirements
             if not self._meets_requirements(
                 model_config, privacy_level, required_capabilities
             ):
                 continue
                 
-            # Calculate score
             score = self._calculate_model_score(
                 model_config, complexity, intent, context
             )
             
-            # Check rate limits
             if self._is_rate_limited(model_name):
-                score *= 0.5  # Penalize rate-limited models
+                score *= 0.5
                 
             model_scores[model_name] = score
             
         if not model_scores:
             raise ValueError("No suitable models found for query requirements")
             
-        # Sort models by score
         sorted_models = sorted(
             model_scores.items(), 
             key=lambda x: x[1], 
             reverse=True
         )
         
-        # Select primary model
         selected_model_name = sorted_models[0][0]
         selected_model = self.models[selected_model_name]
         
-        # Get fallback models
         fallback_models = [
             self.models[name] 
             for name, _ in sorted_models[1:4]
         ]
         
-        # Calculate estimates
         estimated_cost = self._estimate_cost(query, selected_model)
         estimated_latency = self._estimate_latency(selected_model, complexity)
         
-        # Build routing decision
         routing = QueryRouting(
             selected_model=selected_model,
             reasoning=self._generate_routing_reasoning(
@@ -324,7 +300,6 @@ class AIModelOrchestrator:
             confidence=model_scores[selected_model_name]
         )
         
-        # Track selection
         self.selection_history.append({
             'timestamp': datetime.now().isoformat(),
             'model': selected_model_name,
@@ -350,7 +325,6 @@ class AIModelOrchestrator:
         required_capabilities: List[str]
     ) -> bool:
         """Check if model meets requirements"""
-        # Check privacy level
         privacy_levels = {
             PrivacyLevel.PUBLIC: 0,
             PrivacyLevel.INTERNAL: 1,
@@ -361,7 +335,6 @@ class AIModelOrchestrator:
         if privacy_levels[privacy_level] > privacy_levels[model.privacy_level]:
             return False
             
-        # Check capabilities
         for capability in required_capabilities:
             if capability not in model.capabilities:
                 return False
@@ -378,7 +351,6 @@ class AIModelOrchestrator:
         """Calculate suitability score for a model"""
         score = 0.0
         
-        # Complexity matching
         if model.type == ModelType.FAST and complexity < 0.3:
             score += 0.3
         elif model.type == ModelType.ACCURATE and complexity > 0.6:
@@ -388,7 +360,6 @@ class AIModelOrchestrator:
         else:
             score += 0.1
             
-        # Intent matching
         intent_model_map = {
             'sql_generation': ['gpt-4o', 'claude-3-sonnet', 'codellama-34b'],
             'data_analysis': ['gpt-4o', 'claude-3-sonnet'],
@@ -402,22 +373,18 @@ class AIModelOrchestrator:
             if model.name in intent_model_map[intent]:
                 score += 0.3
                 
-        # Cost consideration
-        normalized_cost = 1 - (model.cost_per_1k_tokens / 0.03)  # Normalize to 0-1
+        normalized_cost = 1 - (model.cost_per_1k_tokens / 0.03)
         score += normalized_cost * self.config['cost_weight']
         
-        # Latency consideration
-        normalized_latency = 1 - (model.latency_ms / 3000)  # Normalize to 0-1
+        normalized_latency = 1 - (model.latency_ms / 3000)
         score += normalized_latency * self.config['latency_weight']
         
-        # Historical performance
         if model.name in self.model_metrics:
             metrics = self.model_metrics[model.name]
             if metrics['total_requests'] > 0:
                 success_rate = metrics['successful_requests'] / metrics['total_requests']
                 score += success_rate * 0.2
                 
-        # Context-based adjustments
         if context:
             if context.get('requires_long_context') and 'long_context' in model.capabilities:
                 score += 0.2
@@ -434,7 +401,6 @@ class AIModelOrchestrator:
         rate_info = self.rate_limits[model_name]
         current_time = datetime.now()
         
-        # Reset counter if minute has passed
         if (current_time - rate_info['minute_start']).total_seconds() > 60:
             rate_info['requests_this_minute'] = 0
             rate_info['minute_start'] = current_time
@@ -444,11 +410,9 @@ class AIModelOrchestrator:
         
     def _estimate_cost(self, query: str, model: ModelConfig) -> float:
         """Estimate cost for processing query"""
-        # Rough token estimation (4 chars per token)
         estimated_tokens = len(query) / 4
         
-        # Add response tokens estimate
-        estimated_tokens *= 2.5  # Assume response is 1.5x query length
+        estimated_tokens *= 2.5
         
         cost = (estimated_tokens / 1000) * model.cost_per_1k_tokens
         return cost
@@ -457,7 +421,6 @@ class AIModelOrchestrator:
         """Estimate latency for processing query"""
         base_latency = model.latency_ms
         
-        # Adjust for complexity
         complexity_multiplier = 1 + (complexity * 0.5)
         
         return base_latency * complexity_multiplier
@@ -495,7 +458,6 @@ class AIModelOrchestrator:
         """Execute query with selected model"""
         model = routing.selected_model
         
-        # Update rate limiting
         if model.name in self.rate_limits:
             self.rate_limits[model.name]['requests_this_minute'] += 1
             
@@ -504,7 +466,6 @@ class AIModelOrchestrator:
         error = None
         
         try:
-            # Route to appropriate provider
             if model.provider == 'openai':
                 result = await self._execute_openai(model, prompt, system_prompt)
             elif model.provider == 'anthropic':
@@ -518,7 +479,6 @@ class AIModelOrchestrator:
             error = str(e)
             logger.error(f"Model execution failed: {e}")
             
-            # Try fallback models
             if self.config['enable_fallback'] and routing.fallback_models:
                 for fallback_model in routing.fallback_models:
                     try:
@@ -537,7 +497,6 @@ class AIModelOrchestrator:
                     except:
                         continue
                         
-        # Update metrics
         elapsed_time = (datetime.now() - start_time).total_seconds() * 1000
         self._update_metrics(model.name, result is not None, elapsed_time)
         
@@ -644,7 +603,6 @@ class AIModelOrchestrator:
             
         metrics['total_latency'] += latency
         
-        # Calculate cost
         model = self.models[model_name]
         metrics['total_cost'] += self._estimate_cost('', model)
         
@@ -670,7 +628,7 @@ class AIModelOrchestrator:
         """Get optimal model based on historical performance for an intent"""
         intent_performance = {}
         
-        for entry in self.selection_history[-100:]:  # Last 100 selections
+        for entry in self.selection_history[-100:]:
             if entry['intent'] == intent:
                 model = entry['model']
                 if model not in intent_performance:
@@ -680,7 +638,6 @@ class AIModelOrchestrator:
         if not intent_performance:
             return None
             
-        # Calculate average scores
         avg_scores = {
             model: sum(scores) / len(scores)
             for model, scores in intent_performance.items()

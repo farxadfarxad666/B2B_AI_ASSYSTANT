@@ -24,7 +24,6 @@ export const healthService = {
     return response.data;
   },
 
-  // Helper function to get status color
   getStatusColor(status: string): { bg: string; text: string; border: string } {
     switch (status) {
       case 'healthy':
@@ -61,7 +60,6 @@ export const healthService = {
     }
   },
 
-  // Helper function to get status icon
   getStatusIcon(status: string): string {
     switch (status) {
       case 'healthy':
@@ -78,7 +76,6 @@ export const healthService = {
     }
   },
 
-  // Helper function to format uptime
   formatUptime(seconds: number): string {
     const days = Math.floor(seconds / 86400);
     const hours = Math.floor((seconds % 86400) / 3600);
@@ -93,7 +90,6 @@ export const healthService = {
     }
   },
 
-  // Helper function to format bytes
   formatBytes(bytes: number): string {
     if (bytes === 0) return '0 B';
     const k = 1024;

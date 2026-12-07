@@ -1,6 +1,4 @@
-"""
-Health Service - System health monitoring and status checks
-"""
+"""Health Service - System health monitoring and status checks"""
 from typing import Dict, Any, Optional
 from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,7 +8,6 @@ import asyncio
 import time
 import structlog
 
-# Try to import psutil, but make it optional
 try:
     import psutil
     PSUTIL_AVAILABLE = True
@@ -31,11 +28,9 @@ class HealthService:
         try:
             start_time = time.time()
             
-            # Test database connectivity with a simple query
             result = await session.execute(text("SELECT 1"))
             result.scalar()
             
-            # Get database statistics
             stats_query = text("""
                 SELECT 
                     (SELECT count(*) FROM pg_stat_activity) as active_connections,
@@ -46,7 +41,7 @@ class HealthService:
             stats = await session.execute(stats_query)
             stats_row = stats.fetchone()
             
-            response_time = (time.time() - start_time) * 1000  # Convert to ms
+            response_time = (time.time() - start_time) * 1000
             
             return {
                 "status": "healthy",
@@ -72,7 +67,6 @@ class HealthService:
         """Check Redis health"""
         try:
             if not self.redis_client:
-                # Initialize Redis client if not already done
                 self.redis_client = redis.Redis(
                     host='localhost',
                     port=6379,
@@ -82,14 +76,12 @@ class HealthService:
             
             start_time = time.time()
             
-            # Test Redis connectivity
             await self.redis_client.ping()
             
-            # Get Redis info
             info = await self.redis_client.info()
             memory_info = await self.redis_client.info('memory')
             
-            response_time = (time.time() - start_time) * 1000  # Convert to ms
+            response_time = (time.time() - start_time) * 1000
             
             return {
                 "status": "healthy",
@@ -127,12 +119,10 @@ class HealthService:
         """Check API server health and system resources"""
         try:
             if PSUTIL_AVAILABLE:
-                # Get system resource usage
                 cpu_percent = psutil.cpu_percent(interval=1)
                 memory = psutil.virtual_memory()
                 disk = psutil.disk_usage('/')
                 
-                # Get process info
                 process = psutil.Process()
                 process_info = {
                     "memory_mb": round(process.memory_info().rss / (1024 * 1024), 2),
@@ -156,11 +146,9 @@ class HealthService:
                     }
                 }
             else:
-                # Fallback when psutil is not available
                 import os
                 start_time = time.time()
                 
-                # Basic health check without system metrics
                 return {
                     "status": "healthy",
                     "details": {
@@ -190,20 +178,17 @@ class HealthService:
     async def get_system_health(self, session: AsyncSession) -> Dict[str, Any]:
         """Get comprehensive system health status"""
         try:
-            # Run all health checks concurrently
             database_task = asyncio.create_task(self.check_database_health(session))
             redis_task = asyncio.create_task(self.check_redis_health())
             api_task = asyncio.create_task(self.check_api_health())
             
-            # Wait for all checks to complete
             database_health = await database_task
             redis_health = await redis_task
             api_health = await api_task
             
-            # Determine overall health status
             statuses = [
                 database_health["status"],
-                redis_health["status"] if redis_health["status"] != "unavailable" else "healthy",  # Redis is optional
+                redis_health["status"] if redis_health["status"] != "unavailable" else "healthy",
                 api_health["status"]
             ]
             

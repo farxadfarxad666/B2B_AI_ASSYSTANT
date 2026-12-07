@@ -76,7 +76,6 @@ dmypy.json
 # Backup files
 *.bak
 AdventureWorks2019.bak
-restore-scripts/
 
 # Jupyter Notebook
 .ipynb_checkpoints/

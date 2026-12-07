@@ -15,9 +15,6 @@ class QueryCacheService {
   private maxCacheSize = 50; // Keep last 50 queries
   private maxCacheAge = 1000 * 60 * 30; // 30 minutes
 
-  /**
-   * Store query result in cache
-   */
   storeResult(queryId: string, queryResult: {
     question: string;
     result: any[];
@@ -41,15 +38,11 @@ class QueryCacheService {
 
     this.cache.set(queryId, cachedResult);
     
-    // Clean old entries if cache is too large
     this.cleanOldEntries();
 
-    console.log(`🗄️ Cached query result: ${queryId} (${cachedResult.rowCount} records)`);
+    console.log(`Cached query result: ${queryId} (${cachedResult.rowCount} records)`);
   }
 
-  /**
-   * Get cached query result
-   */
   private getResult(queryId: string): CachedQueryResult | null {
     const cached = this.cache.get(queryId);
     
@@ -57,21 +50,17 @@ class QueryCacheService {
       return null;
     }
 
-    // Check if cache entry is too old
     const age = Date.now() - cached.timestamp.getTime();
     if (age > this.maxCacheAge) {
       this.cache.delete(queryId);
-      console.log(`🗑️ Removed expired cache entry: ${queryId}`);
+      console.log(`Removed expired cache entry: ${queryId}`);
       return null;
     }
 
-    console.log(`💾 Using cached data for query: ${queryId}`);
+    console.log(`Using cached data for query: ${queryId}`);
     return cached;
   }
 
-  /**
-   * Get the most recent query result for a connection
-   */
   private getLatestForConnection(connectionId?: string): CachedQueryResult | null {
     const entries = Array.from(this.cache.values())
       .filter(entry => !connectionId || entry.connectionId === connectionId)
@@ -80,9 +69,6 @@ class QueryCacheService {
     return entries.length > 0 ? entries[0] : null;
   }
 
-  /**
-   * Get cached data for View Insights dashboard
-   */
   getCachedDataForInsights(queryId?: string, connectionId?: string): {
     data: any[];
     query: string;
@@ -121,23 +107,20 @@ class QueryCacheService {
       return;
     }
 
-    // Convert to array and sort by timestamp (oldest first)
     const entries = Array.from(this.cache.entries())
       .sort(([, a], [, b]) => a.timestamp.getTime() - b.timestamp.getTime());
 
-    // Remove oldest entries until we're within the limit
     const toRemove = entries.slice(0, this.cache.size - this.maxCacheSize);
     toRemove.forEach(([queryId]) => {
       this.cache.delete(queryId);
     });
 
     if (toRemove.length > 0) {
-      console.log(`🗑️ Cleaned ${toRemove.length} old cache entries`);
+      console.log(`Cleaned ${toRemove.length} old cache entries`);
     }
   }
 
   private getApproximateCacheSize(): number {
-    // Rough estimation of cache size in bytes
     let size = 0;
     this.cache.forEach((entry) => {
       size += JSON.stringify(entry).length * 2; // Rough char to byte conversion

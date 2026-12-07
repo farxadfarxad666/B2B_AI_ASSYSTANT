@@ -91,22 +91,18 @@ const BarChart: React.FC<BarChartProps> = ({
               )}
             </div>
             
-            {/* Enhanced progress bar */}
             <div className="relative">
               <div className="w-full bg-gray-200 rounded-full h-3 overflow-hidden shadow-inner">
                 <div 
                   className={`h-full bg-gradient-to-r ${barColor} transition-all duration-1000 ease-out relative overflow-hidden shadow-lg`}
                   style={{ width: `${percentage}%` }}
                 >
-                  {/* Shimmer effect */}
                   <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent transform -skew-x-12 animate-pulse"></div>
                   
-                  {/* Glow effect */}
                   <div className="absolute inset-0 bg-gradient-to-r from-white/20 to-transparent opacity-50"></div>
                 </div>
               </div>
               
-              {/* Hover glow */}
               <div className={`
                 absolute inset-0 bg-gradient-to-r ${barColor} opacity-0 group-hover:opacity-30 
                 transition-opacity duration-300 rounded-full blur-sm scale-110

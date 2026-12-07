@@ -1,6 +1,4 @@
-"""
-Natural Language Enhancer Service for Multi-language Support and Query Intelligence
-"""
+"""Natural Language Enhancer Service for Multi-language Support and Query Intelligence"""
 
 import asyncio
 import json
@@ -16,7 +14,6 @@ import numpy as np
 
 logger = structlog.get_logger()
 
-# Optional imports - handle gracefully if not installed
 try:
     import openai
     OPENAI_AVAILABLE = True
@@ -141,13 +138,9 @@ class TranslationResult:
 
 
 class NaturalLanguageEnhancer:
-    """
-    Advanced Natural Language Processing service with multi-language support,
-    query suggestions, and conversational context management.
-    """
+    """Advanced Natural Language Processing service with multi-language support,"""
     
     def __init__(self, redis_client=None):
-        # Initialize Redis client if available
         if REDIS_AVAILABLE:
             self.redis_client = redis_client or redis.Redis(
                 host='localhost', port=6379, db=0, decode_responses=True
@@ -155,13 +148,11 @@ class NaturalLanguageEnhancer:
         else:
             self.redis_client = None
         
-        # Initialize translation service if available
         if GOOGLETRANS_AVAILABLE:
             self.translator = Translator()
         else:
             self.translator = None
         
-        # Initialize NLP models if spaCy is available
         self.nlp_models = {}
         if SPACY_AVAILABLE:
             try:
@@ -170,14 +161,12 @@ class NaturalLanguageEnhancer:
             except:
                 logger.warning("spaCy English model not available")
         
-        # Initialize query suggestion engine if sklearn is available
         if SKLEARN_AVAILABLE:
             self.tfidf_vectorizer = TfidfVectorizer(max_features=5000, ngram_range=(1, 3))
         else:
             self.tfidf_vectorizer = None
         self.query_embeddings = {}
         
-        # Popular query templates by category
         self.query_templates = {
             "sales": [
                 "Show me sales for {period}",
@@ -232,34 +221,27 @@ class NaturalLanguageEnhancer:
             ]
         }
         
-        # Context storage
         self.contexts: Dict[str, QueryContext] = {}
         
-        # Language detection confidence threshold
         self.language_confidence_threshold = 0.7
         
-        # Initialize suggestion cache
         self.suggestion_cache = {}
-        self.cache_ttl = 3600  # 1 hour
+        self.cache_ttl = 3600
         
         logger.info("Natural Language Enhancer initialized")
     
     async def detect_language(self, text: str) -> Tuple[Language, float]:
-        """
-        Detect the language of input text with confidence score.
-        """
+        """Detect the language of input text with confidence score."""
         if not LANGDETECT_AVAILABLE:
             logger.warning("Language detection not available - defaulting to English")
             return Language.ENGLISH, 1.0
             
         try:
-            # Use langdetect for language detection
             detected = langdetect.detect_langs(text)
             if detected:
                 lang_code = detected[0].lang
                 confidence = detected[0].prob
                 
-                # Map to our Language enum
                 language_map = {
                     'en': Language.ENGLISH,
                     'es': Language.SPANISH,
@@ -289,7 +271,7 @@ class NaturalLanguageEnhancer:
         except Exception as e:
             logger.warning(f"Language detection failed: {e}")
         
-        return Language.ENGLISH, 1.0  # Default to English
+        return Language.ENGLISH, 1.0
     
     async def translate_query(
         self, 
@@ -297,17 +279,13 @@ class NaturalLanguageEnhancer:
         target_language: Language = Language.ENGLISH,
         source_language: Optional[Language] = None
     ) -> TranslationResult:
-        """
-        Translate query to target language.
-        """
+        """Translate query to target language."""
         try:
-            # Detect source language if not provided
             if not source_language:
                 source_language, confidence = await self.detect_language(text)
             else:
                 confidence = 1.0
             
-            # Skip translation if already in target language
             if source_language == target_language:
                 return TranslationResult(
                     original_text=text,
@@ -317,7 +295,6 @@ class NaturalLanguageEnhancer:
                     confidence=confidence
                 )
             
-            # Check if translator is available
             if not GOOGLETRANS_AVAILABLE or not self.translator:
                 logger.warning("Translation not available - returning original text")
                 return TranslationResult(
@@ -328,7 +305,6 @@ class NaturalLanguageEnhancer:
                     confidence=0.0
                 )
             
-            # Perform translation
             translation = self.translator.translate(
                 text,
                 src=source_language.value,
@@ -359,23 +335,18 @@ class NaturalLanguageEnhancer:
         context: Optional[QueryContext] = None,
         limit: int = 10
     ) -> List[QuerySuggestion]:
-        """
-        Generate query suggestions based on partial input.
-        """
+        """Generate query suggestions based on partial input."""
         suggestions = []
         
         try:
-            # Check cache first if Redis is available
             if REDIS_AVAILABLE and self.redis_client:
                 cache_key = f"suggestions:{partial_query.lower()}"
                 cached = self.redis_client.get(cache_key)
                 if cached:
                     return json.loads(cached)
             
-            # 1. Get historical queries from Redis
             historical_queries = await self._get_historical_queries()
             
-            # 2. Filter by fuzzy matching if fuzzywuzzy is available
             if FUZZYWUZZY_AVAILABLE and process and fuzz:
                 matches = process.extract(
                     partial_query,
@@ -384,27 +355,23 @@ class NaturalLanguageEnhancer:
                     limit=limit * 2
                 )
             else:
-                # Fallback to simple substring matching
                 matches = []
                 lower_partial = partial_query.lower()
                 for query in historical_queries:
                     if lower_partial in query.lower():
-                        matches.append((query, 80))  # Default score
+                        matches.append((query, 80))
                 matches = matches[:limit * 2]
             
-            # 3. Generate suggestions from templates
             template_suggestions = await self._generate_template_suggestions(
                 partial_query, context
             )
             
-            # 4. Get related queries based on context
             if context:
                 contextual_suggestions = await self._get_contextual_suggestions(
                     partial_query, context
                 )
                 suggestions.extend(contextual_suggestions)
             
-            # 5. Combine and rank suggestions
             for match, score in matches:
                 usage_count = await self._get_query_usage_count(match)
                 suggestion = QuerySuggestion(
@@ -419,16 +386,13 @@ class NaturalLanguageEnhancer:
             
             suggestions.extend(template_suggestions)
             
-            # 6. Sort by relevance (score * usage_count weight)
             suggestions.sort(
                 key=lambda x: x.score * (1 + np.log1p(x.usage_count)),
                 reverse=True
             )
             
-            # 7. Limit results
             suggestions = suggestions[:limit]
             
-            # Cache results
             self.redis_client.setex(
                 cache_key,
                 self.cache_ttl,
@@ -448,10 +412,7 @@ class NaturalLanguageEnhancer:
         query: str,
         language: Optional[Language] = None
     ) -> QueryContext:
-        """
-        Maintain conversational context across queries.
-        """
-        # Get or create context
+        """Maintain conversational context across queries."""
         context = self.contexts.get(session_id)
         
         if not context:
@@ -463,26 +424,21 @@ class NaturalLanguageEnhancer:
             )
             self.contexts[session_id] = context
         
-        # Update context
         context.last_activity = datetime.now()
         
-        # Add query to history
         context.previous_queries.append({
             'query': query,
             'timestamp': datetime.now(),
             'language': context.language.value
         })
         
-        # Extract entities and resolve pronouns
         await self._extract_entities(query, context)
         await self._resolve_pronouns(query, context)
         
-        # Update topic history
         topic = await self._identify_topic(query)
         if topic and topic not in context.topic_history[-3:]:
             context.topic_history.append(topic)
         
-        # Clean old contexts (>1 hour inactive)
         await self._clean_old_contexts()
         
         return context
@@ -492,30 +448,22 @@ class NaturalLanguageEnhancer:
         query: str,
         context: QueryContext
     ) -> str:
-        """
-        Resolve follow-up questions with pronoun resolution and context carryover.
-        """
+        """Resolve follow-up questions with pronoun resolution and context carryover."""
         resolved_query = query
         
         try:
-            # 1. Resolve pronouns (it, they, this, that, etc.)
             for pronoun, entity in context.pronouns_resolved.items():
                 resolved_query = resolved_query.replace(pronoun, entity)
             
-            # 2. Add context from previous queries
             if context.previous_queries:
                 last_query = context.previous_queries[-1]['query']
                 
-                # Check if current query is a follow-up
                 if await self._is_follow_up_query(query):
-                    # Extract relevant context from previous query
                     previous_entities = await self._extract_query_entities(last_query)
                     
-                    # Add missing context
                     if not any(entity in resolved_query for entity in previous_entities):
                         resolved_query = f"{resolved_query} (continuing from: {last_query})"
             
-            # 3. Expand abbreviated queries
             resolved_query = await self._expand_abbreviations(resolved_query, context)
             
             logger.info(f"Resolved query: {query} -> {resolved_query}")
@@ -528,7 +476,6 @@ class NaturalLanguageEnhancer:
     async def _extract_entities(self, query: str, context: QueryContext):
         """Extract named entities from query."""
         try:
-            # Use spaCy NER if available for the language
             if context.language in self.nlp_models:
                 doc = self.nlp_models[context.language](query)
                 
@@ -538,7 +485,6 @@ class NaturalLanguageEnhancer:
                         context.entities[entity_type] = []
                     context.entities[entity_type].append(ent.text)
             
-            # Also extract common business entities
             business_entities = await self._extract_business_entities(query)
             context.entities.update(business_entities)
             
@@ -556,14 +502,11 @@ class NaturalLanguageEnhancer:
             'those': None
         }
         
-        # Simple pronoun resolution based on last mentioned entities
         if context.previous_queries and context.entities:
-            # Get most recent entities
             for entity_type, entities in context.entities.items():
                 if entities:
                     last_entity = entities[-1]
                     
-                    # Map pronouns to entities based on simple rules
                     if 'it' in query.lower() or 'this' in query.lower():
                         pronouns['it'] = last_entity
                         pronouns['this'] = last_entity
@@ -585,10 +528,8 @@ class NaturalLanguageEnhancer:
         
         for category, templates in self.query_templates.items():
             for template in templates:
-                # Check if template matches partial query
                 template_lower = template.lower()
                 if partial_query.lower() in template_lower:
-                    # Create suggestion
                     suggestion = QuerySuggestion(
                         query=template,
                         score=fuzz.ratio(partial_query.lower(), template_lower) / 100,
@@ -609,17 +550,15 @@ class NaturalLanguageEnhancer:
         suggestions = []
         
         if context.previous_queries:
-            # Analyze previous queries for patterns
             prev_topics = [await self._identify_topic(q['query']) 
                           for q in context.previous_queries[-3:]]
             
-            # Suggest related queries based on topics
             for topic in prev_topics:
                 if topic in self.query_templates:
                     for template in self.query_templates[topic][:3]:
                         suggestion = QuerySuggestion(
                             query=template,
-                            score=0.7,  # Context-based score
+                            score=0.7,
                             category=topic,
                             usage_count=0,
                             last_used=None
@@ -725,7 +664,6 @@ class NaturalLanguageEnhancer:
         """Extract main entities from a query."""
         entities = []
         
-        # Simple entity extraction based on capitalized words and known patterns
         words = query.split()
         for word in words:
             if word[0].isupper() and len(word) > 2:
@@ -737,7 +675,6 @@ class NaturalLanguageEnhancer:
         """Extract business-specific entities."""
         entities = defaultdict(list)
         
-        # Date patterns
         date_patterns = [
             r'\d{4}-\d{2}-\d{2}',
             r'\d{1,2}/\d{1,2}/\d{4}',
@@ -751,13 +688,11 @@ class NaturalLanguageEnhancer:
             if matches:
                 entities['DATE'].extend(matches)
         
-        # Money patterns
         money_pattern = r'\$[\d,]+\.?\d*[MKB]?'
         money_matches = re.findall(money_pattern, query)
         if money_matches:
             entities['MONEY'].extend(money_matches)
         
-        # Percentage patterns
         percent_pattern = r'\d+\.?\d*%'
         percent_matches = re.findall(percent_pattern, query)
         if percent_matches:
@@ -804,21 +739,18 @@ class NaturalLanguageEnhancer:
             logger.error(f"Failed to set language preference: {e}")
     
     async def analyze_query_intent(self, query: str) -> Dict[str, Any]:
-        """
-        Analyze the intent and structure of a query for better understanding.
-        """
+        """Analyze the intent and structure of a query for better understanding."""
         intent = {
-            "action": None,  # show, compare, analyze, forecast, etc.
-            "subject": None,  # sales, inventory, customers, etc.
-            "timeframe": None,  # specific dates or periods
-            "filters": [],  # additional conditions
-            "aggregation": None,  # sum, average, count, etc.
-            "comparison": None,  # vs last year, between X and Y, etc.
+            "action": None,
+            "subject": None,
+            "timeframe": None,
+            "filters": [],
+            "aggregation": None,
+            "comparison": None,
         }
         
         query_lower = query.lower()
         
-        # Detect action
         action_keywords = {
             "show": ["show", "display", "get", "list"],
             "compare": ["compare", "versus", "vs", "difference"],
@@ -832,10 +764,8 @@ class NaturalLanguageEnhancer:
                 intent["action"] = action
                 break
         
-        # Detect subject
         intent["subject"] = await self._categorize_query(query)
         
-        # Extract timeframe
         timeframe_matches = re.findall(
             r'(last|this|next)\s+(day|week|month|quarter|year)|'
             r'\d{4}-\d{2}-\d{2}|'
@@ -845,7 +775,6 @@ class NaturalLanguageEnhancer:
         if timeframe_matches:
             intent["timeframe"] = timeframe_matches[0]
         
-        # Detect aggregation
         aggregation_keywords = {
             "sum": ["total", "sum", "combined"],
             "average": ["average", "avg", "mean"],
@@ -862,5 +791,4 @@ class NaturalLanguageEnhancer:
         return intent
 
 
-# Global instance
 natural_language_enhancer = NaturalLanguageEnhancer()

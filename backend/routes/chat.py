@@ -1,6 +1,4 @@
-"""
-Chat/messaging endpoints for AI Data Analyst with Dashboard Integration
-"""
+"""Chat/messaging endpoints for AI Data Analyst with Dashboard Integration"""
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -52,7 +50,6 @@ async def send_message(
         user_id = current_user.user_id
         tenant_id = current_user.tenant_id
         
-        # Process the question with enhanced LLM service
         result = await query_service.process_question_with_viz(
             tenant_id=tenant_id,
             user_id=user_id,
@@ -81,8 +78,4 @@ async def send_message(
 @router.get("/history")
 async def get_chat_history():
     """Get chat message history"""
-    # TODO: Implement history retrieval
-    # - Fetch user's previous messages
-    # - Include query results and insights
-    # - Support pagination and filtering
     return {"history": [], "message": "Chat history not yet implemented"}

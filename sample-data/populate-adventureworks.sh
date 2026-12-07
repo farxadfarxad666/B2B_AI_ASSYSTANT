@@ -1,6 +1,6 @@
 #!/bin/bash
 
-echo "🚀 Populating AdventureWorks database with comprehensive sample data..."
+echo "Populating AdventureWorks database with comprehensive sample data..."
 
 docker exec -i a6ed138bcd93 psql -U postgres -d adventureworks2019 << 'EOF'
 -- Start transaction
@@ -387,10 +387,10 @@ UNION ALL
 SELECT 'humanresources.department', COUNT(*) FROM humanresources.department;
 EOF
 
-echo "✅ AdventureWorks database populated with comprehensive data!"
+echo "AdventureWorks database populated with comprehensive data!"
 
 # Test some queries
-echo "🔍 Testing sample queries..."
+echo "Testing sample queries..."
 
 docker exec -i a6ed138bcd93 psql -U postgres -d adventureworks2019 << 'EOF'
 -- Top 5 customers by total purchases

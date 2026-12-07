@@ -1,7 +1,4 @@
-"""
-Vector-Based Pattern Learning Engine
-Uses embeddings for semantic similarity instead of TF-IDF
-"""
+"""Vector-Based Pattern Learning Engine"""
 from typing import Dict, List, Optional, Any, Set, Tuple
 from datetime import datetime
 from uuid import UUID
@@ -27,9 +24,8 @@ class VectorPatternEngine:
         self.pool = None
         self.embedding_service = EmbeddingService(openai_api_key)
         
-        # Cache for frequently used patterns
         self.pattern_cache = {}
-        self.cache_ttl = 3600  # 1 hour
+        self.cache_ttl = 3600
         
     async def initialize(self):
         """Initialize connection pool"""
@@ -49,7 +45,6 @@ class VectorPatternEngine:
     ) -> Optional[Dict[str, Any]]:
         """Find similar SQL pattern using vector similarity"""
         try:
-            # Check cache first
             cache_key = f"{tenant_id}:{natural_query}"
             if cache_key in self.pattern_cache:
                 cached = self.pattern_cache[cache_key]
@@ -57,7 +52,6 @@ class VectorPatternEngine:
                     logger.debug("Using cached pattern", query=natural_query[:50])
                     return cached['pattern']
             
-            # Retrieve similar queries using embeddings
             similar_queries = await self.embedding_service.retrieve_similar_queries(
                 db_session,
                 str(tenant_id),
@@ -71,7 +65,6 @@ class VectorPatternEngine:
                            query=natural_query[:50],
                            similarity=best_match['similarity'])
                 
-                # Cache the result
                 self.pattern_cache[cache_key] = {
                     'pattern': best_match,
                     'timestamp': datetime.utcnow()
@@ -104,7 +97,6 @@ class VectorPatternEngine:
                 'learned_at': datetime.utcnow().isoformat()
             }
             
-            # Store query with embeddings
             pattern_id = await self.embedding_service.store_query_embedding(
                 db_session,
                 str(tenant_id),

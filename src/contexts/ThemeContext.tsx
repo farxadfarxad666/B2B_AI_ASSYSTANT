@@ -17,7 +17,6 @@ interface ThemeProviderProps {
 
 export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
   const [theme, setThemeState] = useState<Theme>(() => {
-    // Get theme from localStorage or default to 'light'
     if (typeof window !== 'undefined') {
       const savedTheme = localStorage.getItem('theme') as Theme;
       return savedTheme || 'light';
@@ -32,16 +31,12 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
   }, [theme]);
 
   useEffect(() => {
-    // Apply theme to document
     const root = document.documentElement;
     
-    // Remove all theme classes
     root.classList.remove('light', 'dark', 'cosmic');
     
-    // Add the resolved theme class
     root.classList.add(resolvedTheme);
     
-    // Update CSS custom properties for cosmic theme
     if (resolvedTheme === 'cosmic') {
       root.style.setProperty('--cosmic-primary', '#00f5ff');
       root.style.setProperty('--cosmic-secondary', '#ff00ff');

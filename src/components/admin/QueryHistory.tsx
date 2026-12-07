@@ -55,7 +55,6 @@ export const QueryHistory: React.FC = () => {
   }, [currentPage, selectedTenant, selectedUser, pageSize]);
   
   useEffect(() => {
-    // Reset to first page when page size changes
     setCurrentPage(0);
   }, [pageSize]);
 
@@ -152,7 +151,6 @@ export const QueryHistory: React.FC = () => {
         ? 'bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 min-h-screen'
         : 'bg-gradient-to-br from-slate-50 to-blue-50 min-h-screen'
     }`}>
-      {/* Enhanced Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
           <div className={`w-12 h-12 rounded-xl flex items-center justify-center shadow-lg ${
@@ -200,7 +198,6 @@ export const QueryHistory: React.FC = () => {
         </Button>
       </div>
 
-      {/* Filters */}
       <Card className={`backdrop-blur-sm shadow-lg ${
         resolvedTheme === 'cosmic'
           ? 'bg-black/30 border-cyan-500/30 cosmic-glow'
@@ -219,7 +216,6 @@ export const QueryHistory: React.FC = () => {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="">{t('queryHistory.allOrganizations')}</SelectItem>
-                  {/* Note: In a real implementation, you'd load tenants from an API */}
                 </SelectContent>
               </Select>
               <Select value={selectedUser} onValueChange={setSelectedUser}>
@@ -230,12 +226,10 @@ export const QueryHistory: React.FC = () => {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="">{t('queryHistory.allUsers')}</SelectItem>
-                  {/* Note: In a real implementation, you'd load users from an API */}
                 </SelectContent>
               </Select>
             </div>
             
-            {/* Page Size Selector */}
             <div className="flex items-center gap-2">
               <span className={`text-sm font-medium ${
                 resolvedTheme === 'cosmic'
@@ -269,7 +263,6 @@ export const QueryHistory: React.FC = () => {
         </CardContent>
       </Card>
 
-      {/* Enhanced Query Statistics */}
       <div className="grid gap-4 md:grid-cols-4">
         <Card className={`${
           resolvedTheme === 'cosmic'
@@ -403,7 +396,6 @@ export const QueryHistory: React.FC = () => {
         </Card>
       </div>
 
-      {/* Enhanced Queries Table */}
       <Card className={`backdrop-blur-sm shadow-xl ${
         resolvedTheme === 'cosmic'
           ? 'bg-black/30 border-cyan-500/30 cosmic-glow'
@@ -675,7 +667,6 @@ export const QueryHistory: React.FC = () => {
         </CardContent>
       </Card>
 
-      {/* Enhanced Query Details Dialog */}
       <Dialog open={showQueryDialog} onOpenChange={setShowQueryDialog}>
         <DialogContent className="sm:max-w-[800px] max-h-[80vh] overflow-hidden">
           <DialogHeader>
@@ -767,7 +758,6 @@ export const QueryHistory: React.FC = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Enhanced Pagination with Page Numbers */}
       {totalQueries > limit && (
         <Card className={`backdrop-blur-sm shadow-lg ${
           resolvedTheme === 'cosmic'
@@ -839,13 +829,11 @@ export const QueryHistory: React.FC = () => {
                   {t('queryHistory.previous')}
                 </Button>
                 
-                {/* Page Numbers */}
                 <div className="flex items-center gap-1">
                   {(() => {
                     const totalPages = Math.ceil(totalQueries / limit);
                     const pages = [];
                     
-                    // Always show first page
                     if (totalPages > 0) {
                       pages.push(
                         <Button
@@ -872,7 +860,6 @@ export const QueryHistory: React.FC = () => {
                       );
                     }
                     
-                    // Show ellipsis if needed
                     if (currentPage > 2) {
                       pages.push(<span key="dots-1" className={`px-2 ${
                         resolvedTheme === 'cosmic'
@@ -883,7 +870,6 @@ export const QueryHistory: React.FC = () => {
                       }`}>...</span>);
                     }
                     
-                    // Show pages around current page
                     for (let i = Math.max(1, currentPage - 1); i <= Math.min(totalPages - 2, currentPage + 1); i++) {
                       if (i !== 0 && i !== totalPages - 1) {
                         pages.push(
@@ -912,7 +898,6 @@ export const QueryHistory: React.FC = () => {
                       }
                     }
                     
-                    // Show ellipsis if needed
                     if (currentPage < totalPages - 3) {
                       pages.push(<span key="dots-2" className={`px-2 ${
                         resolvedTheme === 'cosmic'
@@ -923,7 +908,6 @@ export const QueryHistory: React.FC = () => {
                       }`}>...</span>);
                     }
                     
-                    // Always show last page
                     if (totalPages > 1) {
                       pages.push(
                         <Button
@@ -987,7 +971,6 @@ export const QueryHistory: React.FC = () => {
               </div>
             </div>
             
-            {/* Page Jump */}
             <div className="flex items-center justify-center mt-4 gap-2">
               <span className={`text-sm ${
                 resolvedTheme === 'cosmic'

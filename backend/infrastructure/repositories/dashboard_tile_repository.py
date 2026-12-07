@@ -52,21 +52,17 @@ class DashboardTileRepository:
 
     async def find_next_position(self, dashboard_id: int, width: int = 6, height: int = 8) -> Tuple[int, int]:
         """Find the next available position for a tile in a 12-column grid."""
-        # Get all existing tiles for this dashboard
         tiles = await self.get_by_dashboard(dashboard_id)
         
-        # Convert to a grid representation
         grid_positions = set()
         for tile in tiles:
             for y in range(tile.layout_y, tile.layout_y + tile.layout_h):
                 for x in range(tile.layout_x, tile.layout_x + tile.layout_w):
                     grid_positions.add((x, y))
         
-        # Find first available position that can fit the tile
         y = 0
         while True:
-            for x in range(0, 13 - width):  # 12-column grid
-                # Check if this position can fit the tile
+            for x in range(0, 13 - width):
                 can_fit = True
                 for dy in range(height):
                     for dx in range(width):
@@ -81,7 +77,6 @@ class DashboardTileRepository:
             
             y += 1
             
-            # Safety check to prevent infinite loop
             if y > 100:  
                 return 0, y
 

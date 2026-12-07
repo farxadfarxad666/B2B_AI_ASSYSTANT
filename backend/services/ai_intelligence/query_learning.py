@@ -30,13 +30,9 @@ class QueryExecution:
     improvements_applied: List[str]
     
 class QueryLearningSystem:
-    """
-    Advanced query learning system with persistent storage and feedback loops.
-    Continuously learns from query executions to improve future performance.
-    """
+    """Advanced query learning system with persistent storage and feedback loops."""
     
     def __init__(self, db_path: str = None):
-        # Use /tmp directory which is always writable in Docker
         if db_path is None:
             db_path = os.environ.get('AI_LEARNING_DB_PATH', '/tmp/query_learning.db')
         
@@ -53,13 +49,11 @@ class QueryLearningSystem:
             'resource_usage': 0.2
         }
         
-        # Ensure directory exists
         db_dir = os.path.dirname(self.db_path)
         if db_dir and not os.path.exists(db_dir):
             try:
                 os.makedirs(db_dir, exist_ok=True)
             except Exception as e:
-                # Fallback to /tmp if can't create directory
                 self.db_path = '/tmp/query_learning.db'
         
         self._initialize_database()
@@ -73,14 +67,11 @@ class QueryLearningSystem:
     def _initialize_database(self):
         """Initialize the learning database"""
         try:
-            # Try to create the database file with proper permissions
             os.makedirs(os.path.dirname(self.db_path) or '.', exist_ok=True)
             
-            # Use check_same_thread=False for async compatibility
             conn = sqlite3.connect(self.db_path, check_same_thread=False)
             cursor = conn.cursor()
             
-            # Query executions table
             cursor.execute('''
                 CREATE TABLE IF NOT EXISTS query_executions (
                     query_id TEXT PRIMARY KEY,
@@ -97,7 +88,6 @@ class QueryLearningSystem:
                 )
             ''')
             
-            # Query patterns table
             cursor.execute('''
                 CREATE TABLE IF NOT EXISTS query_patterns (
                     pattern_id TEXT PRIMARY KEY,
@@ -111,7 +101,6 @@ class QueryLearningSystem:
                 )
             ''')
             
-            # Learning rules table
             cursor.execute('''
                 CREATE TABLE IF NOT EXISTS optimization_rules (
                     rule_id TEXT PRIMARY KEY,
@@ -125,7 +114,6 @@ class QueryLearningSystem:
                 )
             ''')
             
-            # User feedback table
             cursor.execute('''
                 CREATE TABLE IF NOT EXISTS user_feedback (
                     feedback_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -137,7 +125,6 @@ class QueryLearningSystem:
                 )
             ''')
             
-            # Performance metrics table
             cursor.execute('''
                 CREATE TABLE IF NOT EXISTS performance_metrics (
                     metric_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -154,7 +141,6 @@ class QueryLearningSystem:
             logger.info(f"Successfully initialized learning database at {self.db_path}")
         except Exception as e:
             logger.warning(f"Could not initialize learning database at {self.db_path}: {e}")
-            # System will work without persistence
             self.db_path = None
     
     async def record_execution(self, execution: QueryExecution) -> None:
@@ -164,25 +150,20 @@ class QueryLearningSystem:
                    success=execution.success,
                    execution_time=execution.execution_time)
         
-        # VALIDATION: Don't record obviously wrong queries
         if execution.success and execution.optimized_query:
             query_lower = execution.query_text.lower()
             sql_lower = execution.optimized_query.lower()
             
-            # Check if SQL matches the intent
             validation_failures = []
             
-            # Monthly/yearly queries should have date functions
             if any(term in query_lower for term in ['monthly', 'yearly', 'month', 'year']):
                 if not any(func in sql_lower for func in ['date_trunc', 'extract', 'date_part', 'month(', 'year(']):
                     validation_failures.append("Time-based query without date functions")
             
-            # Growth/percentage queries should have calculations
             if any(term in query_lower for term in ['growth', 'percentage', 'increase', 'decrease']):
                 if not any(op in sql_lower for op in ['lag(', 'lead(', '/', '*', '%']):
                     validation_failures.append("Growth query without calculations")
             
-            # Compare queries should have multiple periods or categories
             if 'compare' in query_lower:
                 if not any(clause in sql_lower for clause in ['group by', 'partition by', 'union']):
                     validation_failures.append("Comparison query without grouping")
@@ -192,12 +173,10 @@ class QueryLearningSystem:
                              failures=validation_failures,
                              query_preview=execution.query_text[:100],
                              sql_preview=execution.optimized_query[:100])
-                # Mark as failed to prevent learning bad patterns
                 execution.success = False
                 execution.error = f"Validation failed: {', '.join(validation_failures)}"
         
         if not self.db_path:
-            # Just store in memory if database not available
             logger.debug("Learning System: Using memory buffer (no DB path)")
             self.memory_buffer.append(execution)
             return
@@ -225,18 +204,14 @@ class QueryLearningSystem:
                 await db.commit()
                 logger.debug("✅ Learning System: Execution recorded to database")
         except Exception as e:
-            # Continue without persistence if database fails
             logger.warning(f"Learning System: Failed to persist: {e}")
             pass
         
-        # Update memory buffer
         self.memory_buffer.append(execution)
         logger.debug(f"Learning System: Memory buffer size: {len(self.memory_buffer)}")
         
-        # Update patterns
         await self._update_patterns(execution)
         
-        # Learn from this execution
         await self._learn_from_execution(execution)
     
     async def _update_patterns(self, execution: QueryExecution):
@@ -246,7 +221,6 @@ class QueryLearningSystem:
         
         try:
             async with aiosqlite.connect(self.db_path) as db:
-                # Check if pattern exists
                 cursor = await db.execute(
                     'SELECT * FROM query_patterns WHERE pattern_id = ?',
                     (pattern_id,)
@@ -254,7 +228,6 @@ class QueryLearningSystem:
                 existing = await cursor.fetchone()
                 
                 if existing:
-                    # Update existing pattern
                     usage_count = existing[5] + 1
                     success_rate = (existing[3] * existing[5] + (1 if execution.success else 0)) / usage_count
                     avg_time = (existing[4] * existing[5] + execution.execution_time) / usage_count
@@ -266,7 +239,6 @@ class QueryLearningSystem:
                         WHERE pattern_id = ?
                     ''', (success_rate, avg_time, usage_count, datetime.now().isoformat(), pattern_id))
                 else:
-                    # Insert new pattern
                     await db.execute('''
                         INSERT INTO query_patterns 
                         (pattern_id, pattern_type, pattern_text, success_rate, 
@@ -285,7 +257,6 @@ class QueryLearningSystem:
                 
                 await db.commit()
         except Exception as e:
-            # Continue without persistence
             pass
     
     async def _learn_from_execution(self, execution: QueryExecution):
@@ -298,7 +269,6 @@ class QueryLearningSystem:
                     success=True
                 )
         elif not execution.success:
-            # Learn from failure
             await self._analyze_failure(execution)
     
     async def _update_optimization_rule(self, condition: str, action: str, success: bool):
@@ -342,7 +312,6 @@ class QueryLearningSystem:
                 
                 await db.commit()
         except Exception as e:
-            # Continue without persistence
             pass
     
     async def get_optimization_suggestions(self, query: str, context: Dict) -> List[Dict]:
@@ -352,7 +321,6 @@ class QueryLearningSystem:
         
         try:
             async with aiosqlite.connect(self.db_path) as db:
-                # Find similar successful patterns
                 cursor = await db.execute('''
                     SELECT * FROM query_patterns 
                     WHERE success_rate > 0.7 
@@ -372,7 +340,6 @@ class QueryLearningSystem:
                             'confidence': p[3]
                         })
                 
-                # Find applicable optimization rules
                 condition = self._extract_condition(query)
                 cursor = await db.execute('''
                     SELECT * FROM optimization_rules 
@@ -392,7 +359,6 @@ class QueryLearningSystem:
                             'success_count': rule[4]
                         })
         except Exception as e:
-            # Return empty suggestions if database fails
             pass
         
         return suggestions
@@ -402,7 +368,6 @@ class QueryLearningSystem:
         try:
             async with aiosqlite.connect(self.db_path) as db:
                 if similar_to:
-                    # Find similar queries
                     pattern = self._extract_pattern(similar_to)
                     cursor = await db.execute('''
                         SELECT * FROM query_executions 
@@ -448,7 +413,6 @@ class QueryLearningSystem:
                     VALUES (?, ?, ?, ?)
                 ''', (query_id, rating, comment, datetime.now().isoformat()))
                 
-                # Update query execution with feedback
                 await db.execute('''
                     UPDATE query_executions 
                     SET user_feedback = ?
@@ -457,10 +421,8 @@ class QueryLearningSystem:
                 
                 await db.commit()
         except Exception as e:
-            # Continue without persistence
             pass
         
-        # Adjust learning based on feedback
         await self._adjust_learning_from_feedback(query_id, rating)
     
     async def _adjust_learning_from_feedback(self, query_id: str, rating: int):
@@ -474,8 +436,6 @@ class QueryLearningSystem:
                 execution = await cursor.fetchone()
                 
                 if execution:
-                    # Positive feedback (rating >= 4) reinforces the optimization
-                    # Negative feedback (rating < 3) reduces confidence
                     if rating >= 4:
                         improvements = json.loads(execution[10]) if execution[10] else []
                         for improvement in improvements:
@@ -493,12 +453,10 @@ class QueryLearningSystem:
                                 success=False
                             )
         except Exception as e:
-            # Continue without persistence
             pass
     
     async def get_performance_trends(self, time_period: str = '7d') -> Dict:
         """Get performance trends over time"""
-        # Parse time period
         if time_period.endswith('d'):
             days = int(time_period[:-1])
             start_date = datetime.now() - timedelta(days=days)
@@ -540,7 +498,6 @@ class QueryLearningSystem:
                     trends['success_rate'].append(row[3])
                     trends['avg_results'].append(row[4])
                 
-                # Calculate improvements
                 if len(trends['avg_execution_time']) > 1:
                     trends['execution_time_improvement'] = (
                         (trends['avg_execution_time'][0] - trends['avg_execution_time'][-1]) 
@@ -577,7 +534,6 @@ class QueryLearningSystem:
         
         try:
             async with aiosqlite.connect(self.db_path) as db:
-                # Export patterns
                 cursor = await db.execute('SELECT * FROM query_patterns')
                 patterns = await cursor.fetchall()
                 model['patterns'] = [
@@ -591,7 +547,6 @@ class QueryLearningSystem:
                     } for p in patterns
                 ]
                 
-                # Export rules
                 cursor = await db.execute('SELECT * FROM optimization_rules')
                 rules = await cursor.fetchall()
                 model['rules'] = [
@@ -605,7 +560,6 @@ class QueryLearningSystem:
                     } for r in rules
                 ]
         except Exception as e:
-            # Export empty model if database fails
             pass
         
         with open(filepath, 'wb') as f:
@@ -618,7 +572,6 @@ class QueryLearningSystem:
         
         try:
             async with aiosqlite.connect(self.db_path) as db:
-                # Import patterns
                 for pattern in model.get('patterns', []):
                     await db.execute('''
                         INSERT OR REPLACE INTO query_patterns 
@@ -636,7 +589,6 @@ class QueryLearningSystem:
                         '{}'
                     ))
                 
-                # Import rules
                 for rule in model.get('rules', []):
                     await db.execute('''
                         INSERT OR REPLACE INTO optimization_rules 
@@ -656,21 +608,18 @@ class QueryLearningSystem:
                 
                 await db.commit()
         except Exception as e:
-            # Continue without import if database fails
             pass
         
-        # Update feedback weights
         self.feedback_weights = model.get('feedback_weights', self.feedback_weights)
     
     def _extract_pattern(self, query: str) -> str:
         """Extract pattern from query"""
-        # Remove specific values to get pattern
         import re
         pattern = query.upper()
         pattern = re.sub(r'\d+', 'N', pattern)
         pattern = re.sub(r"'[^']*'", "'STR'", pattern)
         pattern = re.sub(r'\s+', ' ', pattern)
-        return pattern[:200]  # Limit pattern length
+        return pattern[:200]
     
     def _generate_pattern_id(self, pattern: str) -> str:
         """Generate unique ID for pattern"""
@@ -716,7 +665,6 @@ class QueryLearningSystem:
     
     def _is_similar_pattern(self, pattern1: str, pattern2: str) -> bool:
         """Check if two patterns are similar"""
-        # Simple similarity check - can be enhanced with better algorithms
         common = set(pattern1.split()) & set(pattern2.split())
         total = set(pattern1.split()) | set(pattern2.split())
         if not total:
@@ -733,11 +681,9 @@ class QueryLearningSystem:
     async def _analyze_failure(self, execution: QueryExecution):
         """Analyze query failure to learn from it"""
         if execution.error:
-            # Store failure pattern
             pattern = self._extract_pattern(execution.query_text)
             self.failure_patterns[pattern] += 1
             
-            # If pattern fails frequently, mark it as problematic
             if self.failure_patterns[pattern] > 3:
                 try:
                     async with aiosqlite.connect(self.db_path) as db:
@@ -748,7 +694,6 @@ class QueryLearningSystem:
                         ''', (pattern,))
                         await db.commit()
                 except Exception as e:
-                    # Continue without persistence
                     pass
     
     async def get_learning_statistics(self) -> Dict:
@@ -757,11 +702,9 @@ class QueryLearningSystem:
             async with aiosqlite.connect(self.db_path) as db:
                 stats = {}
                 
-                # Total executions
                 cursor = await db.execute('SELECT COUNT(*) FROM query_executions')
                 stats['total_executions'] = (await cursor.fetchone())[0]
                 
-                # Success rate
                 cursor = await db.execute('''
                     SELECT 
                         SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) * 100.0 / COUNT(*)
@@ -769,19 +712,15 @@ class QueryLearningSystem:
                 ''')
                 stats['overall_success_rate'] = (await cursor.fetchone())[0] or 0
                 
-                # Pattern count
                 cursor = await db.execute('SELECT COUNT(*) FROM query_patterns')
                 stats['unique_patterns'] = (await cursor.fetchone())[0]
                 
-                # Rule count
                 cursor = await db.execute('SELECT COUNT(*) FROM optimization_rules')
                 stats['optimization_rules'] = (await cursor.fetchone())[0]
                 
-                # Average execution time
                 cursor = await db.execute('SELECT AVG(execution_time) FROM query_executions')
                 stats['avg_execution_time'] = (await cursor.fetchone())[0] or 0
                 
-                # Feedback stats
                 cursor = await db.execute('SELECT AVG(rating), COUNT(*) FROM user_feedback')
                 feedback = await cursor.fetchone()
                 stats['avg_user_rating'] = feedback[0] or 0

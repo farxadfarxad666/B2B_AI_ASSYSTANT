@@ -24,7 +24,6 @@ class ConnectionRepository:
             )
             models = result.scalars().all()
             
-            # Convert models to domain entities
             return [self._model_to_entity(model) for model in models]
         except Exception as e:
             logger.error("Failed to get connections by tenant", tenant_id=tenant_id, error=str(e))
@@ -42,7 +41,6 @@ class ConnectionRepository:
             )
             models = result.scalars().all()
             
-            # Convert models to domain entities
             return [self._model_to_entity(model) for model in models]
         except Exception as e:
             logger.error("Failed to get active connections", tenant_id=tenant_id, error=str(e))
@@ -54,7 +52,6 @@ class ConnectionRepository:
             result = await self.session.execute(select(ConnectionModel))
             models = result.scalars().all()
             
-            # Convert models to domain entities
             return [self._model_to_entity(model) for model in models]
         except Exception as e:
             logger.error("Failed to get all connections", error=str(e))
@@ -64,13 +61,11 @@ class ConnectionRepository:
         """Convert database model to domain entity."""
         from shared.constants import DatabaseType
         
-        # Decrypt password if available, otherwise use plain text password
         decrypted_password = model.password
         if model.password_encrypted:
             try:
                 decrypted_password = password_encryptor.decrypt(model.password_encrypted)
             except Exception:
-                # Fallback to plain text password if decryption fails
                 decrypted_password = model.password or ""
         
         return CustomerConnection(

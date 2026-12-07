@@ -4,7 +4,7 @@ This document describes the comprehensive authentication system implemented foll
 
 ## Features
 
-✅ **Complete Authentication Flow**
+**Complete Authentication Flow**
 - User registration with email validation
 - Login with email/password
 - Access token (JWT) with 30-minute expiration
@@ -14,7 +14,7 @@ This document describes the comprehensive authentication system implemented foll
 - Logout all devices
 - Password change with automatic token revocation
 
-✅ **Security Features**
+**Security Features**
 - SHA-512 password hashing with salt
 - Secret word integration for enhanced security
 - JWT tokens with JTI (JWT ID) for revocation
@@ -22,7 +22,7 @@ This document describes the comprehensive authentication system implemented foll
 - Automatic cleanup of expired tokens
 - Role-based access control (RBAC)
 
-✅ **DDD Architecture**
+**DDD Architecture**
 - Domain entities (`User`, `RefreshToken`)
 - Value objects (`Password`, `JWTPayload`)
 - Use cases for business logic

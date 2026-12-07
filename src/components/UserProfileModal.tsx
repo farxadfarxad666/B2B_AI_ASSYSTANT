@@ -37,13 +37,11 @@ const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onClose, us
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
       <div className="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-        {/* Background overlay */}
         <div 
           className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
           onClick={onClose}
         />
 
-        {/* Modal */}
         <div className={`inline-block align-bottom rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full ${
           resolvedTheme === 'cosmic'
             ? 'bg-black/80 border border-cyan-500/30 cosmic-glow'
@@ -58,7 +56,6 @@ const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onClose, us
               ? 'bg-gray-900'
               : 'bg-white'
           }`}>
-            {/* Header */}
             <div className="flex items-center justify-between mb-6">
               <h3 className={`text-lg font-medium ${
                 resolvedTheme === 'cosmic'
@@ -81,9 +78,7 @@ const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onClose, us
               </button>
             </div>
 
-            {/* Profile Content */}
             <div className="space-y-6">
-              {/* Avatar and Basic Info */}
               <div className="flex items-center space-x-4">
                 <div className="w-16 h-16 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-full flex items-center justify-center">
                   <UserCircleIcon className="w-10 h-10 text-white" />
@@ -125,7 +120,6 @@ const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onClose, us
                 </div>
               </div>
 
-              {/* Contact Information */}
               <div className={`border-t pt-6 ${
                 resolvedTheme === 'cosmic'
                   ? 'border-cyan-500/30'
@@ -180,7 +174,6 @@ const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onClose, us
                 </div>
               </div>
 
-              {/* Account Details */}
               <div className={`border-t pt-6 ${
                 resolvedTheme === 'cosmic'
                   ? 'border-cyan-500/30'
@@ -235,7 +228,6 @@ const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onClose, us
             </div>
           </div>
 
-          {/* Footer */}
           <div className={`px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse ${
             resolvedTheme === 'cosmic'
               ? 'bg-cyan-900/30 border-t border-cyan-500/30'

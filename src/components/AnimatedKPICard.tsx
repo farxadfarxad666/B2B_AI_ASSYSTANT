@@ -39,7 +39,6 @@ const AnimatedKPICard: React.FC<AnimatedKPICardProps> = ({
 
   useEffect(() => {
     if (animated && typeof value === 'number' && isVisible) {
-      // Animate the number if it's numeric
       const duration = 1500;
       const steps = 60;
       const stepValue = value / steps;
@@ -92,10 +91,8 @@ const AnimatedKPICard: React.FC<AnimatedKPICardProps> = ({
       ${isVisible ? 'translate-y-0 opacity-100' : 'translate-y-8 opacity-0'}
       group overflow-hidden
     `}>
-      {/* Animated background gradient */}
       <div className={`absolute inset-0 bg-gradient-to-br ${color} opacity-0 group-hover:opacity-5 transition-opacity duration-500`}></div>
       
-      {/* Floating particles effect */}
       <div className="absolute inset-0 overflow-hidden">
         {[...Array(6)].map((_, i) => (
           <div
@@ -111,7 +108,6 @@ const AnimatedKPICard: React.FC<AnimatedKPICardProps> = ({
         ))}
       </div>
       
-      {/* Header with icon and change indicator */}
       <div className="flex items-center justify-between mb-6 relative z-10">
         <div className="flex items-center space-x-3">
           {icon && (
@@ -145,7 +141,6 @@ const AnimatedKPICard: React.FC<AnimatedKPICardProps> = ({
         )}
       </div>
       
-      {/* Main value with enhanced typography */}
       <div className="mb-4 relative z-10">
         <div className={`
           text-4xl font-black text-gray-900 transition-all duration-700 leading-none
@@ -155,7 +150,6 @@ const AnimatedKPICard: React.FC<AnimatedKPICardProps> = ({
           {formatDisplayValue()}
         </div>
         
-        {/* Animated progress bar */}
         <div className={`
           h-1.5 bg-gray-200 rounded-full mt-4 overflow-hidden transition-all duration-700
           ${isVisible ? 'w-full opacity-100' : 'w-0 opacity-0'}
@@ -164,13 +158,11 @@ const AnimatedKPICard: React.FC<AnimatedKPICardProps> = ({
             className={`h-full bg-gradient-to-r ${color} rounded-full transition-all duration-1000 ease-out relative overflow-hidden`}
             style={{ width: showProgress ? `${currentProgress}%` : '100%' }}
           >
-            {/* Shimmer effect */}
             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent transform -skew-x-12 animate-pulse"></div>
           </div>
         </div>
       </div>
       
-      {/* Description with enhanced styling */}
       {description && (
         <div className="relative z-10">
           <p className="text-sm text-gray-600 leading-relaxed bg-gray-50/50 rounded-lg p-3 border border-gray-200/50">
@@ -179,7 +171,6 @@ const AnimatedKPICard: React.FC<AnimatedKPICardProps> = ({
         </div>
       )}
       
-      {/* Hover effect overlay */}
       <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/5 to-white/0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"></div>
     </div>
   );

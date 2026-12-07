@@ -101,7 +101,6 @@ const PieChart: React.FC<PieChartProps> = ({
 
   return (
     <div className={`flex items-center justify-center space-x-8 ${showLegend ? '' : 'justify-center'}`}>
-      {/* Pie Chart */}
       <div className="relative group" style={{ width: size, height: size }}>
         <svg width={size} height={size} className="transform hover:scale-105 transition-transform duration-300">
           {animatedData.map((item, index) => {
@@ -116,7 +115,6 @@ const PieChart: React.FC<PieChartProps> = ({
           })}
         </svg>
         
-        {/* Center content for donut style */}
         {centerText && centerValue && (
           <div className="absolute inset-0 flex flex-col items-center justify-center">
             <div className="text-2xl font-black text-gray-900 mb-1">
@@ -128,11 +126,9 @@ const PieChart: React.FC<PieChartProps> = ({
           </div>
         )}
         
-        {/* Glow effect */}
         <div className="absolute inset-0 rounded-full bg-gradient-to-r from-blue-400/20 to-purple-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-500 blur-xl scale-110"></div>
       </div>
       
-      {/* Enhanced Legend */}
       {showLegend && (
         <div className="space-y-3 max-w-xs">
           {data.map((item, index) => (

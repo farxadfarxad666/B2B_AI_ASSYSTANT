@@ -53,10 +53,7 @@ class QueryEmbeddingNetwork(nn.Module):
         return embedding, performance_score
 
 class NeuralQueryOptimizer:
-    """
-    Self-learning query optimizer using deep learning and reinforcement learning.
-    Continuously improves query generation based on execution feedback.
-    """
+    """Self-learning query optimizer using deep learning and reinforcement learning."""
     
     def __init__(self):
         self.model = QueryEmbeddingNetwork()
@@ -65,7 +62,7 @@ class NeuralQueryOptimizer:
         self.performance_history = defaultdict(list)
         self.query_templates = self._initialize_query_templates()
         self.learning_rate = 0.001
-        self.epsilon = 0.1  # Exploration rate
+        self.epsilon = 0.1
         self.reward_history = []
         self.vectorizer = TfidfVectorizer(max_features=768)
         self.query_cache = {}
@@ -128,38 +125,30 @@ class NeuralQueryOptimizer:
                 'merge_join': "/*+ USE_MERGE({tables}) */"
             },
             'execution_hints': {
-                'materialize': "WITH {cte_name} AS ({subquery})",  # PostgreSQL doesn't support MATERIALIZED in WITH
+                'materialize': "WITH {cte_name} AS ({subquery})",
                 'inline': "WITH {cte_name} AS ({subquery})",
                 'pushdown': "/*+ PUSH_PRED({table}) */"
             }
         }
     
     async def optimize_query(self, query: str, context: Dict) -> Tuple[str, Dict]:
-        """
-        Optimize a query using neural network predictions and learned patterns
-        """
+        """Optimize a query using neural network predictions and learned patterns"""
         logger.info("⚡ Starting query optimization", query_preview=query[:100])
-        # Check cache first
         cache_key = self._get_cache_key(query, context)
         if cache_key in self.query_cache:
             cached = self.query_cache[cache_key]
             if (datetime.now() - cached['timestamp']).seconds < 3600:
                 return cached['optimized_query'], cached['metadata']
         
-        # Encode query
         query_embedding = await self._encode_query(query, context)
         
-        # Get model predictions
         with torch.no_grad():
             embedding, performance_score = self.model(query_embedding)
         
-        # Generate optimization suggestions
         optimizations = await self._generate_optimizations(query, embedding, context)
         
-        # Apply optimizations
         optimized_query = await self._apply_optimizations(query, optimizations)
         
-        # Predict performance improvement
         predicted_improvement = performance_score.item() * 100
         
         metadata = {
@@ -170,14 +159,12 @@ class NeuralQueryOptimizer:
             'timestamp': datetime.now()
         }
         
-        # Cache the result
         self.query_cache[cache_key] = {
             'optimized_query': optimized_query,
             'metadata': metadata,
             'timestamp': datetime.now()
         }
         
-        # Store for learning
         self.query_memory.append({
             'query': query,
             'optimized': optimized_query,
@@ -190,12 +177,9 @@ class NeuralQueryOptimizer:
     
     async def _encode_query(self, query: str, context: Dict) -> torch.Tensor:
         """Encode query and context into embeddings"""
-        # Simple encoding for demonstration
-        # In production, use a pre-trained language model like BERT
         
         features = []
         
-        # Query complexity features
         features.extend([
             len(query),
             query.count('JOIN'),
@@ -207,16 +191,14 @@ class NeuralQueryOptimizer:
             query.count('SUBQUERY') if 'SELECT' in query.upper() and query.count('SELECT') > 1 else 0
         ])
         
-        # Context features
         features.extend([
-            context.get('table_size', 0) / 1000000,  # Normalize to millions
+            context.get('table_size', 0) / 1000000,
             context.get('index_count', 0),
             context.get('column_count', 0),
             1 if context.get('has_partitions', False) else 0,
-            context.get('avg_row_size', 0) / 1000  # Normalize to KB
+            context.get('avg_row_size', 0) / 1000
         ])
         
-        # Pad to expected input dimension
         while len(features) < 768:
             features.append(0)
         
@@ -226,10 +208,8 @@ class NeuralQueryOptimizer:
         """Generate optimization suggestions based on learned patterns"""
         optimizations = []
         
-        # Analyze query structure
         query_upper = query.upper()
         
-        # Index optimization
         if 'WHERE' in query_upper:
             where_clause = re.search(r'WHERE\s+(.*?)(?:GROUP|ORDER|LIMIT|$)', query_upper, re.DOTALL)
             if where_clause:
@@ -243,7 +223,6 @@ class NeuralQueryOptimizer:
                             'expected_impact': 'high'
                         })
         
-        # Join optimization
         join_count = query_upper.count('JOIN')
         if join_count > 2:
             optimizations.append({
@@ -253,7 +232,6 @@ class NeuralQueryOptimizer:
                 'expected_impact': 'medium'
             })
         
-        # Aggregation optimization - SKIP for queries that already have CTEs
         if 'GROUP BY' in query_upper and not query_upper.strip().startswith('WITH'):
             optimizations.append({
                 'type': 'execution_hint',
@@ -262,7 +240,6 @@ class NeuralQueryOptimizer:
                 'expected_impact': 'medium'
             })
         
-        # Subquery optimization
         if query.count('SELECT') > 1:
             optimizations.append({
                 'type': 'subquery',
@@ -271,7 +248,6 @@ class NeuralQueryOptimizer:
                 'expected_impact': 'high'
             })
         
-        # Time-based optimization
         if any(keyword in query_upper for keyword in ['DATE', 'TIME', 'TIMESTAMP']):
             if context.get('has_partitions'):
                 optimizations.append({
@@ -287,16 +263,13 @@ class NeuralQueryOptimizer:
         """Apply optimizations to the query"""
         optimized = query
         
-        # CRITICAL SAFETY CHECK: Never wrap existing CTEs in another CTE
         if query.strip().upper().startswith('WITH'):
             logger.warning("🚨 Query already has CTEs - skipping all CTE-related optimizations to prevent corruption")
-            # Only apply safe optimizations for queries with existing CTEs
             safe_optimizations = [opt for opt in optimizations if opt['type'] not in ['execution_hint', 'materialize']]
             optimizations = safe_optimizations
         
         for opt in optimizations:
             if opt['type'] == 'index_hint' and opt['action'] == 'use_index':
-                # Add index hint
                 table_match = re.search(r'FROM\s+(\w+)', optimized, re.IGNORECASE)
                 if table_match:
                     table = table_match.group(1)
@@ -304,25 +277,19 @@ class NeuralQueryOptimizer:
                     optimized = f"{hint}\n{optimized}"
             
             elif opt['type'] == 'join_strategy':
-                # Add join hint
                 if opt['action'] == 'hash_join':
                     optimized = "/*+ USE_HASH(tables) */\n" + optimized
             
             elif opt['type'] == 'execution_hint' and opt['action'] == 'materialize':
-                # COMPLETELY SKIP CTE optimization - it's causing more problems than it solves
                 logger.info("Skipping CTE optimization - disabled to prevent query corruption")
                 continue
             
             elif opt['type'] == 'subquery' and opt['action'] == 'convert_to_join':
-                # Convert subquery to join (simplified example)
-                # In production, this would use a proper SQL parser
                 pass
             
             elif opt['type'] == 'partition' and opt['action'] == 'partition_pruning':
-                # Add partition hint
                 optimized = "/*+ PARTITION_PRUNE */\n" + optimized
         
-        # FINAL SAFETY CHECK: Ensure we haven't corrupted the query structure
         if self._has_corrupted_structure(optimized):
             logger.error("🚨 Query optimization corrupted the SQL structure - reverting to original")
             return query
@@ -333,37 +300,27 @@ class NeuralQueryOptimizer:
         """Check if the query structure has been corrupted by optimization"""
         query_upper = query.upper()
         
-        # Check for malformed CTE structure
         if query_upper.count('WITH') > 1:
-            # Multiple WITH clauses can cause issues
             return True
         
-        # Check for orphaned CTE references (specific corrupted pattern)
         if 'SELECT * FROM AGGREGATED' in query_upper and 'WITH AGGREGATED' not in query_upper:
-            # This means we have a reference to 'aggregated' CTE that doesn't exist
             return True
         
-        # Check for balanced parentheses (basic check)
         open_parens = query.count('(')
         close_parens = query.count(')')
         if open_parens != close_parens:
-            # Unbalanced parentheses is always bad
             return True
         
-        # Check for syntax patterns that indicate corruption
         if '))\n)' in query or '))\n\n)' in query:
-            # Double closing parens followed by another closing paren is a sign of wrapping issues
             return True
         
         return False
     
     def _calculate_confidence(self, embedding: torch.Tensor) -> float:
         """Calculate confidence score for the optimization"""
-        # Use cosine similarity with previously successful optimizations
         if len(self.query_memory) < 10:
             return 0.5
         
-        # Get embeddings of successful queries
         successful_embeddings = [
             mem['embedding'] for mem in list(self.query_memory)[-100:]
             if mem.get('actual_improvement', 0) > 0
@@ -372,7 +329,6 @@ class NeuralQueryOptimizer:
         if not successful_embeddings:
             return 0.5
         
-        # Calculate average similarity
         similarities = []
         current_emb = embedding.numpy().flatten()
         for success_emb in successful_embeddings:
@@ -388,11 +344,9 @@ class NeuralQueryOptimizer:
                                   execution_time: float, result_count: int,
                                   error: Optional[str] = None):
         """Learn from query execution results"""
-        # Calculate reward
         reward = self._calculate_reward(execution_time, result_count, error)
         self.reward_history.append(reward)
         
-        # Find the query in memory
         for mem in self.query_memory:
             if mem['query'] == query:
                 mem['actual_improvement'] = reward
@@ -400,7 +354,6 @@ class NeuralQueryOptimizer:
                 mem['result_count'] = result_count
                 break
         
-        # Update performance history
         query_pattern = self._extract_pattern(query)
         self.performance_history[query_pattern].append({
             'timestamp': datetime.now(),
@@ -409,7 +362,6 @@ class NeuralQueryOptimizer:
             'reward': reward
         })
         
-        # Train the model if we have enough data
         if len(self.query_memory) >= 100:
             await self._train_model()
     
@@ -418,30 +370,25 @@ class NeuralQueryOptimizer:
         if error:
             return -1.0
         
-        # Reward based on execution time (lower is better)
         time_reward = 1.0 / (1.0 + execution_time)
         
-        # Reward for returning results
         result_reward = 0.5 if result_count > 0 else -0.2
         
-        # Combined reward
         return time_reward + result_reward
     
     def _extract_pattern(self, query: str) -> str:
         """Extract query pattern for categorization"""
         pattern = query.upper()
-        # Replace specific values with placeholders
         pattern = re.sub(r'\d+', 'N', pattern)
         pattern = re.sub(r"'[^']*'", "'STR'", pattern)
         pattern = re.sub(r'\s+', ' ', pattern)
-        return pattern[:100]  # Use first 100 chars as pattern
+        return pattern[:100]
     
     async def _train_model(self):
         """Train the neural network on collected data"""
         if len(self.query_memory) < 100:
             return
         
-        # Prepare training data
         batch_size = min(32, len(self.query_memory))
         batch = list(self.query_memory)[-batch_size:]
         
@@ -451,22 +398,18 @@ class NeuralQueryOptimizer:
                 if 'actual_improvement' not in item:
                     continue
                 
-                # Forward pass
                 embedding_tensor = torch.FloatTensor(item['embedding'])
                 predicted_embedding, predicted_score = self.model(embedding_tensor)
                 
-                # Calculate loss
                 actual_score = torch.FloatTensor([item['actual_improvement']])
                 loss = nn.MSELoss()(predicted_score, actual_score)
                 
-                # Backward pass
                 self.optimizer.zero_grad()
                 loss.backward()
                 self.optimizer.step()
                 
                 total_loss += loss.item()
             
-            # Adaptive learning rate
             if epoch > 5 and total_loss / batch_size > 0.1:
                 for param_group in self.optimizer.param_groups:
                     param_group['lr'] *= 0.95
@@ -475,19 +418,15 @@ class NeuralQueryOptimizer:
         """Suggest alternative queries that might perform better"""
         alternatives = []
         
-        # Parse query intent
         intent = await self._analyze_query_intent(query)
         
-        # Generate alternatives based on intent
         if intent['type'] == 'aggregation':
-            # Suggest pre-aggregated views
             alternatives.append({
                 'query': self._generate_materialized_view(query, context),
                 'description': 'Use materialized view for faster aggregation',
                 'expected_speedup': '10-100x'
             })
             
-            # Suggest approximate aggregation
             alternatives.append({
                 'query': self._generate_approximate_query(query),
                 'description': 'Use approximate aggregation for faster results',
@@ -496,7 +435,6 @@ class NeuralQueryOptimizer:
             })
         
         elif intent['type'] == 'time_series':
-            # Suggest time-based partitioning
             alternatives.append({
                 'query': self._generate_partitioned_query(query, context),
                 'description': 'Query only relevant partitions',
@@ -504,7 +442,6 @@ class NeuralQueryOptimizer:
             })
         
         elif intent['type'] == 'search':
-            # Suggest full-text search
             alternatives.append({
                 'query': self._generate_fulltext_query(query),
                 'description': 'Use full-text search index',
@@ -530,7 +467,6 @@ class NeuralQueryOptimizer:
     
     def _generate_materialized_view(self, query: str, context: Dict) -> str:
         """Generate a query using materialized view"""
-        # Extract aggregation pattern
         agg_pattern = re.search(r'SELECT\s+(.*?)\s+FROM', query, re.IGNORECASE | re.DOTALL)
         if agg_pattern:
             columns = agg_pattern.group(1)
@@ -540,19 +476,16 @@ class NeuralQueryOptimizer:
     
     def _generate_approximate_query(self, query: str) -> str:
         """Generate approximate query for faster results"""
-        # Use APPROX functions
         query = re.sub(r'COUNT\(\*\)', 'APPROX_COUNT_DISTINCT(*)', query, flags=re.IGNORECASE)
         query = re.sub(r'AVG\((.*?)\)', r'APPROX_PERCENTILE(\1, 0.5)', query, flags=re.IGNORECASE)
         return query
     
     def _generate_partitioned_query(self, query: str, context: Dict) -> str:
         """Generate query with partition pruning"""
-        # Add partition hint
         return f"/*+ PARTITION(p_latest) */\n{query}"
     
     def _generate_fulltext_query(self, query: str) -> str:
         """Generate full-text search query"""
-        # Convert LIKE to full-text search
         pattern = re.search(r"WHERE\s+(\w+)\s+LIKE\s+'%([^%]+)%'", query, re.IGNORECASE)
         if pattern:
             column = pattern.group(1)

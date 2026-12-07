@@ -33,7 +33,6 @@ interface InsightsSummaryProps {
 }
 
 const InsightsSummary: React.FC<InsightsSummaryProps> = ({ insights, onClose }) => {
-  // Extract key insights
   const extractKeyInsights = () => {
     if (!insights) return [];
     
@@ -45,7 +44,6 @@ const InsightsSummary: React.FC<InsightsSummaryProps> = ({ insights, onClose }) 
     
     if (Array.isArray(keyInsights)) return keyInsights;
     
-    // Convert object insights to array
     if (typeof keyInsights === 'object') {
       return Object.entries(keyInsights).map(([key, value]) => ({
         title: key,
@@ -56,14 +54,12 @@ const InsightsSummary: React.FC<InsightsSummaryProps> = ({ insights, onClose }) 
     return [];
   };
 
-  // Extract recommendations
   const extractRecommendations = () => {
     return insights?.analysis?.recommendations || 
            insights?.recommendations || 
            [];
   };
 
-  // Extract metrics
   const extractMetrics = () => {
     const metrics = 
       insights?.analysis?.keyMetrics || 
@@ -75,7 +71,6 @@ const InsightsSummary: React.FC<InsightsSummaryProps> = ({ insights, onClose }) 
       return metrics;
     }
     
-    // Convert object to array
     return Object.entries(metrics).map(([key, value]) => ({
       label: key,
       value: value
@@ -140,7 +135,6 @@ const InsightsSummary: React.FC<InsightsSummaryProps> = ({ insights, onClose }) 
 
           <ScrollArea className="h-[500px] mt-4">
             <TabsContent value="overview" className="space-y-4">
-              {/* Metrics Grid */}
               {metrics.length > 0 && (
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   {metrics.slice(0, 4).map((metric: any, index: number) => (
@@ -160,7 +154,6 @@ const InsightsSummary: React.FC<InsightsSummaryProps> = ({ insights, onClose }) 
                 </div>
               )}
 
-              {/* Summary Card */}
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center">

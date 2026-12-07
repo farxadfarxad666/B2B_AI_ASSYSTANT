@@ -194,7 +194,6 @@ export const ConnectionManagement: React.FC = () => {
         ? 'bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 min-h-screen'
         : 'bg-gradient-to-br from-slate-50 to-blue-50 min-h-screen'
     }`}>
-      {/* Enhanced Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
           <div className={`w-12 h-12 rounded-xl flex items-center justify-center shadow-lg ${
@@ -242,7 +241,6 @@ export const ConnectionManagement: React.FC = () => {
         </Button>
       </div>
 
-      {/* Filters */}
       <Card className={`backdrop-blur-sm shadow-lg ${
         resolvedTheme === 'cosmic'
           ? 'bg-black/30 border-cyan-500/30 cosmic-glow'
@@ -260,14 +258,12 @@ export const ConnectionManagement: React.FC = () => {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="">{t('connections.allOrganizations')}</SelectItem>
-                {/* Note: In a real implementation, you'd load tenants from an API */}
               </SelectContent>
             </Select>
           </div>
         </CardContent>
       </Card>
 
-      {/* Enhanced Connections Summary */}
       <div className="grid gap-4 md:grid-cols-4">
         <Card className={`${
           resolvedTheme === 'cosmic'
@@ -401,7 +397,6 @@ export const ConnectionManagement: React.FC = () => {
         </Card>
       </div>
 
-      {/* Enhanced Connections Table */}
       <Card className={`backdrop-blur-sm shadow-xl ${
         resolvedTheme === 'cosmic'
           ? 'bg-black/30 border-cyan-500/30 cosmic-glow'
@@ -679,7 +674,6 @@ export const ConnectionManagement: React.FC = () => {
         </CardContent>
       </Card>
 
-      {/* Enhanced Pagination */}
       {totalConnections > limit && (
         <Card className={`backdrop-blur-sm shadow-lg ${
           resolvedTheme === 'cosmic'

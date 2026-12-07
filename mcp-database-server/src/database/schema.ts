@@ -95,7 +95,6 @@ export class SchemaInspector {
     const tables: Table[] = [];
     const relationships: Relationship[] = [];
 
-    // Get all tables
     const tablesQuery = `
       SELECT table_name, table_schema
       FROM information_schema.tables 
@@ -111,7 +110,6 @@ export class SchemaInspector {
       tables.push(table);
     }
 
-    // Get relationships
     const relationshipsQuery = `
       SELECT
         tc.constraint_name,
@@ -143,7 +141,6 @@ export class SchemaInspector {
   }
 
   private async getPostgreSQLTableInfo(connection: DatabaseConnection, tableName: string, schemaName: string = 'public'): Promise<Table> {
-    // Get columns
     const columnsQuery = `
       SELECT 
         column_name,
@@ -171,7 +168,6 @@ export class SchemaInspector {
       scale: row.numeric_scale
     }));
 
-    // Get primary keys
     const pkQuery = `
       SELECT kcu.column_name
       FROM information_schema.table_constraints tc
@@ -183,14 +179,12 @@ export class SchemaInspector {
     const pkResult = await connection.client.query(pkQuery, [tableName, schemaName]);
     const primaryKeys = new Set(pkResult.rows.map((row: any) => row.column_name));
 
-    // Update primary key flags
     columns.forEach(col => {
       if (primaryKeys.has(col.name)) {
         col.primaryKey = true;
       }
     });
 
-    // Get row count
     const countQuery = `SELECT COUNT(*) as count FROM ${schemaName}.${tableName};`;
     const countResult = await connection.client.query(countQuery);
     const rowCount = parseInt(countResult.rows[0].count);
@@ -207,7 +201,6 @@ export class SchemaInspector {
     const tables: Table[] = [];
     const relationships: Relationship[] = [];
 
-    // Get all tables
     const [tablesResult] = await connection.client.execute(
       'SELECT TABLE_NAME, TABLE_SCHEMA FROM information_schema.TABLES WHERE TABLE_TYPE = "BASE TABLE" AND TABLE_SCHEMA = ?',
       [connection.config.database]
@@ -222,7 +215,6 @@ export class SchemaInspector {
   }
 
   private async getMySQLTableInfo(connection: DatabaseConnection, tableName: string): Promise<Table> {
-    // Get columns
     const [columnsResult] = await connection.client.execute(`
       SELECT 
         COLUMN_NAME,
@@ -249,7 +241,6 @@ export class SchemaInspector {
       scale: row.NUMERIC_SCALE
     }));
 
-    // Get row count
     const [countResult] = await connection.client.execute(
       `SELECT COUNT(*) as count FROM \`${tableName}\``
     );
@@ -266,7 +257,6 @@ export class SchemaInspector {
     const tables: Table[] = [];
     const relationships: Relationship[] = [];
 
-    // Get all tables
     const tablesResult = await this.dbManager.executeQuery(
       connection, 
       "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
@@ -281,7 +271,6 @@ export class SchemaInspector {
   }
 
   private async getSQLiteTableInfo(connection: DatabaseConnection, tableName: string): Promise<Table> {
-    // Get columns
     const columnsResult = await this.dbManager.executeQuery(
       connection,
       `PRAGMA table_info("${tableName}")`
@@ -295,7 +284,6 @@ export class SchemaInspector {
       defaultValue: row.dflt_value
     }));
 
-    // Get row count
     const countResult = await this.dbManager.executeQuery(
       connection,
       `SELECT COUNT(*) as count FROM "${tableName}"`
@@ -310,7 +298,6 @@ export class SchemaInspector {
   }
 
   async analyzeSampleData(connection: DatabaseConnection, tableName: string, sampleSize: number = 100): Promise<DataAnalysis> {
-    // Handle schema.table format
     const tableRef = tableName.includes('.') ? tableName : `"${tableName}"`;
     const sampleQuery = `SELECT * FROM ${tableRef} LIMIT ${sampleSize}`;
     const result = await this.dbManager.executeQuery(connection, sampleQuery);
@@ -326,7 +313,6 @@ export class SchemaInspector {
     const columnStats: any = {};
     const insights: string[] = [];
 
-    // Analyze each column
     for (const columnName of Object.keys(result.rows[0])) {
       const values = result.rows.map(row => row[columnName]);
       const nonNullValues = values.filter(v => v !== null && v !== undefined);
@@ -339,7 +325,6 @@ export class SchemaInspector {
           nonNullValues.reduce((sum, v) => sum + String(v).length, 0) / nonNullValues.length : undefined
       };
 
-      // Generate insights
       if (columnStats[columnName].uniqueValues === nonNullValues.length && nonNullValues.length > 1) {
         insights.push(`Column '${columnName}' appears to contain unique values (possible ID field)`);
       }

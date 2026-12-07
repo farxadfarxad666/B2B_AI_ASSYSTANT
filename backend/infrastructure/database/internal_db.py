@@ -11,7 +11,6 @@ class InternalDatabase(BaseDatabase):
         super().__init__(settings.internal_database_url)
 
 
-# Global instance
 internal_db = InternalDatabase()
 
 

@@ -69,7 +69,6 @@ export function DynamicRechartsChart({
   stacked = false,
   animate = true,
 }: DynamicRechartsChartProps) {
-  // Generate chart config dynamically
   const chartConfig = useMemo(() => {
     const config: ChartConfig = {};
     
@@ -87,7 +86,6 @@ export function DynamicRechartsChart({
       };
     }
     
-    // Add default label for pie charts
     if ((type === 'pie' || type === 'donut') && xAxisKey) {
       config[xAxisKey] = {
         label: xAxisKey.charAt(0).toUpperCase() + xAxisKey.slice(1).replace(/_/g, ' '),
@@ -97,7 +95,6 @@ export function DynamicRechartsChart({
     return config;
   }, [dataKey, dataKeys, xAxisKey, colors, type]);
 
-  // Prepare data for pie/donut charts
   const pieData = useMemo(() => {
     if (type === 'pie' || type === 'donut') {
       return data.map((item, index) => ({
@@ -108,7 +105,6 @@ export function DynamicRechartsChart({
     return data;
   }, [data, type, colors]);
 
-  // Common props for Cartesian charts
   const cartesianProps = {
     margin: { top: 5, right: 10, left: 10, bottom: 5 },
   };

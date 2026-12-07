@@ -1,7 +1,4 @@
-"""
-Settings Repository Implementation
-Concrete implementation of the SettingsRepository interface
-"""
+"""Settings Repository Implementation"""
 
 from typing import Optional, List, Dict, Any
 from uuid import UUID
@@ -130,7 +127,6 @@ class SettingsRepository(ISettingsRepository):
         if not model:
             raise ValueError(f"Settings with id {settings.id} not found")
         
-        # Update fields
         model.settings_data = settings.settings_data
         model.is_active = settings.is_active
         model.is_inherited = settings.is_inherited
@@ -157,10 +153,8 @@ class SettingsRepository(ISettingsRepository):
         category: SettingsCategory
     ) -> Dict[str, Any]:
         """Get merged settings from all levels (system -> tenant -> user)"""
-        # Get system-level settings (use a fixed UUID for system)
         system_uuid = UUID('00000000-0000-0000-0000-000000000000')
         
-        # Get settings from all levels
         system_settings = await self.get_by_category(
             SettingsLevel.SYSTEM, system_uuid, category
         )
@@ -171,23 +165,18 @@ class SettingsRepository(ISettingsRepository):
             SettingsLevel.USER, user_id, category
         )
         
-        # Merge settings (system -> tenant -> user)
         merged = {}
         
-        # Start with defaults or empty dict
         defaults = await self.get_default_settings(SettingsLevel.SYSTEM, category)
         if defaults:
             merged.update(defaults)
         
-        # Apply system settings
         if system_settings and system_settings.settings_data:
             merged.update(system_settings.settings_data)
         
-        # Apply tenant settings
         if tenant_settings and tenant_settings.settings_data:
             merged.update(tenant_settings.settings_data)
         
-        # Apply user settings
         if user_settings and user_settings.settings_data:
             merged.update(user_settings.settings_data)
         
@@ -259,8 +248,6 @@ class SettingsRepository(ISettingsRepository):
         category: Optional[SettingsCategory] = None
     ) -> Dict[str, Any]:
         """Get default settings for a level and category"""
-        # For now, return hardcoded defaults
-        # In production, these would come from SettingsDefaultsModel
         defaults = {
             SettingsCategory.GENERAL: {
                 'organization_name': '',
@@ -353,10 +340,8 @@ class SettingsRepository(ISettingsRepository):
         version: int
     ) -> Optional[Settings]:
         """Rollback settings to a previous version"""
-        # Get the history entry for the target version
         history_entries = await self.get_history(settings_id, limit=100)
         
-        # Find the state at the target version
         target_state = None
         for entry in history_entries:
             if entry.old_value.get('version') == version:
@@ -366,7 +351,6 @@ class SettingsRepository(ISettingsRepository):
         if not target_state:
             return None
         
-        # Update the current settings
         settings = await self.get_by_id(settings_id)
         if settings:
             settings.settings_data = target_state.get('settings_data', {})
@@ -393,7 +377,6 @@ class SettingsRepository(ISettingsRepository):
         result = await self.db.execute(query)
         models = result.scalars().all()
         
-        # Filter by key/value patterns if provided
         filtered_models = []
         for model in models:
             if key_pattern or value_pattern:
@@ -422,7 +405,6 @@ class SettingsRepository(ISettingsRepository):
         result = await self.db.execute(query)
         models = result.scalars().all()
         
-        # Filter by key-value
         matching_models = []
         for model in models:
             if model.settings_data and model.settings_data.get(key) == value:
@@ -434,7 +416,6 @@ class SettingsRepository(ISettingsRepository):
         """Validate settings against business rules"""
         errors = []
         
-        # Basic validation
         if not settings.entity_id:
             errors.append("Entity ID is required")
         
@@ -444,7 +425,6 @@ class SettingsRepository(ISettingsRepository):
         if not settings.category:
             errors.append("Settings category is required")
         
-        # Validate specific settings based on category
         if settings.category == SettingsCategory.GENERAL:
             data = settings.settings_data
             if data.get('session_timeout_minutes', 30) < 5:
@@ -460,8 +440,6 @@ class SettingsRepository(ISettingsRepository):
         level: SettingsLevel
     ) -> Dict[str, Any]:
         """Check settings compliance"""
-        # This would check against compliance rules
-        # For now, return basic compliance check
         settings = await self.get_by_entity(level, entity_id)
         
         compliance = {
@@ -470,7 +448,6 @@ class SettingsRepository(ISettingsRepository):
             'recommendations': []
         }
         
-        # Check for required settings
         required_categories = [SettingsCategory.SECURITY, SettingsCategory.DATA_GOVERNANCE]
         existing_categories = [s.category for s in settings]
         
@@ -509,7 +486,6 @@ class SettingsRepository(ISettingsRepository):
             return json.dumps(export_data, indent=2)
         
         elif format == "yaml":
-            # Would implement YAML export here
             raise NotImplementedError("YAML export not yet implemented")
         
         else:
@@ -532,15 +508,12 @@ class SettingsRepository(ISettingsRepository):
                 category = SettingsCategory(setting_data["category"])
                 
                 if merge:
-                    # Try to get existing settings
                     existing = await self.get_by_category(level, entity_id, category)
                     if existing:
-                        # Merge with existing
                         existing.settings_data.update(setting_data["settings_data"])
                         updated = await self.update(existing)
                         imported_settings.append(updated)
                     else:
-                        # Create new
                         new_settings = Settings(
                             level=level,
                             entity_id=entity_id,
@@ -553,7 +526,6 @@ class SettingsRepository(ISettingsRepository):
                         created = await self.create(new_settings)
                         imported_settings.append(created)
                 else:
-                    # Replace existing
                     existing = await self.get_by_category(level, entity_id, category)
                     if existing:
                         await self.delete(existing.id)
@@ -573,7 +545,6 @@ class SettingsRepository(ISettingsRepository):
             return imported_settings
         
         elif format == "yaml":
-            # Would implement YAML import here
             raise NotImplementedError("YAML import not yet implemented")
         
         else:

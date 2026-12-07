@@ -1,17 +1,10 @@
-"""add_missing_columns_to_connections_and_queries
-
-Revision ID: c001da03cd30
-Revises: b3d16a41192c
-Create Date: 2025-08-26 03:09:18.960489
-
-"""
+"""add_missing_columns_to_connections_and_queries"""
 from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
 
 
-# revision identifiers, used by Alembic.
 revision: str = 'c001da03cd30'
 down_revision: Union[str, None] = 'b3d16a41192c'
 branch_labels: Union[str, Sequence[str], None] = None
@@ -19,7 +12,6 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # Add missing columns to database_connections table
     op.execute("""
         DO $$
         BEGIN
@@ -101,7 +93,6 @@ def upgrade() -> None:
         END $$;
     """)
     
-    # Add missing columns to queries table
     op.execute("""
         DO $$
         BEGIN
@@ -218,7 +209,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # Remove columns from queries table
     op.execute("""
         DO $$
         BEGIN

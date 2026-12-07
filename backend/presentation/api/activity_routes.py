@@ -1,6 +1,4 @@
-"""
-Activity API Routes
-"""
+"""Activity API Routes"""
 from fastapi import APIRouter, Depends, HTTPException, Query
 from typing import List, Optional, Dict, Any
 from uuid import UUID
@@ -27,17 +25,10 @@ async def get_recent_activities(
     current_user: JWTPayload = Depends(get_current_user),
     session: AsyncSession = Depends(get_internal_db)
 ):
-    """
-    Get recent activities for the current user's tenant
-    
-    - **limit**: Number of activities to return (max 100)
-    - **offset**: Number of activities to skip
-    - **activity_type**: Filter by activity type (optional)
-    """
+    """Get recent activities for the current user's tenant"""
     try:
         service = ActivityService(session)
         
-        # Parse activity type if provided
         activity_types = None
         if activity_type:
             try:
@@ -45,16 +36,13 @@ async def get_recent_activities(
             except ValueError:
                 raise HTTPException(status_code=400, detail=f"Invalid activity type: {activity_type}")
         
-        # Get activities based on user role
         if current_user.role == "super_admin":
-            # Super admin can see all activities
             activities = await service.get_recent_activities(
                 activity_types=activity_types,
                 limit=limit,
                 offset=offset
             )
         else:
-            # Regular users see only their tenant's activities
             activities = await service.get_recent_activities(
                 tenant_id=current_user.tenant_id,
                 activity_types=activity_types,
@@ -74,15 +62,10 @@ async def get_dashboard_activities(
     current_user: JWTPayload = Depends(get_current_user),
     session: AsyncSession = Depends(get_internal_db)
 ):
-    """
-    Get activities formatted for dashboard display
-    
-    - **limit**: Number of activities to return (max 50)
-    """
+    """Get activities formatted for dashboard display"""
     try:
         service = ActivityService(session)
         
-        # Get activities based on user role
         if current_user.role == "super_admin":
             activities = await service.get_activities_for_dashboard(limit=limit)
         else:
@@ -103,15 +86,10 @@ async def get_activity_stats(
     current_user: JWTPayload = Depends(get_current_user),
     session: AsyncSession = Depends(get_internal_db)
 ):
-    """
-    Get activity statistics for the specified period
-    
-    - **days**: Number of days to include in stats (max 365)
-    """
+    """Get activity statistics for the specified period"""
     try:
         service = ActivityService(session)
         
-        # Get stats based on user role
         if current_user.role == "super_admin":
             stats = await service.get_activity_stats(days=days)
         else:
@@ -130,9 +108,7 @@ async def get_activity_stats(
 async def get_activity_types(
     current_user: JWTPayload = Depends(get_current_user)
 ):
-    """
-    Get list of available activity types
-    """
+    """Get list of available activity types"""
     return [activity_type.value for activity_type in ActivityType]
 
 
@@ -142,19 +118,13 @@ async def cleanup_old_activities(
     current_user: JWTPayload = Depends(get_current_user),
     session: AsyncSession = Depends(get_internal_db)
 ):
-    """
-    Clean up activities older than specified days (admin only)
-    
-    - **days**: Activities older than this many days will be deleted (min 30, max 365)
-    """
-    # Check if user is admin
+    """Clean up activities older than specified days (admin only)"""
     if current_user.role not in ["admin", "super_admin"]:
         raise HTTPException(status_code=403, detail="Only admins can cleanup activities")
     
     try:
         service = ActivityService(session)
         
-        # Cleanup based on user role
         if current_user.role == "super_admin":
             count = await service.cleanup_old_activities(days=days)
         else:
@@ -180,12 +150,7 @@ async def get_my_activities(
     current_user: JWTPayload = Depends(get_current_user),
     session: AsyncSession = Depends(get_internal_db)
 ):
-    """
-    Get activities for the current user only
-    
-    - **limit**: Number of activities to return (max 100)
-    - **offset**: Number of activities to skip
-    """
+    """Get activities for the current user only"""
     try:
         service = ActivityService(session)
         

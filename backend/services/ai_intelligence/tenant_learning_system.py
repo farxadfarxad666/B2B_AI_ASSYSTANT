@@ -1,7 +1,4 @@
-"""
-Tenant-Isolated AI Learning System
-Provides per-tenant learning, optimization, and intelligence
-"""
+"""Tenant-Isolated AI Learning System"""
 
 import os
 import asyncio
@@ -53,25 +50,20 @@ class QuerySuggestion:
 
 
 class TenantLearningSystem:
-    """
-    Advanced learning system with complete tenant isolation
-    Each tenant gets their own learning model and optimizations
-    """
+    """Advanced learning system with complete tenant isolation"""
     
     def __init__(self, db_url: Optional[str] = None):
-        # Use environment variable if not provided
         self.db_url = db_url or os.getenv('AI_LEARNING_DB_URL')
         self.pool = None
         self.tenant_contexts = {}
         self.memory_buffer = defaultdict(lambda: deque(maxlen=1000))
         
-        # Configuration
         self.config = {
             'min_confidence_threshold': 0.6,
             'cache_ttl_hours': 24,
             'max_suggestions': 5,
             'learning_batch_size': 100,
-            'pattern_detection_threshold': 3,  # Min occurrences to detect pattern
+            'pattern_detection_threshold': 3,
         }
         
     async def initialize(self):
@@ -86,7 +78,6 @@ class TenantLearningSystem:
                 )
                 logger.info("✅ Tenant Learning System initialized with database")
                 
-                # Ensure tables exist
                 await self._ensure_tables()
             except Exception as e:
                 logger.error(f"Failed to initialize learning database: {e}")
@@ -100,7 +91,6 @@ class TenantLearningSystem:
             return
             
         async with self.pool.acquire() as conn:
-            # Check if tables exist
             exists = await conn.fetchval("""
                 SELECT EXISTS (
                     SELECT FROM information_schema.tables 
@@ -110,7 +100,6 @@ class TenantLearningSystem:
             
             if not exists:
                 logger.info("Creating learning database tables...")
-                # Tables will be created by init_learning_db.sql
     
     async def record_query_execution(
         self,
@@ -126,7 +115,6 @@ class TenantLearningSystem:
     ):
         """Record a query execution for learning"""
         
-        # Memory buffer for immediate learning
         self.memory_buffer[tenant_id].append({
             'query_id': query_id,
             'query_text': query_text,
@@ -158,7 +146,6 @@ class TenantLearningSystem:
                     json.dumps(context) if context else None,
                     datetime.now())
                 
-                # Detect and learn patterns if successful
                 if success:
                     await self._detect_patterns(tenant_id, query_text, generated_sql)
                     await self._update_optimization_rules(tenant_id, context)
@@ -173,13 +160,11 @@ class TenantLearningSystem:
         if not self.pool:
             return
             
-        # Extract pattern from query
         pattern = self._extract_pattern(query_text)
         pattern_id = hashlib.md5(pattern.encode()).hexdigest()
         
         try:
             async with self.pool.acquire() as conn:
-                # Check if pattern exists
                 existing = await conn.fetchrow("""
                     SELECT usage_count, success_rate 
                     FROM query_patterns 
@@ -187,7 +172,6 @@ class TenantLearningSystem:
                 """, tenant_id, pattern_id)
                 
                 if existing:
-                    # Update existing pattern
                     new_count = existing['usage_count'] + 1
                     new_success_rate = (existing['success_rate'] * existing['usage_count'] + 1) / new_count
                     
@@ -199,7 +183,6 @@ class TenantLearningSystem:
                         WHERE tenant_id = $1 AND pattern_id = $2
                     """, tenant_id, pattern_id, new_count, new_success_rate, datetime.now())
                 else:
-                    # Create new pattern
                     await conn.execute("""
                         INSERT INTO query_patterns
                         (tenant_id, pattern_id, pattern_type, pattern_text, 
@@ -215,15 +198,13 @@ class TenantLearningSystem:
         """Extract reusable pattern from query text"""
         import re
         
-        # Normalize the query
         pattern = query_text.lower().strip()
         
-        # Replace specific values with placeholders
-        pattern = re.sub(r'\b\d+\b', '{N}', pattern)  # Numbers
-        pattern = re.sub(r"'[^']*'", '{VALUE}', pattern)  # String literals
+        pattern = re.sub(r'\b\d+\b', '{N}', pattern)
+        pattern = re.sub(r"'[^']*'", '{VALUE}', pattern)
         pattern = re.sub(r'\b(january|february|march|april|may|june|july|august|september|october|november|december)\b', 
                         '{MONTH}', pattern)
-        pattern = re.sub(r'\b\d{4}\b', '{YEAR}', pattern)  # Years
+        pattern = re.sub(r'\b\d{4}\b', '{YEAR}', pattern)
         
         return pattern
     
@@ -249,7 +230,6 @@ class TenantLearningSystem:
         if not self.pool or not context:
             return
             
-        # Extract optimization opportunities from context
         if 'optimization' in context:
             rule_id = hashlib.md5(str(context['optimization']).encode()).hexdigest()
             
@@ -267,7 +247,7 @@ class TenantLearningSystem:
                     """, tenant_id, rule_id, 
                         context.get('condition', ''),
                         context.get('action', ''),
-                        0.7)  # Initial confidence
+                        0.7)
             except Exception as e:
                 logger.error(f"Failed to update optimization rules: {e}")
     
@@ -280,14 +260,12 @@ class TenantLearningSystem:
         """Get predictive query suggestions based on patterns"""
         suggestions = []
         
-        # Check memory buffer first
         recent_queries = [q['query_text'] for q in self.memory_buffer[tenant_id] 
                          if partial_query.lower() in q['query_text'].lower()]
         
         if self.pool:
             try:
                 async with self.pool.acquire() as conn:
-                    # Get patterns matching partial query
                     patterns = await conn.fetch("""
                         SELECT pattern_text, success_rate, usage_count
                         FROM query_patterns
@@ -305,7 +283,7 @@ class TenantLearningSystem:
                             suggestion_text=self._pattern_to_suggestion(pattern['pattern_text']),
                             confidence=pattern['success_rate'],
                             based_on_patterns=[pattern['pattern_text']],
-                            estimated_time_ms=100  # Would calculate based on history
+                            estimated_time_ms=100
                         ))
                         
             except Exception as e:
@@ -316,7 +294,7 @@ class TenantLearningSystem:
     def _pattern_to_suggestion(self, pattern: str) -> str:
         """Convert pattern back to readable suggestion"""
         suggestion = pattern
-        suggestion = suggestion.replace('{N}', '10')  # Default number
+        suggestion = suggestion.replace('{N}', '10')
         suggestion = suggestion.replace('{VALUE}', '...')
         suggestion = suggestion.replace('{MONTH}', 'this month')
         suggestion = suggestion.replace('{YEAR}', str(datetime.now().year))
@@ -329,7 +307,6 @@ class TenantLearningSystem:
             
         try:
             async with self.pool.acquire() as conn:
-                # Store feedback
                 await conn.execute("""
                     INSERT INTO user_feedback
                     (tenant_id, query_id, user_id, rating, corrected_sql, comment)
@@ -337,7 +314,6 @@ class TenantLearningSystem:
                 """, feedback.tenant_id, feedback.query_id, feedback.user_id,
                     feedback.rating, feedback.corrected_sql, feedback.comment)
                 
-                # Learn from correction if provided
                 if feedback.corrected_sql and feedback.rating >= 4:
                     await self._learn_from_correction(
                         feedback.tenant_id, 
@@ -357,7 +333,6 @@ class TenantLearningSystem:
             
         try:
             async with self.pool.acquire() as conn:
-                # Get original query
                 original = await conn.fetchrow("""
                     SELECT query_text, generated_sql 
                     FROM query_executions
@@ -365,7 +340,6 @@ class TenantLearningSystem:
                 """, tenant_id, query_id)
                 
                 if original:
-                    # Create optimization rule from correction
                     rule_id = hashlib.md5(f"{original['generated_sql']}{corrected_sql}".encode()).hexdigest()
                     
                     await conn.execute("""
@@ -376,7 +350,7 @@ class TenantLearningSystem:
                     """, tenant_id, rule_id,
                         f"SQL similar to: {original['generated_sql'][:100]}",
                         f"Correct to: {corrected_sql[:100]}",
-                        0.9)  # High confidence for user corrections
+                        0.9)
                         
         except Exception as e:
             logger.error(f"Failed to learn from correction: {e}")
@@ -403,7 +377,6 @@ class TenantLearningSystem:
                 """, tenant_id, query_hash)
                 
                 if result:
-                    # Update hit count
                     await conn.execute("""
                         UPDATE query_cache 
                         SET hit_count = hit_count + 1
@@ -469,7 +442,6 @@ class TenantLearningSystem:
         """Analyze query complexity and optimization potential"""
         import sqlparse
         
-        # Parse SQL
         parsed = sqlparse.parse(sql)[0] if sql else None
         
         complexity = {
@@ -481,14 +453,12 @@ class TenantLearningSystem:
             'optimization_potential': []
         }
         
-        # Calculate complexity score
         complexity['complexity_score'] = (
             complexity['join_count'] * 2 +
             complexity['subquery_count'] * 3 +
             complexity['aggregation_count'] * 1.5
         )
         
-        # Identify optimization opportunities
         if complexity['subquery_count'] > 2:
             complexity['optimization_potential'].append("Consider using CTEs or temp tables")
         if complexity['join_count'] > 5:
@@ -496,7 +466,6 @@ class TenantLearningSystem:
         if 'SELECT *' in sql.upper():
             complexity['optimization_potential'].append("Specify exact columns needed")
             
-        # Store analysis
         if self.pool:
             try:
                 async with self.pool.acquire() as conn:

@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-"""
-Create a new super_admin user without tenant_id
-"""
+"""Create a new super_admin user without tenant_id"""
 import psycopg2
 import hashlib
 import secrets
@@ -27,12 +25,10 @@ def main():
     password = sys.argv[2]
     full_name = sys.argv[3] if len(sys.argv) > 3 else "Super Administrator"
     
-    # Validate password length
     if len(password) < 8:
         print("❌ Password must be at least 8 characters long")
         sys.exit(1)
     
-    # Connect to database
     conn = psycopg2.connect(
         host="localhost",
         port=5432,
@@ -43,7 +39,6 @@ def main():
     
     cursor = conn.cursor()
     
-    # Check if user already exists
     cursor.execute("SELECT email FROM users WHERE email = %s", (email,))
     if cursor.fetchone():
         print(f"❌ User with email {email} already exists")
@@ -51,11 +46,9 @@ def main():
         conn.close()
         sys.exit(1)
     
-    # Create password hash
-    secret_key = "your-secret-key-here"  # Should match backend config
+    secret_key = "your-secret-key-here"
     password_hash = create_password_hash(password, secret_key)
     
-    # Create new super_admin user
     user_id = str(uuid.uuid4())
     now = datetime.now()
     
